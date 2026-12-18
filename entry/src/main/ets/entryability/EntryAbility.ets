@@ -34,6 +34,7 @@ import { localModelRuntime } from '../vera/harness/model/local/LocalModel'
 import { localModelConfig } from '../vera/harness/model/local/LocalModelConfig'
 import { runCodewriterBenchmarksDevice } from '../vera/benchmarks/DeviceBenchmarkAdapter'
 import { registerWidgetActionCall } from '../vera/WidgetActionCall'
+import { setRecordBench } from '../vera/RecordBench'
 
 const DOMAIN = 0x0000
 
@@ -134,7 +135,7 @@ export default class EntryAbility extends UIAbility {
     localModelConfig.load(this.context)
     localModelRuntime.init(this.context.filesDir)
     startPowerKeyProbe()
-    if (want !== undefined) {
+    if (want !== undefined && !this.handleRecordBench(want, true)) {
       this.extractProjectId(want)
       this.extractDevParameters(want)
     }
@@ -162,6 +163,7 @@ export default class EntryAbility extends UIAbility {
     if (!this.uiInitialized) {
       this.initializeUi(want)
     } else {
+      if (this.handleRecordBench(want, false)) { return }
       this.extractProjectId(want)
       this.extractDevParameters(want)
     }
@@ -197,6 +199,28 @@ export default class EntryAbility extends UIAbility {
         if (this.vmSafetyBenchmarkGeneration === generation) { this.vmSafetyBenchmarkActive = false }
       }
     }, 1500)
+  }
+
+  /** A benchmark launch only selects an arm; it never opens or closes a page or applies other launch parameters. */
+  private handleRecordBench(want: Want, coldStart: boolean): boolean {
+    if (want.parameters === null || want.parameters === undefined || startedByApp(want)) { return false }
+    const value = (want.parameters as Record<string, Object>)['recordBench']
+    if (value === undefined || value === null) { return false }
+    if (typeof value !== 'string' || (value !== 'B' && value !== 'C' && value !== 'off')) {
+      hilog.warn(DOMAIN, 'VERA', 'VERA-RECORD-BENCH expected B, C or off')
+      return true
+    }
+    if (!coldStart) {
+      const stack = this.navigationSession?.pathStack
+      if (this.pendingRoute !== null || stack === null || stack === undefined ||
+        stack.size() !== 1 || stack.getAllPathName()[0] !== 'library') {
+        hilog.warn(DOMAIN, 'VERA', 'VERA-RECORD-BENCH return to App creation home before changing arms')
+        return true
+      }
+    }
+    setRecordBench(value)
+    hilog.info(DOMAIN, 'VERA', 'VERA-RECORD-BENCH arm ' + value)
+    return true
   }
 
   /**
@@ -903,6 +927,7 @@ export default class EntryAbility extends UIAbility {
   }
 
   onDestroy(): void {
+    setRecordBench('')
     this.widgetActionCleanup?.()
     this.widgetActionCleanup = null
     if (this.vmSafetyLaunchMode !== 'normal') {

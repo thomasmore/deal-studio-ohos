@@ -1,0 +1,202 @@
+[
+  {
+    "id": "el-01-descriptive",
+    "split": "dev",
+    "prompt": "Keep a reading list with titles and short notes. Move books between planned, reading, and finished, and show how many I've finished out of the list."
+  },
+  {
+    "id": "el-02-descriptive",
+    "split": "dev",
+    "prompt": "Use a small vocabulary deck, one word at a time. Reveal its meaning, let me mark knew it or didn't know it, and show my score before restarting."
+  },
+  {
+    "id": "el-03-descriptive",
+    "split": "dev",
+    "prompt": "I'll enter assessment percentage scores and their percentage weights. Show the weighted overall grade and warn me if the weights don't total 100%."
+  },
+  {
+    "id": "el-04-descriptive",
+    "split": "dev",
+    "prompt": "After studying, I'll enter the subject, date, and minutes. Show total study time and a chart of how those minutes are distributed across subjects."
+  },
+  {
+    "id": "gs-01-descriptive",
+    "split": "dev",
+    "prompt": "Give each darts player a starting score of 301. Let us subtract manually agreed points, undo mistakes, and reset for another game; don't enforce bust rules."
+  },
+  {
+    "id": "gs-02-descriptive",
+    "split": "dev",
+    "prompt": "After each card-game round, enter the points each player earned. Keep the round history and show each player's running total in a comparison chart."
+  },
+  {
+    "id": "gs-03-descriptive",
+    "split": "dev",
+    "prompt": "Give me ten multiple-choice geography questions, one at a time. Award one point per correct answer, show progress and the final score, and allow a replay."
+  },
+  {
+    "id": "gs-04-descriptive",
+    "split": "dev",
+    "prompt": "Build a chessboard for two friends on different phones, enforce legal moves, sync turns live, and show a clock for each player."
+  },
+  {
+    "id": "hc-01-descriptive",
+    "split": "dev",
+    "prompt": "Keep a shared-looking household chore list on this phone. We can add chores, mark them done, and see how much is left, without account syncing."
+  },
+  {
+    "id": "hc-02-descriptive",
+    "split": "dev",
+    "prompt": "I'll enter the original serving count and ingredient quantities. Let me choose a new serving count and see proportionally adjusted amounts in the same units."
+  },
+  {
+    "id": "hc-03-descriptive",
+    "split": "dev",
+    "prompt": "Save each home repair with its date, appliance, cost, and notes. Let me open an entry's details and see how much repairs have cost altogether."
+  },
+  {
+    "id": "hc-04-descriptive",
+    "split": "dev",
+    "prompt": "Stream my phone's camera to another device while I'm away, with quality settings and an estimate of hourly mobile data use."
+  },
+  {
+    "id": "hf-01-descriptive",
+    "split": "dev",
+    "prompt": "Let me add or undo each glass I drink, set my daily water goal, and see how much remains."
+  },
+  {
+    "id": "hf-02-descriptive",
+    "split": "dev",
+    "prompt": "I want to enter each workout's date, activity, and minutes, then compare activity totals in a chart and see total exercise time."
+  },
+  {
+    "id": "hf-03-descriptive",
+    "split": "dev",
+    "prompt": "Let me enter weight in kilograms and height in centimetres and see my BMI, updating whenever either measurement changes."
+  },
+  {
+    "id": "hf-04-descriptive",
+    "split": "dev",
+    "prompt": "I'd like somewhere to jot how I feel each day and see how many check-ins I've made. Nothing medical, just my own words."
+  },
+  {
+    "id": "pf-01-descriptive",
+    "split": "dev",
+    "prompt": "Let me enter purchases with an amount and category, correct mistakes, and see a category spending chart plus my overall total."
+  },
+  {
+    "id": "pf-02-descriptive",
+    "split": "dev",
+    "prompt": "I'll enter my deposit target, current savings, and monthly contribution. Estimate whole months needed without interest, rounding up partial months."
+  },
+  {
+    "id": "pf-03-descriptive",
+    "split": "dev",
+    "prompt": "Record which friend paid each group expense, divide all costs equally, and suggest transfers that settle everyone's balance."
+  },
+  {
+    "id": "pf-04-descriptive",
+    "split": "dev",
+    "prompt": "Keep a list of bills with due-date notes. Let me mark each unpaid or paid and see how many still need attention."
+  },
+  {
+    "id": "pt-01-descriptive",
+    "split": "dev",
+    "prompt": "Give each task a short description and a planned, doing, or finished status. Let me move tasks between stages and see counts for each."
+  },
+  {
+    "id": "pt-02-descriptive",
+    "split": "dev",
+    "prompt": "I'll give each task a benefit score and estimated minutes. Put the highest benefit per minute first so I can choose worthwhile quick wins."
+  },
+  {
+    "id": "pt-03-descriptive",
+    "split": "dev",
+    "prompt": "I need an inbox for stray thoughts and ideas. Let me add, edit, or delete short entries and see how many I've saved."
+  },
+  {
+    "id": "pt-04-descriptive",
+    "split": "dev",
+    "prompt": "Make a focus music player for audio files on my phone, with play, pause, skip, playlist reordering, and remaining listening time."
+  },
+  {
+    "id": "sc-01-descriptive",
+    "split": "dev",
+    "prompt": "I'll enter club members' names, phone numbers, and notes myself. Search my directory, show how many names match, and open a person's details without importing contacts."
+  },
+  {
+    "id": "sc-02-descriptive",
+    "split": "dev",
+    "prompt": "List people with a short reason to call. Mark each waiting, tried, or reached and show counts for each status; I'll make the calls myself."
+  },
+  {
+    "id": "sc-03-descriptive",
+    "split": "dev",
+    "prompt": "Maintain my dinner guest list with attending, declined, or unanswered replies. I'll update replies manually and want a headcount for each group."
+  },
+  {
+    "id": "sc-04-descriptive",
+    "split": "dev",
+    "prompt": "Make a group video-calling app where relatives join from different devices, see and hear one another, mute themselves, and see how long the call has lasted."
+  },
+  {
+    "id": "si-01-descriptive",
+    "split": "dev",
+    "prompt": "Add grocery items with quantity notes, mark them bought or still needed, and show how many entries remain while I'm shopping."
+  },
+  {
+    "id": "si-02-descriptive",
+    "split": "dev",
+    "prompt": "Give each pantry product a quantity. Let me add purchases, subtract what I use, correct mistakes, and see quantities per product and total units."
+  },
+  {
+    "id": "si-03-descriptive",
+    "split": "dev",
+    "prompt": "Enter prices and package weights in grams for two products. Convert both to price per kilogram and identify the cheaper option, without looking up shop prices."
+  },
+  {
+    "id": "si-04-descriptive",
+    "split": "dev",
+    "prompt": "List my tools with a borrower note. Mark each available or lent out, change it when returned, and show how many are away and available."
+  },
+  {
+    "id": "tp-01-descriptive",
+    "split": "dev",
+    "prompt": "Keep my own place wishlist with names, towns, and notes. Search the saved entries, open their details, and show how many match, without online lookup."
+  },
+  {
+    "id": "tp-02-descriptive",
+    "split": "dev",
+    "prompt": "I'll enter the places and visit times for a day out. Show them in time order, let me mark each visited, and show progress without routing."
+  },
+  {
+    "id": "tp-03-descriptive",
+    "split": "dev",
+    "prompt": "Let me enter travel purchases in different currencies and supply each exchange rate myself. Convert them to my home currency and total the trip spending."
+  },
+  {
+    "id": "tp-04-descriptive",
+    "split": "dev",
+    "prompt": "Show a moving map while I drive, fetch current congestion, reroute around delays, and continuously update spoken turns and arrival time."
+  },
+  {
+    "id": "ts-01-descriptive",
+    "split": "dev",
+    "prompt": "Let me set focus minutes, break minutes, and rounds. Run alternating countdowns while the app stays open, allow pausing, and omit a break after the last round."
+  },
+  {
+    "id": "ts-02-descriptive",
+    "split": "dev",
+    "prompt": "Enter an event name and date. Show whole calendar days from today until it, display today on the date itself, and say days ago afterward."
+  },
+  {
+    "id": "ts-03-descriptive",
+    "split": "dev",
+    "prompt": "Give me a simple place to enter today's appointments and their times. Put them in time order and show how many I've planned, without connecting my calendar."
+  },
+  {
+    "id": "ts-04-descriptive",
+    "split": "dev",
+    "prompt": "Enter each shift's start and end date and time, unpaid break minutes, and hourly rate. Show paid hours and earnings, including overnight shifts, without tax calculations."
+  }
+]

@@ -13,12 +13,13 @@ import { poolTargetsIfBuilt } from '../VeraIntentIndex'
 import { settings } from '../SettingsStore'
 import { trace, traceLookup } from '../VeraTiming'
 import { OperationCancellation } from '../OperationCancellation'
+import { NEEDS_PROMPT } from '../NeedsPlan'
 import { checkWidgetProgramOffMain } from './WidgetCheckTask'
 
 // TODO(dslynko): reconsider `AgentHost`
 export function appAgentHost(status: (text: string) => void, preview: (vbc2: string) => void,
     cancelled: () => boolean = (): boolean => false, language: string = '', surfaceGuide: string = '',
-    cancellation: OperationCancellation | undefined, gateway: ModelGateway): AgentHost {
+    cancellation: OperationCancellation | undefined, gateway: ModelGateway, recordNeedsPrompt: string = ''): AgentHost {
   let host = new AgentHost()
   /** The route's own status line, put back after a search has waited for its model. */
   let shown = ''
@@ -28,6 +29,7 @@ export function appAgentHost(status: (text: string) => void, preview: (vbc2: str
   host.askPlan = async (system: string, user: string, onText: (soFar: string) => void, think: boolean): Promise<string | null> => {
     checkAgent(host)
     try {
+      let prompt = recordNeedsPrompt.length > 0 && system === NEEDS_PROMPT ? recordNeedsPrompt : system
       let options = new InferenceOptions(think ? 12000 : 3000, think)
       options.temperature = 0
       options.label = think ? 'Plan of needs, thinking' : 'Plan of needs'
@@ -39,7 +41,7 @@ export function appAgentHost(status: (text: string) => void, preview: (vbc2: str
         if (!host.cancelled()) { onText(soFar) }
       }
       options.observer = planObserver
-      let result = await gateway.completeCloud(InferencePrompt.withSystemUser(system, user), options, operation)
+      let result = await gateway.completeCloud(InferencePrompt.withSystemUser(prompt, user), options, operation)
       host.invocations.push(result.suffix.invocation.clone())
       let error = result.error
       if (error !== undefined) {
@@ -54,6 +56,9 @@ export function appAgentHost(status: (text: string) => void, preview: (vbc2: str
   host.askJev = async (body: string): Promise<string> => {
     checkAgent(host)
     try {
+      // Recheck cloud selection in case settings changed during generation.
+      if (recordNeedsPrompt.length > 0 &&
+        (!settings.hasSelectorKey() || settings.useLocalSelector() || settings.useJevProxy())) { return '' }
       return await askSelector(body, settings.getSelectorKey(), operation, gateway)
     } finally {
       checkAgent(host)

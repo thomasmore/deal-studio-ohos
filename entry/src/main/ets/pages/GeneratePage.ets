@@ -28,6 +28,7 @@ import { OperationController, throwIfCancelled } from '../vera/OperationCancella
 import { VeraPreview, VeraPreviewController } from '../components/VeraPreview'
 import { settings } from '../vera/SettingsStore'
 import { localJev } from '../vera/harness/model/decision/LocalJev'
+import { RECORD_BENCH_PROMPT_FILE, recordBenchArm, recordLayoutsEnabled } from '../vera/RecordBench'
 import { settingsMenuItem } from '../components/SettingsEntry'
 import { withoutWidgetRequests } from '../vera/ProjectText'
 import { consent } from '../vera/VeraConsentStore'
@@ -249,6 +250,8 @@ export struct GeneratePage {
   @State generatedSource: string = ''
   @State status: string = ''
   @State @Watch('threadMoved') generating: boolean = false
+  @State recordBench: string = ''
+  private recordNeedsPrompt: string = ''
   // The model the picker last selected. The subtitle and chip highlights read
   // this instead of settings.getModel() directly so that tapping a chip (which
   // changes the stored model at runtime) re-renders them -- settings is not
@@ -719,6 +722,7 @@ export struct GeneratePage {
 
   aboutToAppear(): void {
     let widgetStateReady: Promise<void> = Promise.resolve()
+    this.recordBench = recordBenchArm()
     let params = this.params as GeneratePageParams
     if (this.projectId !== params.projectId) {
       this.widgetCardsState = 'loading'
@@ -852,6 +856,11 @@ export struct GeneratePage {
       }
       let skill = await loadRawfileText(mgr, 'vera-skill.txt')
       if (this.disposed) { return }
+      if (this.recordBench.length > 0) {
+        let prompt = await loadRawfileText(mgr, RECORD_BENCH_PROMPT_FILE)
+        if (this.disposed) { return }
+        this.recordNeedsPrompt = prompt
+      }
       // The UI catalogue is generated rather than written out in the rawfile,
       // so the prompt cannot describe a component the compiler rejects or the
       // renderer cannot draw; it is the same for every request, so it is
@@ -1003,6 +1012,10 @@ export struct GeneratePage {
         this.saving || this.widgetStateLoading) { return }
     // Sent before the prompt and the catalogue were read: it goes when they are (aboutToAppear).
     if (!this.resourcesLoaded) { this.runOnOpen = true; return }
+    if (this.recordBench.length > 0) {
+      let blocked = this.recordBenchBlocker()
+      if (blocked.length > 0) { this.status = blocked; return }
+    }
     if (settings.useLocalSelector() && !localJev.isReady()) {
       this.status = 'Local selector unavailable: ' + localJev.statusNote()
       return
@@ -1042,6 +1055,13 @@ export struct GeneratePage {
     startFields['prompt'] = this.prompt.trim()
     startFields['refining'] = this.previousSource.length > 0
     startFields['effort'] = settings.getReasoningEffort()
+    startFields['cloudJev'] = settings.hasSelectorKey() && !settings.useLocalSelector() && !settings.useJevProxy()
+    startFields['model'] = settings.getModel()
+    if (this.recordBench.length > 0) {
+      startFields['recordBench'] = this.recordBench
+      startFields['compactPlanner'] = true
+      startFields['recordLayout'] = recordLayoutsEnabled()
+    }
     trace('gen-start', startFields)
     this.lastRequest = this.prompt.trim()
     // No pre-generation intent selection step any more: find_intent_function
@@ -1076,6 +1096,20 @@ export struct GeneratePage {
     this.startAttemptOne(this.prompt.trim(), operation)
   }
 
+  private recordBenchBlocker(): string {
+    if (this.projectId.length > 0 || this.baseVersionId.length > 0 || this.makeWidget ||
+      this.compiledSource.length > 0 || this.previousSource.length > 0) {
+      return 'Record benchmark: start a new app from App creation home.'
+    }
+    if (settings.useLocalModel() || !settings.hasCloudKey() ||
+      settings.useLocalSelector() || !settings.hasSelectorKey() || settings.useJevProxy()) {
+      return 'Record benchmark requires cloud generation, a TypeSafe key, and the Jev proxy off.'
+    }
+    if (!composeEnabled()) { return 'Record benchmark requires composition to be enabled.' }
+    if (this.recordNeedsPrompt.trim().length === 0) { return 'Record benchmark prompt is unavailable.' }
+    return ''
+  }
+
   private async tryRoute(userPrompt: string, route: RouteRequest, operation: OperationController): Promise<void> {
     if (this.disposed || operation.isCancelled()) { return }
     let run = this.runId
@@ -1084,9 +1118,17 @@ export struct GeneratePage {
       if (run !== this.runId || this.cancelRequested) { return }
       this.previewVbc2 = vbc2
       this.previewNote = 'Sketching the screen...'
-    }, (): boolean => run !== this.runId || this.cancelRequested, this.promptTemplate, this.surfaceGuide, operation, this.runGateway!)
+    }, (): boolean => run !== this.runId || this.cancelRequested, this.promptTemplate, this.surfaceGuide, operation,
+      this.runGateway!, this.recordNeedsPrompt)
     host.worldGuide = this.worldGuide
     host.ask = (question: AgentQuestion): Promise<PersonAnswer> => this.askPerson(question, run, operation)
+    // Count agent requests for the paired trace. SelectorMetrics already counts model calls.
+    let askJevForRun = host.askJev
+    let jevCalls = 0
+    host.askJev = async (body: string): Promise<string> => {
+      jevCalls++
+      return askJevForRun(body)
+    }
     let outcome: RouteOutcome
     try {
       outcome = await this.metricWork(run, (): Promise<RouteOutcome> => buildScreen(route, host))
@@ -1105,7 +1147,7 @@ export struct GeneratePage {
       return
     }
     if (outcome.agent !== null) {
-      this.traceAgent(outcome.agent!)
+      this.traceAgent(outcome.agent!, jevCalls)
       this.stages = this.stages.concat(outcome.agent!.stages)
     }
     if (outcome.kind === OUTCOME_AGENT) {
@@ -1121,7 +1163,7 @@ export struct GeneratePage {
     this.finishMetrics(run)
   }
 
-  private traceAgent(result: AgentResult): void {
+  private traceAgent(result: AgentResult, jevCalls: number): void {
     let composed: ComposeResult = result.composed
     if (composed.source.length > 0) { traceCompile('compose', 0, composed.source, result.errors) }
     let fields: Record<string, Object> = {}
@@ -1132,6 +1174,7 @@ export struct GeneratePage {
     fields['previews'] = result.previews
     fields['initialJevMs'] = composed.jevMs
     fields['jevMs'] = selectorTotals(selectorCalls(this.activeOperation)).ms
+    fields['agentJevCalls'] = jevCalls
     fields['ms'] = result.ms
     fields['sketch'] = composed.sketch
     fields['answers'] = composed.answers
@@ -1695,6 +1738,10 @@ export struct GeneratePage {
    * retries.
    */
   private async doRefine(): Promise<void> {
+    if (this.recordBench.length > 0) {
+      this.status = 'Record benchmark: discard this result and start a new app from App creation home.'
+      return
+    }
     let ask = this.refinePrompt.trim()
     if (this.disposed || ask.length === 0 || this.compiledSource.length === 0 || this.generating || this.snapshotting ||
         this.saving || this.widgetStateLoading || this.baseError.length > 0) { return }
@@ -2149,6 +2196,7 @@ host.worldGuide = this.worldGuide
 
   /** Save: a new app is named first, an app that already exists takes the result as its next version. */
   private async doSave(): Promise<void> {
+    if (this.recordBench.length > 0) { return }
     if (this.disposed || this.generating || this.saving || this.widgetAdding || this.widgetChecking || this.widgetStateLoading ||
         this.compiledSource.length === 0 || !this.hasResult() || this.isSaved()) { return }
     if (this.projectId.length === 0) {
@@ -2243,6 +2291,7 @@ host.worldGuide = this.worldGuide
    * asked for if it has none, where Save and then Make widget were two.
    */
   private startWidget(): void {
+    if (this.recordBench.length > 0) { return }
     if (this.disposed || this.generating || this.saving || !this.hasResult() || this.makeWidget) { return }
     let refused = appUsesWidgetError(this.compiledSource)
     if (refused.length > 0) {
@@ -2259,6 +2308,7 @@ host.worldGuide = this.worldGuide
 
   /** The name was confirmed: the project is made now, with the default picture, and the result is its first version. */
   private async confirmName(): Promise<void> {
+    if (this.recordBench.length > 0) { return }
     if (this.disposed || !this.naming || this.generating || this.saving || !this.hasResult()) { return }
     let name = this.saveName.trim()
     if (name.length === 0) { return }
@@ -2337,6 +2387,7 @@ host.worldGuide = this.worldGuide
 
   /** Whether the result was saved: a widget that does not keep the app as it was is refused. */
   private async commitSave(): Promise<boolean> {
+    if (this.recordBench.length > 0) { return false }
     if (this.disposed || this.generating || this.saving || this.widgetChecking || this.widgetStateLoading ||
         this.compiledSource.length === 0 || !this.hasResult() || this.isSaved()) { return false }
     this.saving = true
@@ -2881,7 +2932,7 @@ host.worldGuide = this.worldGuide
           (this.generating ? 'A program is still being built. Leaving now stops it.' :
             'What you typed has not been used yet. Leaving now discards it.'))
           .fontSize(13).fontColor(app.inkMuted).margin({ bottom: 20 }).width('100%')
-        if (this.hasUnsavedResult() && this.makeWidget) {
+        if (this.recordBench.length === 0 && this.hasUnsavedResult() && this.makeWidget) {
           // Save and put it on the home screen; leaves once the card is there.
           Button(this.widgetActionLabel())
             .attributeModifier(new PrimaryButton())
@@ -2896,9 +2947,10 @@ host.worldGuide = this.worldGuide
               .onClick(() => { this.leaveSave() })
           }
         } else if (this.hasUnsavedResult()) {
-          Button('Save')
+          Button(this.recordBench.length > 0 ? 'Benchmark results are not saved' : 'Save')
             .attributeModifier(new PrimaryButton())
             .width('100%')
+            .enabled(this.recordBench.length === 0)
             .onClick(() => { this.leaveSave() })
         }
         Row({ space: 12 }) {
@@ -3183,6 +3235,13 @@ host.worldGuide = this.worldGuide
   /** What was typed into the program goes with it to the other view, which draws a program of its own. */
   private async setFullscreen(on: boolean): Promise<boolean> {
     if (this.disposed || this.snapshotting) { return false }
+    // Read-only benchmark previews never start a live session to snapshot.
+    if (this.recordBench.length > 0) {
+      this.tab = TAB_PREVIEW
+      this.composerHidden = false
+      this.fullscreen = on
+      return true
+    }
     let controller = this.previewController
     let run = this.runId
     let project = this.projectId
@@ -3220,7 +3279,7 @@ host.worldGuide = this.worldGuide
     Column() {
       Stack({ alignContent: Alignment.TopEnd }) {
         // With the box folded, the round button lies over the bottom corner: the program gets room to scroll clear of it.
-        VeraPreview({ controller: this.previewController,
+        VeraPreview({ controller: this.previewController, previewOnly: this.recordBench.length > 0,
           vbc2: this.compiledVbc2, seedState: this.carriedState, destinationHidden: this.destinationHidden,
           bottomRoom: this.composerHidden ? FOLD_ROOM : 0,
           onStateSnapshot: this.previewSnapshot(this.previewController),
@@ -3239,7 +3298,7 @@ host.worldGuide = this.worldGuide
           .height(36)
           .backgroundColor(app.surface)
           .shadow({ radius: 4, color: '#26000000', offsetY: 1 })
-          .enabled(!this.generating && !this.isSaved())
+          .enabled(this.recordBench.length === 0 && !this.generating && !this.isSaved())
           .opacity(this.generating ? 0.5 : 1)
           .onClick(() => { this.doSave() })
           // Keeps the app, then the widget screen: the card on the home screen is made from a saved version.
@@ -3250,7 +3309,7 @@ host.worldGuide = this.worldGuide
           .height(36)
           .backgroundColor(app.surface)
           .shadow({ radius: 4, color: '#26000000', offsetY: 1 })
-          .enabled(!this.generating)
+          .enabled(this.recordBench.length === 0 && !this.generating)
           .opacity(this.generating ? 0.5 : 1)
           .accessibilityText('Make a widget')
           .onClick(() => { this.startWidget() })
@@ -3509,13 +3568,13 @@ host.worldGuide = this.worldGuide
           .attributeModifier(new TonalButton())
           .fontSize(13)
           .height(34)
-          .enabled(!this.generating)
+          .enabled(this.recordBench.length === 0 && !this.generating)
           .onClick(() => { this.startWidget() })
         Button(this.isSaved() ? 'Saved' : 'Save')
           .attributeModifier(new PrimaryButton())
           .fontSize(13)
           .height(34)
-          .enabled(!this.generating && !this.isSaved())
+          .enabled(this.recordBench.length === 0 && !this.generating && !this.isSaved())
           .onClick(() => { this.doSave() })
       }
       .width('100%')
@@ -3564,7 +3623,7 @@ host.worldGuide = this.worldGuide
 
       Stack() {
         // Kept built under the other tabs, hidden, so what was typed into the running program is still there on return.
-        VeraPreview({ controller: this.previewController,
+        VeraPreview({ controller: this.previewController, previewOnly: this.recordBench.length > 0,
           vbc2: this.compiledVbc2, seedState: this.carriedState, destinationHidden: this.destinationHidden,
           onStateSnapshot: this.previewSnapshot(this.previewController) })
           .width('100%')

@@ -25,6 +25,8 @@
  */
 
 import { NeedsPlan } from './NeedsPlan'
+import { recordLayoutsEnabled } from './RecordBench'
+import { RecordLayout, recordRequest, readRecordLayout } from './RecordLayout'
 import { OperationCancellation, throwIfCancelled } from './OperationCancellation'
 import { FragmentSpec, StateFieldSpec, PortSpec, VetoSpec, fragments, vetoes, LIVE_KIND, liveFigureNumber } from './VeraTemplates'
 import { blockDefaults } from './VeraTemplateContent'
@@ -2041,6 +2043,8 @@ export function lengthWords(seconds: number): string {
 }
 
 export class Composition {
+  recordLayout: RecordLayout | null = null
+  recordFigures: Map<string, SketchValue> = new Map<string, SketchValue>()
   sketch: Sketch
   /**
    * The figure (a time of day) Jev named as the time by which the list of places or steps has to be over: it is published under
@@ -3140,8 +3144,10 @@ function dropValues(comp: Composition, answers: Record<string, Object>, failed: 
         written.push(id)
         return
       }
-      comp.custom.push('the figure "' + v.label + '": ' + v.means + figureForm(v))
-      if (workedByPlan(sketch, v)) { comp.workedNeeds.push(comp.custom[comp.custom.length - 1]) }
+      let need = 'the figure "' + v.label + '": ' + v.means + figureForm(v)
+      comp.custom.push(need)
+      if (workedByPlan(sketch, v)) { comp.workedNeeds.push(need) }
+      if (recordLayoutsEnabled()) { comp.recordFigures.set(need, v) }
       for (let input of sketch.inputs) { if (new RegExp('\\b' + input.id + '\\b').test(v.formula)) { comp.customReads.push(input.id) } }
       leaving.push(id)
       written.push(id)
@@ -3403,8 +3409,12 @@ function clockFields(): Field[] {
   return [new Field('elapsedMs', 'number', '0'), new Field('running', 'boolean', 'false'), new Field('finished', 'boolean', 'false')]
 }
 
-function entryFields(list: SketchList): Field[] {
+function entryFields(list: SketchList, editable: boolean): Field[] {
   let fields: Field[] = [new Field('entries', 'LogEntry[]', 'emptyEntries')]
+  if (editable) {
+    fields.push(new Field('editingRow', 'number', '-1'), new Field('recordOffset', 'number', '0'))
+    for (let f of list.fields) { fields.push(new Field('prior_' + f.id, draftType(f), draftInit(f))) }
+  }
   for (let f of list.fields) { fields.push(new Field(draftOf(f), draftType(f), draftInit(f))) }
   // The entry removed last and where it stood, so one tap can put it back (none, or exactly one).
   fields.push(new Field('removedEntries', 'LogEntry[]', 'emptyEntries'))
@@ -4170,9 +4180,55 @@ function summaryPart(comp: Composition, figs: Figures): FragmentSpec {
 }
 
 /** The list the person keeps adding to: the form, adding and removing an entry, the answer of the phone for each, and the entries. */
+/** Bound operands before arithmetic. Even the product of two bounds, summed over the VM array limit, is finite. */
+function validRecordNumber(at: string): string {
+  let n = 'strings.toNumber(' + at + ', 0)'
+  let bound = '9007199254740991'
+  return n + ' === strings.toNumber(' + at + ', 1) && ' + n + ' >= -' + bound + ' && ' + n + ' <= ' + bound
+}
+
+function rowExpression(list: SketchList, layout: RecordLayout, row: string): string {
+  let numbers = list.fields.filter((f: ListField): boolean => f.kind === 'number')
+  let binding = new Binding()
+  binding.formula = layout.operation
+  binding.a = row + '.' + numbers[layout.reverse ? 1 : 0].id
+  binding.b = row + '.' + numbers[layout.reverse ? 0 : 1].id
+  return formulaExpr(binding)
+}
+
+function editHandlers(list: SketchList, fields: Field[], functions: string[]): void {
+  let start = new Map<string, string>()
+  let cancel = new Map<string, string>()
+  start.set('editingRow', 'value')
+  // Preserve the Add form while editing. An active removal can still be undone after Cancel.
+  cancel.set('editingRow', '-1')
+  for (let f of list.fields) {
+    let source = 'selected.' + f.id
+    start.set('prior_' + f.id, 'state.' + draftOf(f))
+    start.set(draftOf(f), f.kind === 'number' ? 'selected.typed_' + f.id : source)
+    cancel.set(draftOf(f), 'state.prior_' + f.id)
+  }
+  functions.push(fn(['function editRecord(state: AppState, value: number): AppState {',
+    '  if (value < 0 || value >= state.entries.length() || state.editingRow >= 0) { return state; }',
+    '  let selected: LogEntry = state.entries[value];',
+    '  return ' + changed(fields, start) + ';', '}']))
+  functions.push(fn(['function cancelRecord(state: AppState, ignored: number): AppState {',
+    '  return ' + changed(fields, cancel) + ';', '}']))
+  let page = new Map<string, string>()
+  page.set('recordOffset', 'value')
+  functions.push(fn(['function recordPage(state: AppState, value: number): AppState {',
+    '  if (value < 0 || value >= state.entries.length() || state.editingRow >= 0) { return state; }',
+    '  return ' + changed(fields, page) + ';', '}']))
+}
+
 function listPart(comp: Composition, list: SketchList, fields: Field[]): FragmentSpec {
+  let layout = comp.recordLayout
+  let editable = layout !== null
   let entryClass: string[] = ['@jsonable', 'class LogEntry {']
   for (let f of list.fields) { entryClass.push('  ' + f.id + ': ' + entryType(f) + ';') }
+  if (editable) {
+    for (let f of list.fields) { if (f.kind === 'number') { entryClass.push('  typed_' + f.id + ': string;') } }
+  }
   entryClass.push('  minute: number;')
   let answering = entryAnswerEvent(comp)
   if (answering.length > 0) { entryClass.push('  status: string;') }
@@ -4192,6 +4248,12 @@ function listPart(comp: Composition, list: SketchList, fields: Field[]): Fragmen
   added.set('removedEntries', 'none')
   // Typed fields empty for the next entry; a time and an on/off keep what was set.
   for (let f of list.fields) { if (draftType(f) === 'string') { added.set(draftOf(f), '""') } }
+  if (editable) {
+    editHandlers(list, fields, functions)
+    added.set('editingRow', '-1')
+    added.set('recordOffset', '0')
+    for (let f of list.fields) { added.set(draftOf(f), draftInit(f)) }
+  }
   let calls = effectCallsAt(comp, 'entry_added')
   if (comp.events.some((e: SketchEvent): boolean => comp.moments.get(e.id) === 'entry_added' && e.id !== answering)) {
     added.set('effectStatus', '"pending"')
@@ -4203,14 +4265,45 @@ function listPart(comp: Composition, list: SketchList, fields: Field[]): Fragmen
   if (callsNeedLocals(comp, 'entry_added')) { for (let l of inputLocals(comp)) { add.push(l) } }
   let members: string[] = []
   for (let f of list.fields) { members.push(f.id + ': ' + draftValue(f)) }
+  if (editable) {
+    for (let f of list.fields) {
+      if (f.kind === 'number') { members.push('typed_' + f.id + ': state.' + draftOf(f)) }
+    }
+  }
   members.push('minute: time.hourOfDay() * 60 + time.minuteOfHour()')
   if (answering.length > 0) { members.push('status: "pending"') }
   add.push('  let none: LogEntry[] = [];')
+  if (editable) {
+    add.push('  if (state.editingRow >= state.entries.length()) { return state; }')
+    for (let f of list.fields) {
+      if (f.kind === 'number') {
+        let at = 'state.' + draftOf(f)
+        add.push('  if (!(' + validRecordNumber(at) + ')) { return state; }')
+      }
+    }
+    add.push('  let originalMinute: number = time.hourOfDay() * 60 + time.minuteOfHour();')
+    add.push('  if (state.editingRow >= 0) { originalMinute = state.entries[state.editingRow].minute; }')
+    members[members.length - 1] = 'minute: originalMinute'
+  }
   add.push('  let entry: LogEntry = {' + members.join(', ') + '};')
   add.push('  let out: LogEntry[] = [];')
-  add.push('  for (let e: LogEntry of state.entries) { out.push(e); }')
-  add.push('  out.push(entry);')
+  if (editable) {
+    add.push('  let position: number = 0;')
+    add.push('  for (let e: LogEntry of state.entries) {')
+    add.push('    if (position === state.editingRow) { out.push(entry); } else { out.push(e); }')
+    add.push('    position = position + 1;', '  }', '  if (state.editingRow < 0) { out.push(entry); }')
+  } else {
+    add.push('  for (let e: LogEntry of state.entries) { out.push(e); }')
+    add.push('  out.push(entry);')
+  }
   for (let c of calls) { add.push(c) }
+  if (editable) {
+    let saved = new Map<string, string>()
+    saved.set('entries', 'out')
+    saved.set('editingRow', '-1')
+    for (let f of list.fields) { saved.set(draftOf(f), 'state.prior_' + f.id) }
+    add.push('  if (state.editingRow >= 0) { return ' + changed(fields, saved) + '; }')
+  }
   add.push('  return ' + changed(fields, added) + ';')
   add.push('}')
   functions.push(fn(add))
@@ -4274,6 +4367,7 @@ function listPart(comp: Composition, list: SketchList, fields: Field[]): Fragmen
   removed.set('entries', 'out')
   removed.set('removedEntries', 'gone')
   removed.set('removedAt', 'value')
+  if (editable) { removed.set('recordOffset', '0') }
   functions.push(fn(['function removeEntry(state: AppState, value: number): AppState {',
     '  let out: LogEntry[] = [];',
     '  let gone: LogEntry[] = [];',
@@ -4323,7 +4417,18 @@ function listPart(comp: Composition, list: SketchList, fields: Field[]): Fragmen
   }
   // Add is off until the entry has what addEntry needs, so the tap is never silently ignored.
   let canAdd = required !== null ? 'strings.trim(state.' + draftOf(required) + ') !== ""' : 'true'
-  form.push('ui.ActionBar("end", [ui.Button("primary", "Add", "addEntry", 0, ' + canAdd + ')])')
+  if (editable) {
+    for (let f of list.fields) {
+      if (f.kind === 'number') {
+        let at = 'state.' + draftOf(f)
+        canAdd += ' && ' + validRecordNumber(at)
+      }
+    }
+    form.push('ui.When(state.editingRow < 0, ui.ActionBar("end", [ui.Button("primary", "Add", "addEntry", 0, ' + canAdd + ')]))')
+    form.push('ui.When(state.editingRow >= 0, ui.ActionBar("end", [ui.Button("secondary", "Cancel", "cancelRecord", 0, true), ui.Button("primary", "Save changes", "addEntry", 0, ' + canAdd + ')]))')
+  } else {
+    form.push('ui.ActionBar("end", [ui.Button("primary", "Add", "addEntry", 0, ' + canAdd + ')])')
+  }
   // Laps are made by the stopwatch's Lap button: there is no form to type one in.
   let laps = hasLaps(comp)
   if (laps) { form = [] }
@@ -4331,6 +4436,7 @@ function listPart(comp: Composition, list: SketchList, fields: Field[]): Fragmen
   // unless the row has buttons of its own (row_button events): then it is followed by a bar with them and Remove,
   // two children a row, so at most 10 rows.
   let rowButtons: string[] = []
+  if (editable) { rowButtons.push('ui.Button("secondary", "Edit", "editRecord", i, state.editingRow < 0)') }
   for (let e of comp.events) {
     if (comp.moments.get(e.id) !== 'row_button') { continue }
     rowButtons.push('ui.Button("secondary", ' + quote(effectOf(comp.effects.get(e.id) ?? '')!.button) + ', ' + quote(tapHandler(e.id, 'row_button')) + ', i, true)')
@@ -4351,12 +4457,23 @@ function listPart(comp: Composition, list: SketchList, fields: Field[]): Fragmen
     if (f === titleField || f === trailingField) { continue }
     if (f.kind === 'toggle') { flags.push(f) } else { pieces.push(shown(f)) }
   }
+  let suffix = ''
+  if (layout !== null && layout.operation.length > 0) {
+    if (layout.suffix) { suffix = ' + " " + state.' + comp.inputs[0].id }
+    if (trailingField !== null) { pieces.push(shown(trailingField)) }
+    let prefix = layout.rowLabel.length > 0 ? quote(layout.rowLabel + ': ') + ' + ' : ''
+    trailing = prefix + 'ui.formatNumber(' + rowExpression(list, layout, 'e') + ', ' + layout.decimals.toString() + ')' + suffix
+  }
   pieces.push('"Added " + ui.clockToString(e.minute)')
   let view: string[] = ['let rows: ui.View[] = [];',
     'let i: number = entryCount - 1;',
     'while (i >= 0 && i > entryCount - ' + (comp.widget ? '5' : (rowButtons.length > 0 ? '11' : '21')) + ') {',
     '  let e: LogEntry = state.entries[i];',
     '  let sub: string = ' + pieces.join(' + " · " + ') + ';']
+  if (editable) {
+    view[1] = 'let i: number = entryCount - 1 - state.recordOffset;'
+    view[2] = 'while (i >= 0 && i > entryCount - state.recordOffset - 11) {'
+  }
   for (let f of flags) { view.push('  if (e.' + f.id + ') { sub = ' + quote(f.label + ' · ') + ' + sub; }') }
   if (answering.length > 0) {
     let done = effectOf(comp.effects.get(answering) ?? '')!.done
@@ -4368,7 +4485,8 @@ function listPart(comp: Composition, list: SketchList, fields: Field[]): Fragmen
   }
   if (rowButtons.length > 0) {
     view.push('  rows.push(ui.ListItem("default", ' + title + ', sub, ' + trailing + ', "", 0, false, ""));')
-    view.push('  rows.push(ui.ActionBar("end", [' + rowButtons.join(', ') + ', ui.Button("secondary", "Remove", "removeEntry", i, true)]));')
+    let removable = editable ? 'state.editingRow < 0' : 'true'
+    view.push('  rows.push(ui.ActionBar("end", [' + rowButtons.join(', ') + ', ui.Button("secondary", "Remove", "removeEntry", i, ' + removable + ')]));')
   } else {
     // A row and an action bar with one button are drawn as one row with the button at its end.
     view.push('  rows.push(ui.ListItem("default", ' + title + ', sub, ' + trailing + ', "", 0, false, ""));')
@@ -4376,6 +4494,11 @@ function listPart(comp: Composition, list: SketchList, fields: Field[]): Fragmen
   }
   view.push('  i = i - 1;')
   view.push('}')
+  if (layout !== null && layout.total) {
+    view.push('let rowSum: number = 0;')
+    view.push('for (let item: LogEntry of state.entries) { rowSum = rowSum + (' + rowExpression(list, layout, 'item') + '); }')
+    form.push('ui.Stat("default", "Total", ui.formatNumber(rowSum, ' + layout.decimals.toString() + ')' + suffix + ', "", "chart")')
+  }
   let listNodes: string[] = ['ui.SectionHeader("default", ' + quote(list.label) + ', "Newest first", ui.numberToString(entryCount))',
     'ui.When(entryCount === 0, ui.EmptyState("default", "Nothing added yet", ' +
     quote(laps ? 'Start the stopwatch and tap Lap.' : (form.length > 1 ? 'Fill in the fields above and tap Add.' : 'Tap Add to add one.')) + ', "", "", "list"))',
@@ -4384,6 +4507,11 @@ function listPart(comp: Composition, list: SketchList, fields: Field[]): Fragmen
     // The interval moves with the number of entries: a second removal while the first Undo shows must start the six seconds again,
     // and a ticker that is running is left alone unless its interval changed (VeraPreview.reconcileTimers).
     'ui.Ticker("default", "undoClock", 6000 + state.entries.length() % 7, state.removedEntries.length() > 0, "expireUndo")']
+  if (editable) {
+    listNodes[3] = 'ui.When(state.editingRow < 0 && state.removedEntries.length() > 0, ui.Snackbar("default", "Removed", "Undo", "undoRemove"))'
+    listNodes[4] = 'ui.Ticker("default", "undoClock", 6000 + state.entries.length() % 7, state.editingRow < 0 && state.removedEntries.length() > 0, "expireUndo")'
+    listNodes.push('ui.When(entryCount > 10, ui.ActionBar("end", [ui.Button("secondary", "Newer", "recordPage", state.recordOffset - 10, state.editingRow < 0 && state.recordOffset > 0), ui.Button("secondary", "Older", "recordPage", state.recordOffset + 10, state.editingRow < 0 && state.recordOffset + 10 < entryCount)]))')
+  }
   if (comp.widget) {
     for (let node of form.concat(listNodes)) { view.push('sets.push(' + node + ');') }
   } else {
@@ -4391,7 +4519,7 @@ function listPart(comp: Composition, list: SketchList, fields: Field[]): Fragmen
     view.push('sections.push(ui.Section("content", "", "", [' + listNodes.join(', ') + ']));')
   }
   let init = '  let emptyEntries: LogEntry[] = [];'
-  let fieldsInit = entryFields(list)
+  let fieldsInit = entryFields(list, editable)
   if (list.fields.some((f: ListField): boolean => !isNaN(f.seed))) {
     // The entry the request names: its number, the rest as an empty form would leave them, stamped now.
     let seeded: string[] = []
@@ -4493,7 +4621,7 @@ export function compositionParts(comp: Composition): FragmentSpec[] {
   let sketch = comp.sketch
   let fields: Field[] = inputFields(comp)
   if (hasClock(sketch)) { fields = fields.concat(clockFields()) }
-  if (sketch.list !== null) { fields = fields.concat(entryFields(sketch.list)) }
+  if (sketch.list !== null) { fields = fields.concat(entryFields(sketch.list, comp.recordLayout !== null)) }
   fields = fields.concat(effectFields(comp))
   let figs = figuresOf(comp)
   let parts: FragmentSpec[] = []
@@ -4961,6 +5089,67 @@ export type SketchAsk = (system: string, user: string, onText: (soFar: string) =
 /** Asks Jev: request body -> response body, '' when there was none. */
 export type JevAsk = (body: string) => Promise<string>
 
+/** Bind a row formula only if its operands, arithmetic and worked example agree. Never consume prose as a formula. */
+function bindRecordFigures(comp: Composition, list: SketchList, layout: RecordLayout): void {
+  if (layout.operation.length === 0) { return }
+  let fields = list.fields.filter((f: ListField): boolean => f.kind === 'number')
+  let a = fields[layout.reverse ? 1 : 0].id
+  let b = fields[layout.reverse ? 0 : 1].id
+  let op = layout.operation === 'multiply' ? '*' : (layout.operation === 'add' ? '+' : '-')
+  let row = -1
+  for (let i = 0; i < comp.custom.length; i++) {
+    let v = comp.recordFigures.get(comp.custom[i])
+    if (v === undefined || v.hidden || v.yesNo || !isFinite(v.result) || (v.format !== 'money' && v.format !== 'plain')) { continue }
+    let x = v.given.get(a), y = v.given.get(b)
+    if (x === undefined || y === undefined || !isFinite(x) || !isFinite(y)) { continue }
+    let parsed = parseFormula(a + op + b, [a, b])
+    if (parsed.node === null) { continue }
+    let got = evalFormula(parsed.node, v.given)
+    if (!isFinite(got) || Math.abs(got - v.result) > 0.000001) { continue }
+    let formula = v.formula.replace(/\s/g, '')
+    // entryTotal always sums the first numeric field. A computed sum is not interchangeable.
+    if (layout.covered[i] !== 'result' || (formula !== a + op + b && (op === '-' || formula !== b + op + a))) { continue }
+    // A literal unit is not a reference to a same-named editable setting.
+    if (v.unit.length > 0 || layout.suffix) { continue }
+    if (v.decimals > 10 || (v.decimals >= 0 && !Number.isInteger(v.decimals))) { continue }
+    row = i
+    layout.rowLabel = v.label
+    layout.decimals = v.decimals >= 0 ? v.decimals : (v.format === 'money' ? 2 : -1)
+    break
+  }
+  if (row < 0) { return }
+  comp.custom = comp.custom.filter((_need: string, index: number): boolean => index !== row)
+}
+
+/** A declined slot is still the ordinary writer's responsibility. Never consume a phone action or a missing figure. */
+export async function selectRecordLayout(comp: Composition, prompt: string, ask: JevAsk,
+    cancellation?: OperationCancellation): Promise<void> {
+  let s = comp.sketch
+  let list = s.list
+  if (list === null || comp.widget || comp.provisional || comp.blocks.length > 0 || comp.dropped.length > 0 ||
+    comp.unbound.length > 0 || comp.unboundNeeds.length > 0 || comp.phoneNeeds.length > 0 || hasClock(s) ||
+    s.events.length > 0 || s.values.some((v: SketchValue): boolean => !comp.bindings.has(v.id)) ||
+    s.inputs.some((x: SketchInput): boolean => x.id === 'editingRow' || x.id === 'rowSum') ||
+    s.values.some((v: SketchValue): boolean => v.id === 'rowSum')) { return }
+  if (list.fields.some((f: ListField): boolean => !isNaN(f.seed) || f.id.startsWith('typed_'))) { return }
+  let numbers = list.fields.filter((f: ListField): boolean => f.kind === 'number').map((f: ListField): string => f.label)
+  let unit = comp.inputs.length === 1 && comp.inputs[0].kind === 'text' ? comp.inputs[0].label : ''
+  let body = recordRequest(prompt, describeSketch(s), numbers, comp.custom, unit)
+  throwIfCancelled(cancellation)
+  let reply = ''
+  try { reply = await ask(body) } catch (e) {
+    throwIfCancelled(cancellation)
+    if ((e as Error).name === 'OperationCancelledError') { throw (e as Error) }
+    return
+  }
+  throwIfCancelled(cancellation)
+  let layout = readRecordLayout(reply, numbers.length, comp.custom.length, unit.length > 0)
+  if (layout === null) { return }
+  comp.recordLayout = layout
+  bindRecordFigures(comp, list, layout)
+  comp.answers.push('record.layout=' + (layout.operation || 'editable') + ',remaining=' + comp.custom.length.toString())
+}
+
 /**
  * Runs between the plan and Jev's choices with the plan: text that settles what the plan left open (the person's answers),
  * for the plan to be drawn again with, or '' to go on with the plan as it is.
@@ -5006,6 +5195,11 @@ export async function composeFromSketch(result: ComposeResult, prompt: string, s
   }
   if (pre !== null) { body = withAnswers(body, pre!) }
   let comp = readCompositionWithStart(body, sketch, widget, finishSettings)
+  if (recordLayoutsEnabled()) {
+    let layoutStart = Date.now()
+    await selectRecordLayout(comp, prompt, askChoices, cancellation)
+    result.jevMs += Date.now() - layoutStart
+  }
   result.answers = comp.answers
   if (comp.unbound.length > 0) {
     result.note = 'unbound: ' + comp.unbound.join('; ')
