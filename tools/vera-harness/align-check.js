@@ -2,6 +2,8 @@
 // Jev question per need), on the recorded plans in tools/vera-harness/compose/.
 'use strict'
 const assert = require('node:assert/strict')
+// These fixtures encode the legacy block selector's question and response schema.
+require('./source-loader').loadVera('RecordBench').setRecordBench('B')
 const fs = require('node:fs')
 const path = require('node:path')
 const lib = require('./align-lib')

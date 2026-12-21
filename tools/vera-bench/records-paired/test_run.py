@@ -11,7 +11,7 @@ import run
 
 def trace(row, arm, body=(), built=True):
     start = dict(event='gen-start', at=100, prompt=row['prompt'], refining=False,
-                 recordBench=arm, compactPlanner=True, recordLayout=arm == 'C',
+                 recordBench=arm, compactPlanner=True, recordLayout=arm in ('C', 'D'),
                  model='deepseek-flash', cloudJev=True, effort='high')
     end = dict(event='gen-end', at=250, ok=built)
     if built:
@@ -85,6 +85,46 @@ class RunnerTests(unittest.TestCase):
         for invalid in (['not-dev-descriptive'], [self.row['id'], self.row['id']]):
             with self.assertRaises(run.Pause):
                 run.select_rows(self.rows, invalid)
+
+    def test_balanced_orders(self):
+        for arms in ('BC', 'CD', 'BCD'):
+            orders = [run.order(i, arms) for i in range(40)]
+            self.assertEqual(len(set(orders[:6])), 6 if arms == 'BCD' else 2)
+            for sequence in orders:
+                self.assertEqual(sorted(sequence), list(arms))
+            for position in zip(*orders):
+                counts = [position.count(arm) for arm in arms]
+                self.assertLessEqual(max(counts) - min(counts), 1)
+
+    def test_d_launch_and_trace(self):
+        device = run.Device('unused', 'USB')
+        with patch.object(device, 'shell', return_value=b'start ability successfully') as shell:
+            device.launch('D')
+            shell.assert_called_once_with(f'aa start -a EntryAbility -b {run.BUNDLE} --ps recordBench D')
+        events = trace(self.row, 'D')
+        for key, wrong in [('compactPlanner', False), ('recordLayout', False), ('recordBench', 'C')]:
+            with self.subTest(key=key), self.assertRaises(run.Pause):
+                run.generation([{**events[0], key: wrong}, events[-1]], self.row, 'D')
+        evidence = ['record.layout=editable,remaining=0']
+        result = self.summarize([dict(event='compose', answers=evidence)], arm='D')
+        self.assertEqual(result['record_layout_evidence'], evidence)
+
+    def test_d_deltas_follow_arm_not_execution_order(self):
+        results = {arm: self.summarize([], arm) for arm in 'DCB'}
+        for arm, wall in zip('BCD', (150, 175, 140)):
+            results[arm]['wall_ms'] = wall
+        pair = run.pair_summary(self.row, {arm: results[arm] for arm in 'DC'})
+        self.assertEqual(set(pair), {'id', 'order', 'built', 'D_minus_C'})
+        self.assertEqual(pair['order'], ['D', 'C'])
+        self.assertEqual(pair['D_minus_C']['wall_ms'], -35)
+        self.assertIsNone(pair['D_minus_C']['writer_calls'])
+        triple = run.pair_summary(self.row, results)
+        self.assertEqual(triple['D_minus_C'], pair['D_minus_C'])
+        self.assertEqual(triple['D_minus_B']['wall_ms'], -10)
+        self.assertEqual(triple['C_minus_B']['wall_ms'], 25)
+        results['D']['effort'] = 'low'
+        with self.assertRaisesRegex(run.Pause, 'Reasoning effort'):
+            run.pair_summary(self.row, results)
 
     def test_gen_start_checks_effective_flags(self):
         events = trace(self.row, 'C')
@@ -162,6 +202,31 @@ class RunnerTests(unittest.TestCase):
             with self.assertRaises(run.Pause):
                 run.run_arm(device, self.row, 'B', root, 30)
             self.assertEqual(device.launches, 0)
+
+    def test_cli_arm_schedule_locked_on_resume(self):
+        device = FakeDevice(self.row)
+        with tempfile.TemporaryDirectory() as tmp, patch.object(Path, 'home', return_value=Path(tmp)), \
+                patch.object(run, 'resolve_hdc', return_value='fake'), patch.object(run, 'Device', return_value=device), \
+                patch.object(run.subprocess, 'run') as command, patch('builtins.print'):
+            command.return_value.stdout = 'USB'
+            out = Path(tmp) / 'out'
+            argv = ['run.py', '--serial', 'USB', '--build-id', 'artifact', '--out', str(out),
+                    '--ids', self.row['id'], '--execute']
+            for arms in (['D'], ['C', 'C'], ['B', 'D'], ['C', 'X']):
+                with patch.object(run.sys, 'argv', argv + ['--arms', *arms]), self.assertRaises(run.Pause):
+                    run.main()
+            command.assert_not_called()
+            with patch.object(run.sys, 'argv', argv + ['--arms', 'B', 'C', 'D']):
+                run.main()
+                run.main()
+            self.assertEqual(device.clicks, 3)
+            self.assertEqual(run.read_json(out / 'runner.json')['pairs'],
+                             [{'id': self.row['id'], 'order': ['B', 'C', 'D']}])
+            for flags in ([], ['--arms', 'C', 'D']):
+                with patch.object(run.sys, 'argv', argv + flags), self.assertRaisesRegex(run.Pause, 'disagrees'):
+                    run.main()
+            self.assertEqual(command.call_count, 2)
+            self.assertEqual(device.clicks, 3)
 
     def test_cli_no_execute_never_runs_hdc(self):
         argv = ['run.py', '--serial', 'USB', '--build-id', 'artifact', '--out', '/tmp/unused-output']

@@ -432,9 +432,11 @@ export async function writeSection(request: CustomRequest, language: string, han
     }
     if (blocks) {
       let applied = applyRepair(mending, answer)
-      if (applied.source.length === 0) {
-        // Edits that do not apply mend nothing: the next try writes the section whole, told what failed before.
-        result.failed = 'custom section: the edits did not apply: ' + applied.error
+      // A new per-need decline counts as a change. Otherwise a no-op, like a failed patch, gets
+      // the normal bounded rewrite with the original diagnostic, not duplicate-answer escalation.
+      reply = applied.source + cannotTags(answer)
+      if (applied.source.length === 0 || reply === mending.trim()) {
+        result.failed = 'custom section: the edits did not apply: ' + (applied.error || 'no change')
         console.info('VERA-CUSTOM attempt=' + (attempt + 1).toString() + ' mode=edit ms=' + (Date.now() - tryStart).toString() +
           ' failed=' + result.failed.substring(0, 300))
         attemptMode = 'rewrite'
@@ -443,7 +445,6 @@ export async function writeSection(request: CustomRequest, language: string, han
         mending = ''
         continue
       }
-      reply = applied.source + cannotTags(answer)
       mode = 'edit'
     }
     mending = ''

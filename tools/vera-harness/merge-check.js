@@ -4,6 +4,8 @@
 // the part. A section is never added beside the part that does the same. Recorded plans, Jev's answers added by hand. No network.
 'use strict'
 const assert = require('node:assert/strict')
+// These fixtures encode the legacy block selector's question and response schema.
+require('./source-loader').loadVera('RecordBench').setRecordBench('B')
 const fs = require('node:fs')
 const path = require('node:path')
 const {loadVera} = require('./source-loader')

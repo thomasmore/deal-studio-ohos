@@ -59,7 +59,7 @@ const program = section => c.assembleProgram(comp, [], section)
   // The composer asks Jev nothing about a scene and sends it to the written section; Align never offers it a section.
   const questions = JSON.parse(c.buildComposeRequest('roulette', sketch)).questions
   assert.ok(!('covers.0' in questions) && !('asked.other.0' in questions), 'no question about the scene')
-  assert.ok('covers.1' in questions, 'the other item is still asked about')
+  assert.ok(!('functional.need.0' in questions) && 'functional.need.1' in questions, 'only the non-scene need gets layout choices')
   const composed = c.readComposition(JSON.stringify({answers: {}}), sketch)
   assert.ok(composed.custom.some(n => c.isScene(n)), 'the scene is for the written section: ' + composed.custom)
   assert.ok(!alignCandidates(composed).some(n => c.isScene(n)) && !alignReaderCandidates(composed).some(n => c.isScene(n)))

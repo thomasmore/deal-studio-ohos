@@ -10,8 +10,11 @@ function candidate(){
   s.other=['Row work','Additional obligation']
   const comp=new v.Composition(s);comp.custom=s.other.slice();return comp
 }
+function bind(c,answer){
+  v.bindRecordLayout(c,answer,c.custom.slice(),c.sketch.list.fields.map(f=>f.id+':'+f.kind),c.inputs[0]?.label||'')
+}
 async function test(layout,op,need){
-  const comp=candidate();await v.selectRecordLayout(comp,'Test',async()=>reply(layout,op,need))
+  const comp=candidate();bind(comp,reply(layout,op,need))
   assert.deepEqual(comp.custom,comp.sketch.other)
   const ui=new UI(v.assembleProgram(comp)),tap=(action,index=0)=>ui.tap(ui.nodes.filter(n=>n.action===action&&n.enabled)[index])
   const enter=(...args)=>args.forEach((value,i)=>ui.type(ui.nodes.filter(n=>n.kind==='field')[i],value))
@@ -36,25 +39,25 @@ async function main(){
   for(const body of ['','{}',reply('computed','bogus','result'),reply('none','multiply','total')])assert.equal(readRecordLayout(body,2,1,false),null)
   assert.equal(readRecordLayout(reply('computed','add','total'),1,1,false),null)
   assert.equal(readRecordLayout(reply('editable','add','total',0),2,1,false),null)
-  const comp=candidate();await v.selectRecordLayout(comp,'Test',async()=>{throw Error('offline')});assert.equal(comp.recordLayout,null);assert.deepEqual(comp.custom,comp.sketch.other)
+  const comp=candidate();bind(comp,'');assert.equal(comp.recordLayout,null);assert.deepEqual(comp.custom,comp.sketch.other)
   const unit=candidate()
   unit.inputs.push(Object.assign(new v.SketchInput(),{id:'kg',kind:'text',label:'Unit'}))
   unit.recordFigures.set(unit.custom[0],Object.assign(new v.SketchValue(),{formula:'price * quantity',unit:'kg',
     given:new Map([['price',7],['quantity',2]]),result:14}))
   const ambiguous=JSON.parse(reply('computed','multiply','result'))
   ambiguous.answers['row.suffix']={choice:'use',confidence:1}
-  await v.selectRecordLayout(unit,'Test',async()=>JSON.stringify(ambiguous))
+  bind(unit,JSON.stringify(ambiguous))
   assert.deepEqual(unit.custom,unit.sketch.other)
   for(const [op,symbol,result] of [['add','+',9],['multiply','*',14],['subtract','-',5],['reverse','-',-5]]){
     const c=candidate(),formula=op==='reverse'?'quantity - price':'price '+symbol+' quantity'
     for(const [i,expr] of [formula,'entryTotal'].entries())c.recordFigures.set(c.custom[i],Object.assign(new v.SketchValue(),{
       formula:expr,given:new Map([['price',7],['quantity',2]]),result,label:'Result',decimals:4}))
-    await v.selectRecordLayout(c,'Test',async()=>reply('computed',op,'result'))
+    bind(c,reply('computed',op,'result'))
     assert.deepEqual(c.custom,['Additional obligation']) // entryTotal is not a sum of products
     const u=new UI(v.assembleProgram(c))
     for(const [i,x] of ['Entry','7','2'].entries())u.type(u.nodes.filter(n=>n.kind==='field')[i],x)
     u.tap(u.nodes.find(n=>n.action==='addEntry'))
-    assert.equal(Number(u.summary().find(n=>n.kind==='stat').text.split(' | ')[0]),result)
+    assert.ok(!u.summary().some(n=>n.kind==='stat'),'no unrequested intermediate sum beside planned figures')
     assert.ok(u.summary().some(n=>n.kind==='listitem'&&n.text.includes('Result: '+result.toFixed(4))))
   }
   await test('computed','multiply','total');await test('editable','none','edit')

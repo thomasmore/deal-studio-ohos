@@ -101,14 +101,26 @@ function parseBlocks(reply: string): EditBlock[] | null {
   let blocks: EditBlock[] = []
   let i = 0
   while (i < lines.length) {
-    if (lines[i].trim() !== SEARCH_MARK) { i++; continue }
+    let marker = lines[i].trim()
+    if (marker === SPLIT_MARK || marker === REPLACE_MARK) { return null }
+    if (marker !== SEARCH_MARK) { i++; continue }
     let search: string[] = []
     let replace: string[] = []
     i++
-    while (i < lines.length && lines[i].trim() !== SPLIT_MARK) { search.push(lines[i]); i++ }
+    while (i < lines.length && lines[i].trim() !== SPLIT_MARK) {
+      marker = lines[i].trim()
+      if (marker === SEARCH_MARK || marker === REPLACE_MARK) { return null }
+      search.push(lines[i])
+      i++
+    }
     if (i >= lines.length) { return null }
     i++
-    while (i < lines.length && lines[i].trim() !== REPLACE_MARK) { replace.push(lines[i]); i++ }
+    while (i < lines.length && lines[i].trim() !== REPLACE_MARK) {
+      marker = lines[i].trim()
+      if (marker === SEARCH_MARK || marker === SPLIT_MARK) { return null }
+      replace.push(lines[i])
+      i++
+    }
     if (i >= lines.length) { return null }
     i++
     let block = new EditBlock()
@@ -166,7 +178,7 @@ export function applyRepair(failedSource: string, reply: string): RepairOutcome 
   let outcome = new RepairOutcome()
   let blocks = parseBlocks(reply)
   if (blocks === null) {
-    outcome.error = 'An edit block was not closed (each needs ' + SPLIT_MARK + ' and ' + REPLACE_MARK + ').'
+    outcome.error = 'An edit block was not closed correctly (each needs exactly one ' + SPLIT_MARK + ' and ' + REPLACE_MARK + ').'
     return outcome
   }
   if (blocks.length === 0) {

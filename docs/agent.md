@@ -6,11 +6,19 @@ reason, on the Generate screen and in the chat alike. A change to an existing pr
 
 For a plan with several screens, the route now branches **before the flat Sketch and part selection**: one shared-module contribution implements the full app, with named views over one `AppState`. It does not run this screen pipeline once per screen. Single-screen requests keep the existing path. See [multi-view generation](multiscreen-agent.md) for the shared Generate/Chat path, validation and limitations.
 
-The idea: planning and building each have a fast path, where Jev picks something ready, and a slow path, where the model writes it. A simple
-request is built from Jev's picks alone; the more a request asks that nothing ready does, the more of it the model writes, down to the whole
-screen. **The composer's parts and the catalogue's sections are chosen together**, by the same Jev call, so there is no second planner: a
-separate pick of sections and a layout from the request alone (`VeraTemplatePipeline.ets`, "the blocks", since deleted) used to follow the agent, and was
-removed from the route because it never served -- none of the 121 prompts of the table below, none of 22 more on the merged choice.
+## Current single screen route
+
+Normal generation uses the same layout selection as arm D of the [record benchmark](record-benchmark.md).
+The cloud Generate screen uses compact instructions for a new app. The planner still produces `NeedsPlan`.
+`VeraCompose.buildComposeRequest` asks about compatible capabilities together with fields, formulas and effects.
+`RecordLayout.ets` and `RecordSummary.ets` work on the original entries. `FunctionalLayouts.ets` adapts specialized
+renderers for time, independent content and phone actions. `VeraAgent` checks prose claims and open requirements
+together against the assembled program. It sends work it cannot verify to the writer.
+
+New programs do not use the older `list.part`, `ready.N`, alignment or slot selection passes. Descriptions of those
+passes below apply to comparison arms B and C. Existing stored compositions can still resolve their original kinds,
+values and hole bodies. The old catalogue remains a source of renderers, not a second selection pass.
+The [fixed plan results](../tools/vera-bench/records-paired/unified.md) distinguish selection from working behavior.
 
 ## Games, toys, simulations, drawings: the surface route
 

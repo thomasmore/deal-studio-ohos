@@ -25,8 +25,10 @@
  */
 
 import { NeedsPlan } from './NeedsPlan'
-import { recordLayoutsEnabled } from './RecordBench'
-import { RecordLayout, recordRequest, readRecordLayout } from './RecordLayout'
+import { recordLayoutsEnabled, unifiedLayouts } from './RecordBench'
+import { addFunctionalQuestions, bindFunctionalLayouts } from './FunctionalLayouts'
+import { RecordLayout, RecordOptions, addCapabilities, readCapabilities, recordQuestions, readRecordLayout } from './RecordLayout'
+import { recordSummary, SUMMARY_ROWS } from './RecordSummary'
 import { OperationCancellation, throwIfCancelled } from './OperationCancellation'
 import { FragmentSpec, StateFieldSpec, PortSpec, VetoSpec, fragments, vetoes, LIVE_KIND, liveFigureNumber } from './VeraTemplates'
 import { blockDefaults } from './VeraTemplateContent'
@@ -194,14 +196,14 @@ export class ListField {
   seed: number = NaN
 }
 
-/** Entries the person adds through a form of up to four fields (none: one entry per tap), each stamped with the minute it was added. */
+/** Entries the person adds through a form of up to six fields (none: one entry per tap), each stamped with the minute it was added. */
 export class SketchList {
   label: string = ''
   fields: ListField[] = []
 }
 
 const FIELD_KINDS: string[] = ['text', 'number', 'time', 'date', 'toggle']
-const MAX_FIELDS: number = 4
+const MAX_FIELDS: number = 6
 
 /** The list's first field of `kind`, or null. */
 function firstField(l: SketchList, kind: string): ListField | null {
@@ -468,8 +470,9 @@ export function parseSketch(text: string): Sketch | null {
         given.push(n)
       }
     }
+    // Reject an unrepresentable record instead of quietly building a truncated editor.
+    if (given.length > MAX_FIELDS) { return null }
     for (let rf of given) {
-      if (l.fields.length >= MAX_FIELDS) { break }
       let field = new ListField()
       field.id = usableId(str(rf, 'id', ''), taken)
       if (field.id.length === 0) { continue }
@@ -488,6 +491,7 @@ export function parseSketch(text: string): Sketch | null {
       taken.push(field.id)
       l.fields.push(field)
     }
+    if (l.fields.length !== given.length) { return null }
     sketch.list = l
     ensureLapFields(sketch)
   }
@@ -1206,6 +1210,20 @@ function operandList(sketch: Sketch, index: number): Operand[] {
     let numberField = firstField(sketch.list, 'number')
     if (numberField !== null) {
       out.push(new Operand('entryTotal', numberField.label + ' of all ' + sketch.list.label + ' added up', numberField.measure))
+      // Do not grow the ordinary arithmetic catalogue or let unrelated questions pick a new operand.
+      if (sketch.list.fields.length >= 2) {
+        let fields = sketch.list.fields.filter((f: ListField): boolean => f.kind === 'number')
+        if (fields.length === 2) {
+          let formula = index < sketch.values.length ? sketch.values[index].formula : ''
+          if (index === sketch.values.length || formula.indexOf('entry_second_total') >= 0) {
+            out.push(new Operand('entry_second_total', 'sum of ' + fields[1].label + ' across entries', fields[1].measure))
+          }
+          if (index === sketch.values.length || formula.indexOf('entry_product_total') >= 0) {
+            out.push(new Operand('entry_product_total', 'sum across entries of (' + fields[0].label + ' times ' +
+              fields[1].label + ' in the same row)', 'number'))
+          }
+        }
+      }
     }
   }
   return out
@@ -1907,8 +1925,8 @@ export function buildComposeRequest(prompt: string, sketch: Sketch, widget: bool
     }
   }
 
-  // As for inputs: a field the sketch added on its own is left out, when nothing reads it.
-  if (sketch.list !== null) {
+  // D keeps the schema intact, including fields read only by a layout (e.g. the grouping key).
+  if (sketch.list !== null && !unifiedLayouts()) {
     for (let f of sketch.list.fields) {
       let asked: Map<string, string> = new Map<string, string>()
       asked.set('asked', 'the request asks for it or clearly needs it')
@@ -1942,6 +1960,9 @@ export function buildComposeRequest(prompt: string, sketch: Sketch, widget: bool
   let parts = partsOf(sketch)
   for (let i = 0; i < sketch.other.length; i++) {
     if (isScene(sketch.other[i])) { continue }
+    // A structural vote cannot establish that a prose requirement is implemented. D checks
+    // the actual assembled program instead, once, together with the other residual needs.
+    if (unifiedLayouts() && !widget) { continue }
     let options: Map<string, string> = copyOf(parts)
     options.set('none', 'none of these: it needs something the app does not have')
     questions['covers.' + i.toString()] = choice('The request also asks for "' + sketch.other[i] +
@@ -1959,11 +1980,12 @@ export function buildComposeRequest(prompt: string, sketch: Sketch, widget: bool
     if (widget) { questions['detail.' + i.toString()] = detailQuestion(sketch.other[i]) }
   }
   // Which ready-made section handles each need the plan gave one, by the catalogue's own words for each.
-  askReady(sketch, questions)
+  if (unifiedLayouts()) { addFunctionalQuestions(questions, sketch, widget) }
+  else { askReady(sketch, questions) }
   askLive(sketch, questions)
   askDeadline(sketch, questions)
-  askItinerary(sketch, questions)
-  if (sketch.ready.length > 0) {
+  if (!unifiedLayouts()) { askItinerary(sketch, questions) }
+  if (!unifiedLayouts() && sketch.ready.length > 0) {
     // A plan names a section's own buttons and lists again as events and items of other: what a section does is left
     // to it, by Jev's reading rather than the plan's.
     let needs: Map<string, string> = new Map<string, string>()
@@ -1993,6 +2015,13 @@ export function buildComposeRequest(prompt: string, sketch: Sketch, widget: bool
     for (let e of sketch.events) { questions['detail.event.' + e.id] = detailQuestion(e.when + ': ' + e.what) }
   }
 
+  if (offerRecords(sketch, widget)) {
+    let time = recordTime(sketch.list!)
+    let extra = recordQuestions(recordNumbers(sketch.list!), recordNeeds(sketch), recordSuffix(sketch.inputs),
+      time === null ? '' : time.label)
+    Object.keys(extra).forEach((key: string) => { questions[key] = extra[key] })
+    if (unifiedLayouts()) { addRecordCapabilities(questions, sketch.list!, recordNeeds(sketch)) }
+  }
   let body: Record<string, Object> = {}
   body['model'] = 'jev-latest'
   body['state'] = 'Request: ' + prompt + '\nThe app has:\n' + describeSketch(sketch)
@@ -2043,6 +2072,8 @@ export function lengthWords(seconds: number): string {
 }
 
 export class Composition {
+  layoutValues: Map<string, string>[] = []
+  unusedInputCount: number = 0
   recordLayout: RecordLayout | null = null
   recordFigures: Map<string, SketchValue> = new Map<string, SketchValue>()
   sketch: Sketch
@@ -2120,6 +2151,10 @@ export class Composition {
   /** Sections that took the place of a part the plan called for (a countdown, a list), with the need they were chosen for. */
   replaced: Replaced[] = []
   constructor(sketch: Sketch) { this.sketch = sketch }
+
+  addReplacement(kind: string, need: string): void {
+    this.replaced.push(new Replaced(kind, need))
+  }
 }
 
 const PICK_ABOVE: number = 0.25
@@ -2461,7 +2496,7 @@ function showEntryTotalsAsNumbers(comp: Composition): void {
 }
 
 /** What a value over the entries reads. */
-const ENTRY_OPERANDS: string[] = ['entryCount', 'entryTotal']
+const ENTRY_OPERANDS: string[] = ['entryCount', 'entryTotal', 'entry_second_total', 'entry_product_total']
 
 /** The values that work from the list's entries, directly or through other values. */
 function valuesOverEntries(comp: Composition): string[] {
@@ -2660,6 +2695,11 @@ function readCompositionWithStart(body: string, sketch: Sketch, widget: boolean,
   // A ready need is the section Jev names for it, confidently; one it names none for is refused, as an item of other is.
   let served: string[] = []
   for (let i = 0; i < sketch.ready.length; i++) {
+    if (unifiedLayouts()) {
+      comp.readyKinds.push('')
+      comp.custom.push(sketch.ready[i])
+      continue
+    }
     let kind = answerOf(answers, 'ready.' + i.toString(), READY_KINDS, comp.answers, READY_ABOVE)
     let whoseKey = 'whose.' + i.toString()
     let abstained = answerAbstained(answers[whoseKey])
@@ -2749,6 +2789,25 @@ function readCompositionWithStart(body: string, sketch: Sketch, widget: boolean,
     binding.show = show.length > 0 ? show : (v.format === 'fraction' ? 'progress' : 'stat')
     if (comp.blocks.length > 0 && answerOf(answers, 'within.value.' + v.id, served, comp.answers, COVERED_ABOVE).length > 0) {
       shownBySection.push(v.id)
+    }
+    // A field belongs to one row, not to the scalar figure catalogue. Leave it for exact row
+    // validation below (or the writer), even if the selector proposed a plausible scalar instead.
+    if (sketch.list !== null && v.formula.length > 0) {
+      let names = exprTokens(v.formula)
+      if (sketch.list.fields.some((f: ListField): boolean => names.indexOf(f.id) >= 0)) {
+        failed.set(v.id, 'needs a calculation on each record')
+        comp.bindings.set(v.id, binding)
+        continue
+      }
+    }
+    // A named aggregate must pass the original formula, worked example and Jev checks.
+    // Never approximate it with a nearby catalogue expression such as first-field total.
+    if (sketch.list !== null && (/\bentry_(second|product)_total\b/.test(v.formula) ||
+      (v.formula !== 'entryTotal' && /\bentryTotal\b/.test(v.formula)))) {
+      let fault = useWritten(comp, answers, i, binding)
+      if (fault.length > 0) { failed.set(v.id, fault) }
+      comp.bindings.set(v.id, binding)
+      continue
     }
     if (keys.length === 0 || keys.length >= MAX_CRITERIA) {
       let why = keys.length === 0 ? 'nothing to work it out from' : 'too many ways to work it out'
@@ -2891,8 +2950,10 @@ function readCompositionWithStart(body: string, sketch: Sketch, widget: boolean,
     }
   }
 
-  chooseSections(comp, answers)
-  readLogInCharts(comp)
+  if (!unifiedLayouts()) {
+    chooseSections(comp, answers)
+    readLogInCharts(comp)
+  }
   // An abstention requires grounding only for ready sections that still need generated content. Readers use the log instead.
   if (realDataAbstained) {
     comp.realData = comp.blocks.some((k: string): boolean => READY_KINDS.indexOf(k) >= 0)
@@ -2906,6 +2967,10 @@ function readCompositionWithStart(body: string, sketch: Sketch, widget: boolean,
     if (comp.sketch.other.indexOf(sketch.other[i]) < 0) { continue }
     if (isScene(sketch.other[i])) {
       if (customEnabled) { comp.custom.push(sketch.other[i]) } else { comp.unbound.push('not in the vocabulary: ' + sketch.other[i]) }
+      continue
+    }
+    if (unifiedLayouts() && !widget) {
+      if (customEnabled) { comp.custom.push(sketch.other[i]) } else { comp.unbound.push('unverified: ' + sketch.other[i]) }
       continue
     }
     let within = answerOf(answers, 'within.other.' + i.toString(), served, comp.answers, COVERED_ABOVE)
@@ -2936,7 +3001,7 @@ function readCompositionWithStart(body: string, sketch: Sketch, widget: boolean,
   // A field of the list that the request did not ask for and nothing reads -- not an argument, not the title
   // (the first words), not the total (the first number) -- is left out, as an input is.
   let list = comp.sketch.list
-  if (list !== null) {
+  if (list !== null && !unifiedLayouts()) {
     let used: string[] = []
     comp.args.forEach((given: Map<string, string>) => {
       given.forEach((source: string) => { if (source.startsWith('entry.')) { used.push(source.substring(6)) } })
@@ -2982,6 +3047,7 @@ function readCompositionWithStart(body: string, sketch: Sketch, widget: boolean,
   // An input nothing reads does nothing. A number the request did not ask for is the sketch's extra and is
   // left out, and the note says so; one it asked for, a switch or words mean the request wants something
   // the parts do not do with it. The day's start time is read by the itinerary (dayStart).
+  let beforeInputs = comp.dropped.length
   let read: string[] = [comp.countdownFrom, dayStart(comp)]
   comp.bindings.forEach((b: Binding) => {
     read.push(b.a)
@@ -3007,7 +3073,9 @@ function readCompositionWithStart(body: string, sketch: Sketch, widget: boolean,
     // Nothing on the screen would use it: left out, and the person is told, rather than the screen refused.
     else { comp.dropped.push('input "' + input.label + '": nothing on the screen uses it') }
   }
+  comp.unusedInputCount = comp.dropped.length - beforeInputs
   showEntryTotalsAsNumbers(comp)
+  if (unifiedLayouts() && comp.unbound.length === 0) { bindFunctionalLayouts(comp, answers) }
   // Inputs that nothing reads make a form that does nothing: the sketch has lost what they were for.
   if (sketch.values.length === 0 && !sketch.hasCountdown && !sketch.hasStopwatch && sketch.list === null && comp.events.length === 0 &&
       comp.blocks.length === 0 && comp.custom.length === 0) {
@@ -3116,6 +3184,20 @@ function dropValues(comp: Composition, answers: Record<string, Object>, failed: 
     let kept = leaving.filter((id: string): boolean => needed.indexOf(id) < 0)
     changed = kept.length < leaving.length
     leaving = kept
+  }
+  // Keep a validated aggregate for downstream formulas without displaying an unrequested intermediate.
+  if (sketch.list !== null) {
+    for (let v of sketch.values) {
+      if (v.formula !== 'entry_product_total' || failed.has(v.id)) { continue }
+      let dependent = sketch.values.some((other: SketchValue): boolean => {
+        let binding = comp.bindings.get(other.id)
+        return binding !== undefined && !failed.has(other.id) && !other.hidden && leaving.indexOf(other.id) < 0 &&
+          (binding.a === v.id || binding.b === v.id || binding.reads.indexOf(v.id) >= 0)
+      })
+      if (dependent && answerOf(answers, 'asked.value.' + v.id, ['added'], comp.answers, ADDED_ABOVE) === 'added') {
+        v.hidden = true
+      }
+    }
   }
   // A figure nothing can work out, that the request wants, is left to the custom section: the model writes its working
   // and Jev reads it against what the figure means (agent/AgentCustom.ets). Its inputs stay on the screen for it.
@@ -3696,7 +3778,7 @@ export function isYesNoFormula(formula: string): boolean {
 }
 
 /** Yes or No for a figure that is a yes or a no, as the text a stat or a row shows. */
-function yesNoText(expr: string): string { return '((' + expr + ') !== 0 ? "Yes" : "No")' }
+function yesNoText(expr: string): string { return 'figure_yes_no(' + expr + ')' }
 
 function statFor(v: SketchValue, expr: string): string {
   if (v.yesNo) { return 'ui.Stat("default", ' + quote(v.label) + ', ' + yesNoText(expr) + ', "", "check")' }
@@ -3940,6 +4022,16 @@ function figureLocals(comp: Composition, upto: number = -1): string[] {
     view.push('  let entryTotal: number = 0;')
     let totalField = firstField(list, 'number')
     if (totalField !== null) { view.push('  for (let e: LogEntry of state.entries) { entryTotal = entryTotal + e.' + totalField.id + '; }') }
+    let numbers = list.fields.filter((f: ListField): boolean => f.kind === 'number')
+    if (numbers.length === 2) {
+      for (let id of ['entry_second_total', 'entry_product_total']) {
+        if (!sketch.values.some((v: SketchValue): boolean => (comp.bindings.get(v.id)?.reads ?? []).indexOf(id) >= 0)) { continue }
+        let term = 'e.' + numbers[1].id
+        if (id === 'entry_product_total') { term = 'e.' + numbers[0].id + ' * ' + term }
+        view.push('  let ' + id + ': number = 0;')
+        view.push('  for (let e: LogEntry of state.entries) { ' + id + ' = ' + id + ' + ' + term + '; }')
+      }
+    }
   }
   for (let i = 0; i < sketch.values.length; i++) {
     if (upto >= 0 && i > upto) { break }
@@ -3961,6 +4053,10 @@ function sectionsRead(comp: Composition): boolean {
 function figuresPart(comp: Composition): FragmentSpec {
   let sketch = comp.sketch
   let functions: string[] = [fn(['function share(a: number, b: number): number {', '  if (b === 0) { return 0; }', '  return a / b;', '}'])]
+  // Vera has no conditional expression. Use a function for the display side of a comparison too.
+  if (sketch.values.some((v: SketchValue): boolean => v.yesNo)) {
+    functions.push(fn(['function figure_yes_no(n: number): string {', '  if (n !== 0) { return "Yes"; }', '  return "No";', '}']))
+  }
   // A written formula's comparison, as 1 or 0; only a program that has one carries it.
   let compares = false
   comp.bindings.forEach((b: Binding) => { if (b.expr.indexOf('whether(') >= 0) { compares = true } })
@@ -4187,6 +4283,117 @@ function validRecordNumber(at: string): string {
   return n + ' === strings.toNumber(' + at + ', 1) && ' + n + ' >= -' + bound + ' && ' + n + ' <= ' + bound
 }
 
+function recordOptions(list: SketchList): RecordOptions {
+  let options = new RecordOptions()
+  for (let f of list.fields) {
+    options.ids.push(f.id)
+    options.labels.push(f.label)
+    options.kinds.push(f.kind)
+  }
+  return options
+}
+
+export function addRecordCapabilities(questions: Record<string, Object>, list: SketchList, needs: string[]): void {
+  addCapabilities(questions, recordOptions(list), needs)
+}
+
+function recordExtras(layout: RecordLayout): Field[] {
+  let fields: Field[] = []
+  if (layout.details) { fields.push(new Field('recOpen', 'number', '-1')) }
+  if (layout.group) { fields.push(new Field('recPage', 'number', '0')) }
+  if (layout.adjust) { fields.push(new Field('recChange', 'string', '""')) }
+  if (layout.search.length > 0) { fields.push(new Field('recQuery', 'string', '""')) }
+  return fields
+}
+
+function recordControl(fields: Field[], functions: string[], name: string, field: string, type: string, reset: boolean): void {
+  let values = new Map<string, string>()
+  values.set(field, 'value')
+  if (reset) { values.set('recordOffset', '0') }
+  functions.push(fn(['function ' + name + '(state: AppState, value: ' + type + '): AppState {',
+    '  return ' + changed(fields, values) + ';', '}']))
+}
+
+function adjustment(fields: Field[], functions: string[], form: string[], f: ListField): void {
+  recordControl(fields, functions, 'setAdjustment', 'recChange', 'string', false)
+  let draft = 'state.' + draftOf(f)
+  let valid = validRecordNumber(draft) + ' && ' + validRecordNumber('state.recChange') + ' && strings.toNumber(state.recChange, 0) > 0'
+  let values = new Map<string, string>()
+  values.set(draftOf(f), 'ui.numberToString(next)')
+  values.set('recChange', '""')
+  functions.push(fn(['function adjustRecord(state: AppState, direction: number): AppState {',
+    '  if (state.editingRow < 0 || !(' + valid + ')) { return state; }',
+    '  let next: number = strings.toNumber(' + draft + ', 0) + direction * strings.toNumber(state.recChange, 0);',
+    '  return ' + changed(fields, values) + ';', '}']))
+  form.push('ui.When(state.editingRow >= 0, ui.TextField("default", ' + quote('Adjust ' + f.label + ' by') +
+    ', state.recChange, "setAdjustment", "number"))')
+  form.push('ui.When(state.editingRow >= 0, ui.ActionBar("end", [ui.Button("secondary", "Subtract", "adjustRecord", -1, ' +
+    valid + '), ui.Button("secondary", "Add amount", "adjustRecord", 1, ' + valid + ')]))')
+}
+
+function recordConstraint(list: SketchList, layout: RecordLayout): string {
+  let tests: string[] = []
+  if (layout.group) {
+    let key = list.fields.find((f: ListField): boolean => f.id === layout.group)!
+    tests.push(draftValue(key) + ' !== ""')
+  }
+  if (layout.settle) {
+    let amount = draftValue(list.fields.find((f: ListField): boolean => f.id === layout.amount)!)
+    // Integer cents, including zero to register a non-payer. Keep the sum exact at the VM array limit.
+    tests.push(amount + ' >= 0 && ' + amount + ' <= 100000000 && math.round(' + amount + ' * 100) / 100 === ' + amount)
+  }
+  if (layout.operation === 'divide') {
+    let denominator = list.fields.filter((f: ListField): boolean => f.kind === 'number')[layout.reverse ? 0 : 1]
+    tests.push('math.abs(' + draftValue(denominator) + ') >= 0.000000000001')
+  }
+  return tests.join(' && ')
+}
+
+function recordPanels(list: SketchList, layout: RecordLayout, fields: Field[], functions: string[], view: string[],
+    form: string[], shown: (f: ListField) => string): void {
+  let field = (id: string): ListField => list.fields.find((f: ListField): boolean => f.id === id)!
+  if (layout.adjust) {
+    // Adjustments change the editing draft. Save and Cancel still own the transaction.
+    let controls: string[] = []
+    adjustment(fields, functions, controls, field(layout.adjust))
+    for (let i = 0; i < controls.length; i++) { form.splice(list.fields.length + i, 0, controls[i]) }
+  }
+  if (layout.details) {
+    recordControl(fields, functions, 'openRecord', 'recOpen', 'number', false)
+    let details: string[] = []
+    for (let f of list.fields) {
+      let value = f.kind === 'toggle' ? 'ui.booleanToString(e.' + f.id + ')' :
+        (f.kind === 'number' ? 'e.typed_' + f.id : shown(f))
+      details.push('ui.Text("body", ' + quote(f.label + ': ') + ' + ' + value + ')')
+    }
+    details.push('ui.Button("secondary", "Close details", "openRecord", -1, true)')
+    view.push('if (state.recOpen >= 0 && state.recOpen < entryCount) {',
+      '  let e: LogEntry = state.entries[state.recOpen];',
+      '  sections.push(ui.Section("content", "Details", "", [' + details.join(', ') + ']));', '}')
+  }
+  if (layout.status) {
+    view.push('let recOn: number = 0;',
+      'for (let recFlag: LogEntry of state.entries) { if (recFlag.' + layout.status + ') { recOn = recOn + 1; } }')
+    form.push('ui.Progress("default", ' + quote(field(layout.status).label + ': ') +
+      ' + ui.numberToString(recOn) + " of " + ui.numberToString(entryCount) + " · Off: " + ui.numberToString(entryCount - recOn), recOn, math.max(1, entryCount))')
+  }
+  if (layout.group) {
+    recordControl(fields, functions, 'summaryPage', 'recPage', 'number', false)
+    let label = layout.amount ? field(layout.amount).label : 'Count'
+    let display = 'ui.numberToString(recAmount)'
+    if (layout.amount) {
+      let amount = field(layout.amount)
+      if (isTime(amount.measure)) {
+        display += ' + ' + quote(amount.measure === 'minutes' ? ' min' : ' s')
+      } else {
+        display = amountText(amount.measure, amount.unit, 'recAmount', amount.decimals)
+      }
+    }
+    let title = layout.settle ? 'Equal split' : label + ' by ' + field(layout.group).label
+    for (let line of recordSummary(layout, quote(title), display)) { view.push(line) }
+  }
+}
+
 function rowExpression(list: SketchList, layout: RecordLayout, row: string): string {
   let numbers = list.fields.filter((f: ListField): boolean => f.kind === 'number')
   let binding = new Binding()
@@ -4196,12 +4403,16 @@ function rowExpression(list: SketchList, layout: RecordLayout, row: string): str
   return formulaExpr(binding)
 }
 
-function editHandlers(list: SketchList, fields: Field[], functions: string[]): void {
+function editHandlers(list: SketchList, fields: Field[], functions: string[], extras: Field[]): void {
   let start = new Map<string, string>()
   let cancel = new Map<string, string>()
   start.set('editingRow', 'value')
   // Preserve the Add form while editing. An active removal can still be undone after Cancel.
   cancel.set('editingRow', '-1')
+  for (let extra of extras) {
+    if (extra.name === 'recOpen') { start.set(extra.name, '-1') }
+    if (extra.name === 'recChange') { start.set(extra.name, '""') }
+  }
   for (let f of list.fields) {
     let source = 'selected.' + f.id
     start.set('prior_' + f.id, 'state.' + draftOf(f))
@@ -4224,6 +4435,13 @@ function editHandlers(list: SketchList, fields: Field[], functions: string[]): v
 function listPart(comp: Composition, list: SketchList, fields: Field[]): FragmentSpec {
   let layout = comp.recordLayout
   let editable = layout !== null
+  let extras = layout !== null ? recordExtras(layout) : []
+  fields = fields.concat(extras)
+  let constraint = layout !== null ? recordConstraint(list, layout) : ''
+  if (layout !== null && layout.group.length > 0) {
+    let room = '(state.editingRow >= 0 || state.entries.length() < ' + SUMMARY_ROWS.toString() + ')'
+    constraint = constraint.length > 0 ? '(' + constraint + ') && ' + room : room
+  }
   let entryClass: string[] = ['@jsonable', 'class LogEntry {']
   for (let f of list.fields) { entryClass.push('  ' + f.id + ': ' + entryType(f) + ';') }
   if (editable) {
@@ -4249,7 +4467,10 @@ function listPart(comp: Composition, list: SketchList, fields: Field[]): Fragmen
   // Typed fields empty for the next entry; a time and an on/off keep what was set.
   for (let f of list.fields) { if (draftType(f) === 'string') { added.set(draftOf(f), '""') } }
   if (editable) {
-    editHandlers(list, fields, functions)
+    editHandlers(list, fields, functions, extras)
+    if (layout!.details) { added.set('recOpen', '-1') }
+    if (layout!.group) { added.set('recPage', '0') }
+    if (layout!.search.length > 0) { added.set('recQuery', '""') }
     added.set('editingRow', '-1')
     added.set('recordOffset', '0')
     for (let f of list.fields) { added.set(draftOf(f), draftInit(f)) }
@@ -4262,6 +4483,7 @@ function listPart(comp: Composition, list: SketchList, fields: Field[]): Fragmen
   // An entry needs its words, or else its number; a list with neither adds one per tap.
   let required = firstField(list, 'text') ?? firstField(list, 'number')
   if (required !== null) { add.push('  if (strings.trim(state.' + draftOf(required) + ') === "") { return state; }') }
+  if (constraint.length > 0) { add.push('  if (!(' + constraint + ')) { return state; }') }
   if (callsNeedLocals(comp, 'entry_added')) { for (let l of inputLocals(comp)) { add.push(l) } }
   let members: string[] = []
   for (let f of list.fields) { members.push(f.id + ': ' + draftValue(f)) }
@@ -4287,7 +4509,23 @@ function listPart(comp: Composition, list: SketchList, fields: Field[]): Fragmen
   }
   add.push('  let entry: LogEntry = {' + members.join(', ') + '};')
   add.push('  let out: LogEntry[] = [];')
-  if (editable) {
+  let ranked = layout !== null && (layout.order === 'high' || layout.order === 'low')
+  let ordered = layout !== null && !ranked && layout.order.length > 0 ? recordTime(list) : null
+  let restoreOrder = ''
+  if (ordered !== null || ranked) {
+    // The view traverses entries backwards. Keep equal keys in insertion order on screen;
+    // an edit retains its place among ties and moves only if the key changes.
+    let a = ranked ? '(' + rowExpression(list, layout!, 'entry') + ')' : 'entry.' + ordered!.id
+    let b = ranked ? '(' + rowExpression(list, layout!, 'e') + ')' : 'e.' + ordered!.id
+    let cmp = layout!.order === 'earliest' || layout!.order === 'low' ? ' > ' : ' < '
+    // The saved index may be stale after an edit. Use it only to break ties.
+    restoreOrder = a + cmp + b + ' || (' + a + ' === ' + b + ' && i >= state.removedAt)'
+    add.push('  let position: number = 0;', '  let inserted: boolean = false;')
+    add.push('  for (let e: LogEntry of state.entries) {', '    if (position !== state.editingRow) {')
+    add.push('      if (!inserted && (' + a + cmp + b + ' || (' + a +
+      ' === ' + b + ' && position > state.editingRow))) { out.push(entry); inserted = true; }')
+    add.push('      out.push(e);', '    }', '    position = position + 1;', '  }', '  if (!inserted) { out.push(entry); }')
+  } else if (editable) {
     add.push('  let position: number = 0;')
     add.push('  for (let e: LogEntry of state.entries) {')
     add.push('    if (position === state.editingRow) { out.push(entry); } else { out.push(e); }')
@@ -4301,6 +4539,9 @@ function listPart(comp: Composition, list: SketchList, fields: Field[]): Fragmen
     let saved = new Map<string, string>()
     saved.set('entries', 'out')
     saved.set('editingRow', '-1')
+    if (layout !== null && layout.details) { saved.set('recOpen', '-1') }
+    if (layout !== null && layout.group) { saved.set('recPage', '0') }
+    if (ranked || layout!.search.length > 0) { saved.set('recordOffset', '0') }
     for (let f of list.fields) { saved.set(draftOf(f), 'state.prior_' + f.id) }
     add.push('  if (state.editingRow >= 0) { return ' + changed(fields, saved) + '; }')
   }
@@ -4367,7 +4608,11 @@ function listPart(comp: Composition, list: SketchList, fields: Field[]): Fragmen
   removed.set('entries', 'out')
   removed.set('removedEntries', 'gone')
   removed.set('removedAt', 'value')
-  if (editable) { removed.set('recordOffset', '0') }
+  if (editable) {
+    removed.set('recordOffset', '0')
+    if (layout !== null && layout.details) { removed.set('recOpen', '-1') }
+    if (layout !== null && layout.group) { removed.set('recPage', '0') }
+  }
   functions.push(fn(['function removeEntry(state: AppState, value: number): AppState {',
     '  let out: LogEntry[] = [];',
     '  let gone: LogEntry[] = [];',
@@ -4383,22 +4628,29 @@ function listPart(comp: Composition, list: SketchList, fields: Field[]): Fragmen
   restored.set('entries', 'out')
   restored.set('removedEntries', 'none')
   restored.set('removedAt', '-1')
+  if (layout !== null && layout.details) { restored.set('recOpen', '-1') }
+  if (layout !== null && layout.group) { restored.set('recPage', '0') }
   let expired: Map<string, string> = new Map<string, string>()
   expired.set('removedEntries', 'none')
   expired.set('removedAt', '-1')
-  functions.push(fn(['function undoRemove(state: AppState, ignored: number): AppState {',
+  let undo = ['function undoRemove(state: AppState, ignored: number): AppState {',
     '  if (state.removedEntries.length() === 0) { return state; }',
     '  let out: LogEntry[] = [];',
     '  let none: LogEntry[] = [];',
-    '  let i: number = 0;',
-    '  while (i < state.entries.length()) {',
-    '    if (i === state.removedAt) { out.push(state.removedEntries[0]); }',
-    '    out.push(state.entries[i]);',
-    '    i = i + 1;',
-    '  }',
-    '  if (state.removedAt >= state.entries.length()) { out.push(state.removedEntries[0]); }',
-    '  return ' + changed(fields, restored) + ';',
-    '}']))
+    '  let i: number = 0;']
+  if (restoreOrder.length > 0) {
+    undo.push('  let entry: LogEntry = state.removedEntries[0];', '  let inserted: boolean = false;',
+      '  for (let e: LogEntry of state.entries) {',
+      '    if (!inserted && (' + restoreOrder + ')) { out.push(entry); inserted = true; }',
+      '    out.push(e);', '    i = i + 1;', '  }', '  if (!inserted) { out.push(entry); }')
+  } else {
+    undo.push('  while (i < state.entries.length()) {',
+      '    if (i === state.removedAt) { out.push(state.removedEntries[0]); }',
+      '    out.push(state.entries[i]);', '    i = i + 1;', '  }',
+      '  if (state.removedAt >= state.entries.length()) { out.push(state.removedEntries[0]); }')
+  }
+  undo.push('  return ' + changed(fields, restored) + ';', '}')
+  functions.push(fn(undo))
 
   // "Removed / Undo" is for the moment after a removal: it goes by itself, also when the program is opened later.
   functions.push(fn(['function expireUndo(state: AppState, elapsedMs: number): AppState {',
@@ -4417,6 +4669,17 @@ function listPart(comp: Composition, list: SketchList, fields: Field[]): Fragmen
   }
   // Add is off until the entry has what addEntry needs, so the tap is never silently ignored.
   let canAdd = required !== null ? 'strings.trim(state.' + draftOf(required) + ') !== ""' : 'true'
+  if (constraint.length > 0) { canAdd += ' && ' + constraint }
+  if (layout !== null && layout.group.length > 0) {
+    form.push('ui.When(entryCount >= ' + SUMMARY_ROWS.toString() + ', ui.Text("body", "Limit: ' + SUMMARY_ROWS.toString() +
+      ' records. Edit or remove an existing record before adding another."))')
+  }
+  if (layout !== null && layout.operation === 'divide') {
+    form.push('ui.Text("body", ' + quote(recordNumbers(list)[layout.reverse ? 0 : 1] + ' must not be zero.') + ')')
+  }
+  if (layout !== null && layout.settle) {
+    form.push('ui.Text("body", "Enter each name and an amount from 0 to 100,000,000 with at most two decimal places. Use zero for someone who paid nothing.")')
+  }
   if (editable) {
     for (let f of list.fields) {
       if (f.kind === 'number') {
@@ -4461,7 +4724,12 @@ function listPart(comp: Composition, list: SketchList, fields: Field[]): Fragmen
   if (layout !== null && layout.operation.length > 0) {
     if (layout.suffix) { suffix = ' + " " + state.' + comp.inputs[0].id }
     if (trailingField !== null) { pieces.push(shown(trailingField)) }
-    let prefix = layout.rowLabel.length > 0 ? quote(layout.rowLabel + ': ') + ' + ' : ''
+    let label = layout.rowLabel
+    if (label.length === 0 && layout.operation === 'divide') {
+      let numbers = recordNumbers(list)
+      label = numbers[layout.reverse ? 1 : 0] + ' / ' + numbers[layout.reverse ? 0 : 1]
+    }
+    let prefix = label.length > 0 ? quote(label + ': ') + ' + ' : ''
     trailing = prefix + 'ui.formatNumber(' + rowExpression(list, layout, 'e') + ', ' + layout.decimals.toString() + ')' + suffix
   }
   pieces.push('"Added " + ui.clockToString(e.minute)')
@@ -4474,6 +4742,20 @@ function listPart(comp: Composition, list: SketchList, fields: Field[]): Fragmen
     view[1] = 'let i: number = entryCount - 1 - state.recordOffset;'
     view[2] = 'while (i >= 0 && i > entryCount - state.recordOffset - 11) {'
   }
+  let searching = layout !== null && layout.search.length > 0
+  if (searching) {
+    recordControl(fields, functions, 'searchRecords', 'recQuery', 'string', true)
+    let tests = layout!.search.map((id: string): string => 'strings.contains(strings.toLowerCase(state.entries[recAt].' + id + '), recNeedle)')
+    view.splice(1, 2, 'let recNeedle: string = strings.toLowerCase(strings.trim(state.recQuery));',
+      'let recMatches: number[] = [];', 'let recAt: number = 0;',
+      'while (recAt < entryCount) {',
+      '  if (recNeedle === "" || ' + tests.join(' || ') + ') { recMatches.push(recAt); }',
+      '  recAt = recAt + 1;', '}',
+      'let recFound: number = recMatches.length();',
+      'let recCursor: number = recFound - 1 - state.recordOffset;',
+      'while (recCursor >= 0 && recCursor > recFound - state.recordOffset - 11) {',
+      '  let i: number = recMatches[recCursor];')
+  }
   for (let f of flags) { view.push('  if (e.' + f.id + ') { sub = ' + quote(f.label + ' · ') + ' + sub; }') }
   if (answering.length > 0) {
     let done = effectOf(comp.effects.get(answering) ?? '')!.done
@@ -4484,7 +4766,8 @@ function listPart(comp: Composition, list: SketchList, fields: Field[]): Fragmen
     view.push('  sub = note + " · " + sub;')
   }
   if (rowButtons.length > 0) {
-    view.push('  rows.push(ui.ListItem("default", ' + title + ', sub, ' + trailing + ', "", 0, false, ""));')
+    view.push('  rows.push(ui.ListItem("default", ' + title + ', sub, ' + trailing + ', ' +
+      (layout !== null && layout.details ? '"openRecord", i, state.editingRow < 0, ""' : '"", 0, false, ""') + '));')
     let removable = editable ? 'state.editingRow < 0' : 'true'
     view.push('  rows.push(ui.ActionBar("end", [' + rowButtons.join(', ') + ', ui.Button("secondary", "Remove", "removeEntry", i, ' + removable + ')]));')
   } else {
@@ -4492,14 +4775,18 @@ function listPart(comp: Composition, list: SketchList, fields: Field[]): Fragmen
     view.push('  rows.push(ui.ListItem("default", ' + title + ', sub, ' + trailing + ', "", 0, false, ""));')
     view.push('  rows.push(ui.ActionBar("end", [ui.Button("secondary", "Remove", "removeEntry", i, true)]));')
   }
-  view.push('  i = i - 1;')
+  view.push(searching ? '  recCursor = recCursor - 1;' : '  i = i - 1;')
   view.push('}')
+  if (layout !== null) { recordPanels(list, layout, fields, functions, view, form, shown) }
   if (layout !== null && layout.total) {
     view.push('let rowSum: number = 0;')
     view.push('for (let item: LogEntry of state.entries) { rowSum = rowSum + (' + rowExpression(list, layout, 'item') + '); }')
     form.push('ui.Stat("default", "Total", ui.formatNumber(rowSum, ' + layout.decimals.toString() + ')' + suffix + ', "", "chart")')
   }
-  let listNodes: string[] = ['ui.SectionHeader("default", ' + quote(list.label) + ', "Newest first", ui.numberToString(entryCount))',
+  let ordering = ordered === null ? 'Newest first' : ordered.label + (layout!.order === 'earliest' ? ': earliest first' : ': latest first')
+  if (ranked) { ordering = layout!.order === 'high' ? 'Highest result first' : 'Lowest result first' }
+  if (layout !== null && layout.details) { ordering += ' · Tap a row for details' }
+  let listNodes: string[] = ['ui.SectionHeader("default", ' + quote(list.label) + ', ' + quote(ordering) + ', ui.numberToString(entryCount))',
     'ui.When(entryCount === 0, ui.EmptyState("default", "Nothing added yet", ' +
     quote(laps ? 'Start the stopwatch and tap Lap.' : (form.length > 1 ? 'Fill in the fields above and tap Add.' : 'Tap Add to add one.')) + ', "", "", "list"))',
     'ui.When(entryCount > 0, ui.ListGroup("default", "", rows))',
@@ -4512,6 +4799,13 @@ function listPart(comp: Composition, list: SketchList, fields: Field[]): Fragmen
     listNodes[4] = 'ui.Ticker("default", "undoClock", 6000 + state.entries.length() % 7, state.editingRow < 0 && state.removedEntries.length() > 0, "expireUndo")'
     listNodes.push('ui.When(entryCount > 10, ui.ActionBar("end", [ui.Button("secondary", "Newer", "recordPage", state.recordOffset - 10, state.editingRow < 0 && state.recordOffset > 0), ui.Button("secondary", "Older", "recordPage", state.recordOffset + 10, state.editingRow < 0 && state.recordOffset + 10 < entryCount)]))')
   }
+  if (searching) {
+    let labels = list.fields.filter((f: ListField): boolean => layout!.search.indexOf(f.id) >= 0).map((f: ListField): string => f.label)
+    listNodes[2] = 'ui.When(recFound > 0, ui.ListGroup("default", "", rows))'
+    listNodes[5] = listNodes[5].replace(/entryCount/g, 'recFound')
+    listNodes.splice(1, 0, 'ui.TextField("default", ' + quote('Search ' + labels.join(', ')) + ', state.recQuery, "searchRecords")',
+      'ui.Text("body", "Matches: " + ui.numberToString(recFound))')
+  }
   if (comp.widget) {
     for (let node of form.concat(listNodes)) { view.push('sets.push(' + node + ');') }
   } else {
@@ -4519,7 +4813,7 @@ function listPart(comp: Composition, list: SketchList, fields: Field[]): Fragmen
     view.push('sections.push(ui.Section("content", "", "", [' + listNodes.join(', ') + ']));')
   }
   let init = '  let emptyEntries: LogEntry[] = [];'
-  let fieldsInit = entryFields(list, editable)
+  let fieldsInit = entryFields(list, editable).concat(extras)
   if (list.fields.some((f: ListField): boolean => !isNaN(f.seed))) {
     // The entry the request names: its number, the rest as an empty form would leave them, stamped now.
     let seeded: string[] = []
@@ -5095,20 +5389,21 @@ function bindRecordFigures(comp: Composition, list: SketchList, layout: RecordLa
   let fields = list.fields.filter((f: ListField): boolean => f.kind === 'number')
   let a = fields[layout.reverse ? 1 : 0].id
   let b = fields[layout.reverse ? 0 : 1].id
-  let op = layout.operation === 'multiply' ? '*' : (layout.operation === 'add' ? '+' : '-')
+  let op = layout.operation === 'divide' ? '/' : layout.operation === 'multiply' ? '*' : (layout.operation === 'add' ? '+' : '-')
   let row = -1
   for (let i = 0; i < comp.custom.length; i++) {
     let v = comp.recordFigures.get(comp.custom[i])
     if (v === undefined || v.hidden || v.yesNo || !isFinite(v.result) || (v.format !== 'money' && v.format !== 'plain')) { continue }
     let x = v.given.get(a), y = v.given.get(b)
     if (x === undefined || y === undefined || !isFinite(x) || !isFinite(y)) { continue }
+    if (op === '/' && Math.abs(y) < 1e-12) { continue }
     let parsed = parseFormula(a + op + b, [a, b])
     if (parsed.node === null) { continue }
     let got = evalFormula(parsed.node, v.given)
     if (!isFinite(got) || Math.abs(got - v.result) > 0.000001) { continue }
     let formula = v.formula.replace(/\s/g, '')
     // entryTotal always sums the first numeric field. A computed sum is not interchangeable.
-    if (layout.covered[i] !== 'result' || (formula !== a + op + b && (op === '-' || formula !== b + op + a))) { continue }
+    if ((layout.covered[i] !== 'result' && layout.covered[i] !== 'rank') || (formula !== a + op + b && (op === '-' || op === '/' || formula !== b + op + a))) { continue }
     // A literal unit is not a reference to a same-named editable setting.
     if (v.unit.length > 0 || layout.suffix) { continue }
     if (v.decimals > 10 || (v.decimals >= 0 && !Number.isInteger(v.decimals))) { continue }
@@ -5121,33 +5416,109 @@ function bindRecordFigures(comp: Composition, list: SketchList, layout: RecordLa
   comp.custom = comp.custom.filter((_need: string, index: number): boolean => index !== row)
 }
 
-/** A declined slot is still the ordinary writer's responsibility. Never consume a phone action or a missing figure. */
-export async function selectRecordLayout(comp: Composition, prompt: string, ask: JevAsk,
-    cancellation?: OperationCancellation): Promise<void> {
+function offerRecords(sketch: Sketch, widget: boolean): boolean {
+  return recordLayoutsEnabled() && !widget && sketch.list !== null && sketch.list.fields.length > 0 &&
+    !hasClock(sketch) && sketch.events.length === 0 && (unifiedLayouts() || sketch.ready.length === 0)
+}
+
+function recordTime(list: SketchList): ListField | null {
+  let times = list.fields.filter((f: ListField): boolean => f.kind === 'time' || f.kind === 'date')
+  return times.length === 1 ? times[0] : null
+}
+
+function recordNumbers(list: SketchList): string[] {
+  return list.fields.filter((f: ListField): boolean => f.kind === 'number').map((f: ListField): string => f.label)
+}
+
+function recordSuffix(inputs: SketchInput[]): string {
+  return inputs.length === 1 && inputs[0].kind === 'text' ? inputs[0].label : ''
+}
+
+function recordNeeds(s: Sketch): string[] {
+  let needs = s.other.concat(s.values.map((v: SketchValue): string => 'the figure "' + v.label + '": ' + v.means + figureForm(v)))
+  return unifiedLayouts() ? needs.concat(s.ready) : needs
+}
+
+/** Resolve only the choices offered for the original fields. Composition may have removed or reordered needs. */
+export function bindRecordLayout(comp: Composition, reply: string, offered: string[], fields: string[], suffix: string): void {
   let s = comp.sketch
   let list = s.list
-  if (list === null || comp.widget || comp.provisional || comp.blocks.length > 0 || comp.dropped.length > 0 ||
+  // An unused scalar input does not change the row schema. All fields and any unit binding
+  // must still match exactly. Legacy C deliberately declines on every dropped item.
+  let incompatible = comp.dropped.length > (unifiedLayouts() ? comp.unusedInputCount : 0)
+  if (list === null || comp.widget || comp.provisional || comp.blocks.length > 0 || incompatible ||
     comp.unbound.length > 0 || comp.unboundNeeds.length > 0 || comp.phoneNeeds.length > 0 || hasClock(s) ||
     s.events.length > 0 || s.values.some((v: SketchValue): boolean => !comp.bindings.has(v.id)) ||
     s.inputs.some((x: SketchInput): boolean => x.id === 'editingRow' || x.id === 'rowSum') ||
     s.values.some((v: SketchValue): boolean => v.id === 'rowSum')) { return }
   if (list.fields.some((f: ListField): boolean => !isNaN(f.seed) || f.id.startsWith('typed_'))) { return }
-  let numbers = list.fields.filter((f: ListField): boolean => f.kind === 'number').map((f: ListField): string => f.label)
-  let unit = comp.inputs.length === 1 && comp.inputs[0].kind === 'text' ? comp.inputs[0].label : ''
-  let body = recordRequest(prompt, describeSketch(s), numbers, comp.custom, unit)
-  throwIfCancelled(cancellation)
-  let reply = ''
-  try { reply = await ask(body) } catch (e) {
-    throwIfCancelled(cancellation)
-    if ((e as Error).name === 'OperationCancelledError') { throw (e as Error) }
-    return
-  }
-  throwIfCancelled(cancellation)
-  let layout = readRecordLayout(reply, numbers.length, comp.custom.length, unit.length > 0)
+  if (fields.length !== list.fields.length || list.fields.some((f: ListField, i: number): boolean =>
+    fields[i] !== f.id + ':' + f.kind)) { return }
+  let layout = unifiedLayouts() ?
+    readCapabilities(reply, recordOptions(list), offered.length, suffix.length > 0, recordTime(list) !== null) :
+    readRecordLayout(reply, recordNumbers(list).length, offered.length, suffix.length > 0, recordTime(list) !== null)
   if (layout === null) { return }
+  // A text input may have been the query supplied by the layout itself. It is not a unit
+  // unless the verified arithmetic actually uses it. Never rebind a selected suffix.
+  if (suffix !== recordSuffix(comp.inputs) && (!unifiedLayouts() || layout.suffix || layout.search.length === 0)) { return }
+  if (unifiedLayouts()) {
+    // All extra handlers use private state. Never overwrite an input with a coincidentally similar name.
+    let reserved = (id: string): boolean => /^rec[A-Z]/.test(id) || id === 'recordOffset' || id.startsWith('prior_')
+    if (comp.inputs.some((input: SketchInput): boolean => reserved(input.id)) ||
+      s.values.some((v: SketchValue): boolean => reserved(v.id)) ||
+      s.constants.some((c: SketchConstant): boolean => reserved(c.id))) { return }
+    if (layout.settle) {
+      // The split choice covers an optional single participant count. An ambiguous
+      // roster or missing input stays with the writer rather than dividing by payers.
+      let numeric = comp.inputs.filter((input: SketchInput): boolean => isNumeric(input.kind))
+      if (s.inputs.some((input: SketchInput): boolean => isNumeric(input.kind) &&
+        !numeric.some((kept: SketchInput): boolean => kept.id === input.id))) { return }
+      if (numeric.length > 1 || (numeric.length === 1 && numeric[0].kind !== 'count' && numeric[0].measure !== 'count')) { return }
+      if (numeric.length === 1) { layout.roster = numeric[0].id }
+    }
+  }
+  let votes = layout.covered
+  if (unifiedLayouts() && layout.search.length > 0) {
+    // A scalar placeholder for a filtered count is not the answer. The list computes its
+    // count from the visible matches. Keep downstream arithmetic and unrelated values intact.
+    for (let v of s.values) {
+      let need = 'the figure "' + v.label + '": ' + v.means + figureForm(v)
+      let index = offered.indexOf(need)
+      if (index < 0 || offered.lastIndexOf(need) !== index || votes[index] !== 'search' ||
+        (v.formula !== '0' && v.formula !== 'entryCount') || v.hidden) { continue }
+      let used = false
+      comp.bindings.forEach((b: Binding) => {
+        if (b.a === v.id || b.b === v.id || b.reads.indexOf(v.id) >= 0) { used = true }
+      })
+      if (!used) { v.hidden = true; comp.claimed.push(v.label + ': ' + v.means) }
+    }
+  }
+  layout.covered = []
+  for (let need of comp.custom) {
+    let at = offered.indexOf(need)
+    let vote = at >= 0 && offered.lastIndexOf(need) === at ? votes[at] : ''
+    layout.covered.push(vote)
+    if (vote.length > 0 && s.other.indexOf(need) >= 0 && !comp.recordFigures.has(need) && !isScene(need)) {
+      layout.claims.push(need)
+    }
+  }
+  // A product used as an intermediate is not another statistic. Never show a second aggregate
+  // beside a planned figure unless a separate obligation explicitly requests the row sum.
+  let alreadyShown = layout.operation === 'multiply' && s.values.some((v: SketchValue): boolean =>
+    !v.hidden && v.formula === 'entry_product_total' && comp.bindings.get(v.id)?.formula === 'written')
+  if (alreadyShown || ((s.values.length > 0 || comp.recordFigures.size > 0) &&
+    !comp.custom.some((need: string, i: number): boolean => layout!.claims.indexOf(need) >= 0 &&
+      layout!.covered[i] === 'total'))) { layout.total = false }
   comp.recordLayout = layout
   bindRecordFigures(comp, list, layout)
-  comp.answers.push('record.layout=' + (layout.operation || 'editable') + ',remaining=' + comp.custom.length.toString())
+  let features: string[] = [layout.operation || layout.order || 'editable']
+  if (layout.operation && layout.order) { features.push(layout.order) }
+  if (layout.group) { features.push(layout.settle ? 'split' : 'group') }
+  if (layout.adjust) { features.push('adjust') }
+  if (layout.details) { features.push('details') }
+  if (layout.search.length > 0) { features.push('search') }
+  if (layout.status) { features.push('status') }
+  comp.answers.push('record.layout=' + features.join('+') + ',remaining=' + comp.custom.length.toString())
 }
 
 /**
@@ -5194,12 +5565,12 @@ export async function composeFromSketch(result: ComposeResult, prompt: string, s
     return result
   }
   if (pre !== null) { body = withAnswers(body, pre!) }
+  let records = offerRecords(sketch, widget)
+  let offered = records ? recordNeeds(sketch) : []
+  let fields = records ? sketch.list!.fields.map((f: ListField): string => f.id + ':' + f.kind) : []
+  let suffix = records ? recordSuffix(sketch.inputs) : ''
   let comp = readCompositionWithStart(body, sketch, widget, finishSettings)
-  if (recordLayoutsEnabled()) {
-    let layoutStart = Date.now()
-    await selectRecordLayout(comp, prompt, askChoices, cancellation)
-    result.jevMs += Date.now() - layoutStart
-  }
+  if (records) { bindRecordLayout(comp, body, offered, fields, suffix) }
   result.answers = comp.answers
   if (comp.unbound.length > 0) {
     result.note = 'unbound: ' + comp.unbound.join('; ')

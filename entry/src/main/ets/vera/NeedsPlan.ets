@@ -36,7 +36,8 @@ const ON_MOMENTS: string[] = [ON_END, ON_ADDED, ON_TAP, ON_BUTTON, ON_TIME, 'oth
  * reads them under its own (right-hand) names.
  */
 const QUANTITIES: string[][] = [['clock.remaining', 'remaining'], ['clock.elapsed', 'elapsed'], ['clock.duration', 'duration'],
-  ['entries.count', 'entryCount'], ['entries.total', 'entryTotal']]
+  ['entries.count', 'entryCount'], ['entries.total', 'entryTotal'],
+  ['entries.secondTotal', 'entry_second_total'], ['entries.productTotal', 'entry_product_total']]
 
 export class Need {
   /** Stable within a plan; old one-screen replies receive a positional id. */
@@ -113,7 +114,7 @@ export const NEEDS_PROMPT: string =
   '    "unit": the currency or unit it is shown in, "query": 3 to 8 words a web search finds it with as it is now},\n' +
   '   {"type": "countdown", "label": what is being timed, "length": the id of the input, constant or figure that sets how long it runs},\n' +
   '   {"type": "stopwatch", "label": what is being timed},\n' +
-  '   {"type": "entries", "label": what the entries are, "fields": what each entry holds, up to 4 for a one-screen app: [{"id": camelCase, "label": shown label,\n' +
+  '   {"type": "entries", "label": what the entries are, "fields": what each entry holds, up to 6 for a one-screen app: [{"id": camelCase, "label": shown label,\n' +
   '    "kind": "text" | "number" | "time" | "date" | "toggle" ("date" for a calendar day: an expiry, a due date, a birthday), "measure": ' +
   'for a number, as for inputs, "unit": as for inputs, "value": starting value,\n' +
   '    "decimals": for a plain number, as for a figure}] (no fields when adding an entry takes only a tap)},\n' +
@@ -132,6 +133,7 @@ export const NEEDS_PROMPT: string =
   'with their fields and the time each was added, a way to remove one, and how many there are and what their first number adds up to; ' +
   'when the phone does something as an entry is added, that entry shows what the phone answered. ' +
   'The quantities a figure may read: entries.count and entries.total (the first number field of the entries added up) when there are entries; ' +
+  'with exactly two number fields, entries.secondTotal sums the second and entries.productTotal sums their row products; ' +
   'clock.remaining, clock.elapsed and clock.duration, in seconds, when there is a countdown; clock.elapsed, in seconds, when there is a stopwatch. ' +
   'The app keeps its state between visits. ' +
   'When the request needs distinct views or an editor/detail flow, you MUST add top-level screens, startScreen and transitions to this SAME reply, in Generate AND Chat. ' +

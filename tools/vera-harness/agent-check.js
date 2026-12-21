@@ -4,6 +4,8 @@
 // where a canned section pick stands in for Jev's.
 'use strict'
 const assert = require('node:assert/strict')
+// These fixtures encode the legacy block selector's question and response schema.
+require('./source-loader').loadVera('RecordBench').setRecordBench('B')
 const fs = require('node:fs')
 const path = require('node:path')
 const {loadVera} = require('./codeask-test-loader')
@@ -213,6 +215,37 @@ const request = (prompt, widget = false) => Object.assign(new AgentRequest(), {p
       assert.ok(r.section !== null && r.attempts === 3, r.failed)
       assert.match(asks[2].user, /Write the whole section again/)
       assert.match(asks[2].user, /c_cuont/)
+      // Malformed blocks fail atomically, even after a valid edit. Never compile a stray delimiter.
+      const {applyRepair} = loadVera('VeraRepair')
+      const doubleSplit = fix.replace('>>>>>>> REPLACE', '  =======\n>>>>>>> REPLACE')
+      for (const bad of [doubleSplit, fix.replace('=======', '<<<<<<< SEARCH\n======='),
+        fix.replace('=======', '>>>>>>> REPLACE\n======='), fix + '\n>>>>>>> REPLACE']) {
+        const rejected = applyRepair(broken, fix + '\n' + bad)
+        assert.equal(rejected.source, '')
+        assert.match(rejected.error, /block/)
+      }
+      const unchanged = fix.replace('state.c_count', 'state.c_cuont')
+      for (const patch of [unchanged, doubleSplit]) {
+        r = await run([broken, patch, good])
+        assert.ok(r.section !== null && r.attempts === 3, r.failed)
+        assert.equal(asks[2].think, false)
+        assert.match(asks[2].user, /Write the whole section again/)
+        assert.ok(asks[2].user.includes(broken))
+        assert.match(asks[2].user, /It failed:[\s\S]*c_cuont/)
+        assert.match(asks[2].user, /a counter/)
+      }
+      // A no-op on the last allowed ask cannot start another rewrite.
+      const capped = Object.assign(new CustomRequest(), {needs: ['a counter'], prompt: 'p',
+        appPlan: new (loadVera('NeedsPlan').NeedsPlan)(), compose: s => c.assembleProgram(comp, [], s)})
+      const cappedReplies = [broken, broken.replace('c_cuont', 'c_typo'), unchanged.replaceAll('c_cuont', 'c_typo')]
+      let calls = 0
+      r = await writeSection(capped, 'L', async () => { calls++; return cappedReplies.shift() })
+      assert.equal(calls, 3)
+      assert.equal(r.section, null)
+      // A repeated whole answer still reaches the final thinking fallback.
+      r = await run([broken, unchanged, broken, good])
+      assert.deepEqual(asks.map(a => a.think), [false, false, false, true])
+      assert.ok(r.section !== null && r.thought)
       // An answer with no blocks is a whole section after all; one that is neither mends nothing, and a whole try follows.
       r = await run([broken, good])
       assert.ok(r.section !== null)

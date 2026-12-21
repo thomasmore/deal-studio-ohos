@@ -9,6 +9,7 @@
  * Jev does not give leaves the part.
  */
 
+import { unifiedLayouts } from './RecordBench'
 import { OperationCancellation, isCancelled, throwIfCancelled } from './OperationCancellation'
 import { Sketch, SketchInput, ListField, SketchOption, SketchAsk, JevAsk, PlanReview, ComposeResult, composeFromSketch, closePartialJson, sketchSignature, describeSketch,
   listNeeds, clockOptions, listOptions, choice, askReady, askLive, SketchQuestion, answerTo, keepAnswers, LIST_SECTIONS, LIST_PUBLISHERS, PART } from './VeraCompose'
@@ -505,7 +506,8 @@ export async function composeNeeds(prompt: string, askPlan: SketchAsk, askChoice
   let kept = keepAnswers(sketch, answered)
   if (kept.length > 0) { console.info('VERA-COMPOSE answers kept: ' + kept) }
   let finishSettings = prepareRequestSettings(sketch, prompt)
-  let choose = buildChooseRequest(prompt, plan, sketch)
+  // Unified layouts bind to the plan's own fields. Never ask a second selector to replace the list.
+  let choose = unifiedLayouts() ? new ChooseRequest() : buildChooseRequest(prompt, plan, sketch)
   let answers: Record<string, Object> | null = null
   let skipped: string[] = choose.settled
   if (choose.body.length > 0) {

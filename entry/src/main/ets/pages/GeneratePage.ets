@@ -856,11 +856,10 @@ export struct GeneratePage {
       }
       let skill = await loadRawfileText(mgr, 'vera-skill.txt')
       if (this.disposed) { return }
-      if (this.recordBench.length > 0) {
-        let prompt = await loadRawfileText(mgr, RECORD_BENCH_PROMPT_FILE)
-        if (this.disposed) { return }
-        this.recordNeedsPrompt = prompt
-      }
+      // Normal cloud app generation uses the same compact needs instructions as the comparison arms.
+      // Saving and refinement restrictions still depend only on a trusted benchmark launch.
+      this.recordNeedsPrompt = await loadRawfileText(mgr, RECORD_BENCH_PROMPT_FILE)
+      if (this.disposed) { return }
       // The UI catalogue is generated rather than written out in the rawfile,
       // so the prompt cannot describe a component the compiler rejects or the
       // renderer cannot draw; it is the same for every request, so it is
@@ -1114,12 +1113,14 @@ export struct GeneratePage {
     if (this.disposed || operation.isCancelled()) { return }
     let run = this.runId
     this.markMetricsPartial()
+    let compact = this.recordBench.length > 0 || (this.mode === MODE_DEEPSEEK && !settings.useLocalModel() &&
+      settings.hasSelectorKey() && !settings.useLocalSelector() && !settings.useJevProxy() && !this.makeWidget)
     let host = appAgentHost((s: string): void => { if (run === this.runId) { this.status = s } }, (vbc2: string): void => {
       if (run !== this.runId || this.cancelRequested) { return }
       this.previewVbc2 = vbc2
       this.previewNote = 'Sketching the screen...'
     }, (): boolean => run !== this.runId || this.cancelRequested, this.promptTemplate, this.surfaceGuide, operation,
-      this.runGateway!, this.recordNeedsPrompt)
+      this.runGateway!, compact ? this.recordNeedsPrompt : '')
     host.worldGuide = this.worldGuide
     host.ask = (question: AgentQuestion): Promise<PersonAnswer> => this.askPerson(question, run, operation)
     // Count agent requests for the paired trace. SelectorMetrics already counts model calls.

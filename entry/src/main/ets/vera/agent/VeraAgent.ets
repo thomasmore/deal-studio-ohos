@@ -16,8 +16,10 @@ import { CustomResult } from './AgentCustom'
 import { prepareHole, resumeHole, PreparedHole } from './AgentHole'
 import { PreparedSections } from '../SectionFill'
 import { copyPrepared } from '../PreparedData'
+import { unifiedLayouts } from '../RecordBench'
+import { blockDefaults } from '../VeraTemplateContent'
 import { AgentQuestion, Asked, PersonAnswer, askBlocking } from './AgentQuestions'
-import { Replaced, inputsOnlyForCustom, composePlanEnabled, provisionalProgram, sketchPlan, assembleProgram, screenPlan, partCount, customInputs, partsContract, dropProvided, ComposeResult, Composition, Sketch, SketchInput, SketchLive } from '../VeraCompose'
+import { isScene, Replaced, inputsOnlyForCustom, composePlanEnabled, provisionalProgram, sketchPlan, assembleProgram, screenPlan, partCount, customInputs, partsContract, dropProvided, ComposeResult, Composition, Sketch, SketchInput, SketchLive } from '../VeraCompose'
 import { ScreenPlan, PlanSlot, PlanComponent, assemblePlan, FILL_BLOCK, FILL_PART, FILL_REPORTED } from '../ScreenPlan'
 import { compileVeraSource } from '../VeraCompiler'
 import { Repaired, settleProgram, checkProgram } from './AgentRepair'
@@ -419,8 +421,24 @@ async function prepareComposition(saved: PreparedAgent, host: AgentHost, started
   let result = saved.result
   let composed = result.composed
   let cancellation = agentCancellation(host)
+  // If the selected record part claims the entire remainder, verify the actual assembled screen
+  // before searching for another section. A failed check still gets normal alignment and writing.
+  let candidate = composed.composition
+  if (!unifiedLayouts() && candidate !== null && candidate.recordLayout !== null && candidate.custom.length > 0 &&
+    candidate.custom.every((need: string): boolean => candidate!.recordLayout!.claims.indexOf(need) >= 0) &&
+    candidate.claimed.length === 0 && !host.cancelled() && alignIsEnabled() && alignCandidates(candidate).length > 0) {
+    let source = assembleProgram(candidate)
+    let began = Date.now()
+    let done = await claimsDone(candidate.custom, request.prompt, source, host.askJev, cancellation)
+    checkAgent(host)
+    addStage(result.stages, 'Checking record layout', WHO_JEV, Date.now() - began)
+    candidate.custom = candidate.custom.filter((need: string): boolean => done.indexOf(need) < 0)
+    candidate.recordLayout!.checkedSource = source
+    candidate.answers.push('record.verified=' + done.length.toString() + ',remaining=' + candidate.custom.length.toString())
+    if (done.length > 0) { result.note += '; verified on record layout: ' + done.join('; ') }
+  }
   // What the composition leaves to be written is first offered to the catalogue: a section may do exactly that.
-  if (composed.composition !== null && alignIsEnabled() && !host.cancelled() && alignCandidates(composed.composition!).length > 0) {
+  if (!unifiedLayouts() && composed.composition !== null && alignIsEnabled() && !host.cancelled() && alignCandidates(composed.composition!).length > 0) {
     host.status('Looking for ready-made parts...')
     let alignStart = Date.now()
     let aligned = await alignLeftovers(composed.composition!, request.prompt, host.askJev, cancellation)
@@ -434,7 +452,22 @@ async function prepareComposition(saved: PreparedAgent, host: AgentHost, started
   if (composed.composition !== null && !host.cancelled()) {
     let comp = composed.composition!
     preview(assembleProgram(comp), host, result, started)
-    if (comp.blocks.length > 0) {
+    if (unifiedLayouts() && comp.blocks.length > 0 && comp.blocks.every((kind: string): boolean =>
+      kind === 'timer' || kind === 'interval_timer' || kind === 'due_items')) {
+      // These renderers only need local controls. Do not generate content, or reselect their settings.
+      saved.values = comp.blocks.map((kind: string, index: number): Map<string, string> => {
+        let values = blockDefaults(kind)
+        if (index < comp.layoutValues.length) {
+          comp.layoutValues[index].forEach((value: string, key: string) => { values.set(key, value) })
+        }
+        return values
+      })
+      let local = new BlockFill()
+      local.baseValues = saved.values
+      local.values = saved.values
+      result.blockFill = local
+      result.blocks = comp.blocks
+    } else if (comp.blocks.length > 0) {
       let blocks = await planBlocks(saved, host, comp)
       if (host.prepareBlocks !== null && host.resumeBlocks !== null) {
         let sections = await host.prepareBlocks!(blocks)
@@ -476,7 +509,9 @@ async function planBlocks(saved: PreparedAgent, host: AgentHost, comp: Compositi
   blocks.compose = (filled: Map<string, string>[], _globals: Map<string, string>): string => assembleProgram(comp, filled)
   // What each section is to offer (a button for each item, a calendar) is read from the request, as the blocks' own route
   // does: the composer counts on the section for what it left out of the plan, and the defaults leave it off.
-  if (specsOf(comp.blocks).some((sp: FragmentSpec | null): boolean => sp !== null && sp.slots.length > 0)) {
+  if (unifiedLayouts()) {
+    blocks.slotValues = comp.layoutValues
+  } else if (specsOf(comp.blocks).some((sp: FragmentSpec | null): boolean => sp !== null && sp.slots.length > 0)) {
     let slotStart = Date.now()
     checkAgent(host)
     let slotReply = await host.askJev(buildSlotRequest(request.prompt, comp.blocks))
@@ -546,7 +581,26 @@ async function planRemaining(saved: PreparedAgent, host: AgentHost, started: num
   if (ready && comp.blocks.length > 0) { preview(assemblePlan(plan, true), host, result, started) }
   // What was left out because a section is said to do it is checked against the screen the sections make.
   let claimStart = Date.now()
-  if (ready && comp.claimed.length > 0 && !host.cancelled()) {
+  if (ready && unifiedLayouts() && !host.cancelled()) {
+    // Check layout claims and outstanding prose together against the exact program. A timeout,
+    // an omitted verdict or a negative answer leaves the writer responsible for that need.
+    let owner = plan.components.findIndex((c: PlanComponent): boolean => c.fill === FILL_BLOCK)
+    let local = owner < 0
+    if (local) { owner = plan.components.findIndex((c: PlanComponent): boolean => c.fill === FILL_PART) }
+    let open = plan.toWrite().filter((s: PlanSlot): boolean => !s.phone && !isScene(s.need) && s.id.startsWith('custom.') &&
+      !s.need.startsWith('the figure "'))
+    let needs = comp.claimed.concat(open.map((s: PlanSlot): string => s.need))
+    let verified = owner < 0 ? [] : await claimsDone(needs, request.prompt, assemblePlan(plan, true), host.askJev, cancellation)
+    checkAgent(host)
+    let missing = comp.claimed.filter((need: string): boolean => verified.indexOf(need) < 0)
+    if (missing.length > 0) { putBack(plan, missing) }
+    for (let slot of open) {
+      if (verified.indexOf(slot.need) >= 0) { plan.fillWith(slot, local ? FILL_PART : FILL_BLOCK, owner, 'verified on the screen') }
+    }
+    if (needs.length > 0) {
+      comp.answers.push('functional.verified=' + verified.length.toString() + ',remaining=' + plan.toWrite().length.toString())
+    }
+  } else if (ready && comp.claimed.length > 0 && !host.cancelled()) {
     let missing = await claimsUndone(comp.claimed, request.prompt, assemblePlan(plan, true), host.askJev, cancellation)
     checkAgent(host)
     if (missing.length > 0) {
@@ -556,7 +610,7 @@ async function planRemaining(saved: PreparedAgent, host: AgentHost, started: num
   }
   // What is left to write, read against the screen the sections make: a detail of how a section works or looks (how entries are
   // labelled, what a chart is drawn from) is the section's own, and is not written again.
-  if (ready && plan.toWrite().length > 0 && !host.cancelled()) {
+  if (ready && !unifiedLayouts() && plan.toWrite().length > 0 && !host.cancelled()) {
     // The screen's own parts count as much as the catalogue's sections: a lap list or a clock they draw is not written again.
     let own = plan.components.findIndex((c: PlanComponent): boolean => c.fill === FILL_BLOCK)
     let byPart = own < 0
@@ -568,7 +622,10 @@ async function planRemaining(saved: PreparedAgent, host: AgentHost, started: num
     let anyOpen = plan.toWrite().filter((s: PlanSlot): boolean => !s.phone)
     let byButton = own < 0 ? [] : buttonsOnScreen(anyOpen.map((s: PlanSlot): string => s.need), screenSoFar)
     for (let s of anyOpen) { if (byButton.indexOf(s.need) >= 0 && open.indexOf(s) < 0) { open.push(s) } }
-    let asked = open.filter((s: PlanSlot): boolean => byButton.indexOf(s.need) < 0)
+    // Do not pay for a second verdict on the same source. Recheck if alignment changed it.
+    let records = comp.recordLayout
+    let asked = open.filter((s: PlanSlot): boolean => byButton.indexOf(s.need) < 0 &&
+      !(records !== null && records.checkedSource === screenSoFar && records.claims.indexOf(s.need) >= 0))
     let done = own < 0 || asked.length === 0 ? [] : await claimsDone(asked.map((s: PlanSlot): string => s.need), request.prompt, screenSoFar, host.askJev, cancellation)
     checkAgent(host)
     done = byButton.concat(done)

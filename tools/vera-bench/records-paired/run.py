@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run consecutive records-layout B/C phone pairs from the frozen dev corpus.
+"""Run records-layout phone comparisons from the frozen dev corpus (default B/C).
 
 Operator: leave the installed Vera build foreground on the empty App creation
 home with English accessibility labels and an unlocked, awake USB phone. Use
@@ -9,8 +9,8 @@ The app, not this script, uses the configured providers.
 
 Trace contract: the existing app trace is shell-readable and append-only. Each
 fresh gen-start must include the exact prompt, refining=false, cloudJev=true,
-model=deepseek-flash and the effective recordBench (B=compact, C=compact+layout).
-Also require compactPlanner=true and recordLayout=false for B, true for C.
+model=deepseek-flash and the exact effective recordBench arm.
+Also require compactPlanner=true and recordLayout=false for B, true for C and D.
 Each arm needs one gen-end with ok and device timestamps, including failures.
 Layout application evidence comes from record.layout= entries in compose.answers.
 For writer costs, prefer a boolean turn.writer on every model turn (including
@@ -28,6 +28,7 @@ native aa start and --ps recordBench off.
 import argparse
 import fcntl
 import hashlib
+from itertools import combinations
 import json
 import os
 from pathlib import Path
@@ -153,9 +154,19 @@ def select_rows(rows, ids):
     return [(i, r) for i, r in enumerate(rows) if r['id'] in requested]
 
 
-def order(index):
+# Alternate pairs. For triples, rotate through every position, then reverse
+# those rotations so every pair runs both ways equally over six rows.
+ORDERS = {
+    ('B', 'C'): ('BC', 'CB'),
+    ('C', 'D'): ('CD', 'DC'),
+    ('B', 'C', 'D'): ('BCD', 'CDB', 'DBC', 'DCB', 'BDC', 'CBD'),
+}
+
+
+def order(index, arms=('B', 'C')):
     # Stable in the full cohort even when running a subset.
-    return ('B', 'C') if index % 2 == 0 else ('C', 'B')
+    cycle = ORDERS[tuple(arms)]
+    return tuple(cycle[index % len(cycle)])
 
 
 def nodes(tree):
@@ -235,7 +246,7 @@ class Device:
         return False
 
     def launch(self, arm):
-        require(arm in ('B', 'C'), 'Invalid records arm')
+        require(arm in ('B', 'C', 'D'), 'Invalid records arm')
         response = self.shell(f'aa start -a EntryAbility -b {BUNDLE} --ps recordBench {arm}')
         require(b'start ability successfully' in response.lower(), 'Native aa start did not report success')
 
@@ -371,7 +382,7 @@ def generation(events, row, arm):
     require(start.get('prompt') == row['prompt'] and start.get('refining') is False,
             'Trace is not a fresh generation of the exact dev prompt')
     require(start.get('recordBench') == arm, 'gen-start does not confirm the effective recordBench arm')
-    require(start.get('compactPlanner') is True and start.get('recordLayout') is (arm == 'C'),
+    require(start.get('compactPlanner') is True and start.get('recordLayout') is (arm in ('C', 'D')),
             'gen-start reports incompatible compact planner or records layout flags')
     require(start.get('cloudJev') is True and start.get('model') == 'deepseek-flash',
             'gen-start must confirm cloudJev=true and model=deepseek-flash; no settings changed')
@@ -441,7 +452,7 @@ def summarize(row, arm, start, end, events, questions, capture, elapsed_ms):
         answers = event.get('answers', [])
         require(isinstance(answers, list), 'compose.answers must be an array')
         layouts.extend(a for a in answers if isinstance(a, str) and a.startswith('record.layout='))
-    require(not layouts or arm == 'C', 'Trace reports a records layout selected in arm B')
+    require(not layouts or arm in ('C', 'D'), 'Trace reports a records layout selected in arm B')
     turns = [e for e in events if e['event'] == 'turn']
     labeled = [(turn, writer_kind(turn)) for turn in turns]
     writers = [turn for turn, kind in labeled if kind is True]
@@ -604,12 +615,18 @@ def resolve_hdc(override):
 
 
 def pair_summary(row, results):
-    b, c = results['B'], results['C']
-    require(b['effort'] == c['effort'], 'Reasoning effort differed between arms; no paired comparison recorded')
+    arms = tuple(sorted(results))
+    require(arms in ORDERS, 'Incomplete or invalid arm comparison')
+    require(all(r['effort'] == results[arms[0]]['effort'] for r in results.values()),
+            'Reasoning effort differed between arms; no paired comparison recorded')
     keys = ('wall_ms', 'active_ms', 'writer_calls', 'writer_ms', 'writer_input_tokens', 'writer_output_tokens')
-    return {'id': row['id'], 'order': list(results),
-            'built': {arm: result['built'] for arm, result in results.items()},
-            'C_minus_B': {k: c[k] - b[k] if c[k] is not None and b[k] is not None else None for k in keys}}
+    summary = {'id': row['id'], 'order': list(results),
+               'built': {arm: result['built'] for arm, result in results.items()}}
+    for left, right in combinations(arms, 2):
+        a, b = results[left], results[right]
+        summary[f'{right}_minus_{left}'] = {
+            k: b[k] - a[k] if a[k] is not None and b[k] is not None else None for k in keys}
+    return summary
 
 
 def main():
@@ -619,9 +636,11 @@ def main():
     parser.add_argument('--hdc', type=Path, help='Path to hdc; defaults to tool-paths.sh vera_hdc_dir')
     parser.add_argument('--build-id', required=True, help='Operator-supplied ID of the installed artifact (same across resume)')
     parser.add_argument('--ids', nargs='+', help='Space- or comma-separated dev IDs (default: all 40 in corpus order)')
+    parser.add_argument('--arms', nargs='+', default=('B', 'C'), help='B C (default), C D, or B C D')
     parser.add_argument('--timeout', type=int, default=600, help='Wait limit in seconds for each invocation of a pending arm')
     parser.add_argument('--execute', action='store_true', help='Authorize launch, unsaved UI input, and app provider requests')
     args = parser.parse_args()
+    require(tuple(args.arms) in ORDERS, '--arms must be B C, C D, or B C D')
     require(args.timeout >= 30, 'Invalid --timeout (minimum 30 seconds)')
     require(bool(args.build_id.strip()), '--build-id cannot be blank')
     require(re.fullmatch(r'[A-Za-z0-9_-]+', args.serial), 'Use a USB serial, not a network target')
@@ -642,7 +661,7 @@ def main():
         record(metadata_path, {
             'schema': 1, 'protocol': 'records-paired', 'runner_sha256': sha(Path(__file__).read_bytes()),
             'corpus_sha256': CORPUS_HASH, 'serial': args.serial, 'build_id': args.build_id, 'bundle': BUNDLE,
-            'hdc': hdc, 'timeout_s': args.timeout, 'pairs': [{'id': r['id'], 'order': list(order(i))} for i, r in rows],
+            'hdc': hdc, 'timeout_s': args.timeout, 'pairs': [{'id': r['id'], 'order': list(order(i, args.arms))} for i, r in rows],
         })
         device_list = subprocess.run([hdc, 'list', 'targets'], check=True, capture_output=True, text=True, timeout=15)
         require(args.serial in device_list.stdout.split(), 'Requested USB phone is not attached')
@@ -654,7 +673,7 @@ def main():
             private_directory(pair)
             record(pair / 'prompt.json', row)
             results = {}
-            for arm in order(i):
+            for arm in order(i, args.arms):
                 print(f'{pos:02}/{len(rows):02} {row["id"]} {arm}: checking journal', flush=True)
                 result = run_arm(device, row, arm, pair / arm, args.timeout)
                 results[arm] = result

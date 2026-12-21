@@ -206,8 +206,8 @@ export default class EntryAbility extends UIAbility {
     if (want.parameters === null || want.parameters === undefined || startedByApp(want)) { return false }
     const value = (want.parameters as Record<string, Object>)['recordBench']
     if (value === undefined || value === null) { return false }
-    if (typeof value !== 'string' || (value !== 'B' && value !== 'C' && value !== 'off')) {
-      hilog.warn(DOMAIN, 'VERA', 'VERA-RECORD-BENCH expected B, C or off')
+    if (typeof value !== 'string' || (value !== 'B' && value !== 'C' && value !== 'D' && value !== 'off')) {
+      hilog.warn(DOMAIN, 'VERA', 'VERA-RECORD-BENCH expected B, C, D or off')
       return true
     }
     if (!coldStart) {

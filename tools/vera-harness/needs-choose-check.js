@@ -2,6 +2,8 @@
 // answers from recorded plans (tools/vera-harness/compose/). The choices Jev gives are put in by hand. No network.
 'use strict'
 const assert = require('node:assert/strict')
+// These fixtures encode the legacy block selector's question and response schema.
+require('./source-loader').loadVera('RecordBench').setRecordBench('B')
 const fs = require('node:fs')
 const path = require('node:path')
 const {loadVera} = require('./codeask-test-loader')

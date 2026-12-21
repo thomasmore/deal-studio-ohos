@@ -2,6 +2,8 @@
 // counts follow. Through runAgent and the program's own VM, with the plan and Jev's answers given. No network.
 'use strict'
 const assert = require('node:assert/strict')
+// These fixtures encode the legacy block selector's question and response schema.
+require('./source-loader').loadVera('RecordBench').setRecordBench('B')
 const {loadVera} = require('./source-loader')
 const {AgentHost, defaultBlockFill} = loadVera('agent/AgentHost')
 const {AgentRequest, runAgent} = loadVera('agent/VeraAgent')

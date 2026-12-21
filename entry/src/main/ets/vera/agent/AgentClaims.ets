@@ -45,6 +45,7 @@ export async function claimsDone(needs: string[], prompt: string, source: string
     throwIfCancelled(cancellation)
     if (reply.length === 0) { return [] }
     answers = (JSON.parse(reply) as Record<string, Object>)['answers'] as Record<string, Object>
+    if (!answers || typeof answers !== 'object' || Array.isArray(answers)) { return [] }
   } catch (_e) {
     throwIfCancelled(cancellation)
     if ((_e as Error).name === 'OperationCancelledError') { throw (_e as Error) }
@@ -54,7 +55,8 @@ export async function claimsDone(needs: string[], prompt: string, source: string
   for (let i = 0; i < needs.length; i++) {
     let a = answers['does.' + i.toString()] as Record<string, Object>
     let p = a !== undefined && a !== null ? (a['probabilities'] as Record<string, Object>) : null
-    if (p !== null && p !== undefined && typeof p['yes'] === 'number' && (p['yes'] as number) >= DOES_ABOVE) { out.push(needs[i]) }
+    if (p !== null && p !== undefined && typeof p['yes'] === 'number' && (p['yes'] as number) >= DOES_ABOVE &&
+      (p['yes'] as number) <= 1 && (a['choice'] === undefined || a['choice'] === 'yes')) { out.push(needs[i]) }
   }
   return out
 }

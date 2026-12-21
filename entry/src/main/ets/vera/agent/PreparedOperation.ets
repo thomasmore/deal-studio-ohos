@@ -12,10 +12,12 @@ import { composeEnabled, composePlanEnabled, customSectionsEnabled } from '../Ve
 import { alignIsEnabled, alignIsWide } from './AgentAlign'
 import { surfaceRouteEnabled } from './AgentSurface'
 import { templateSelectEnabled } from '../VeraTemplateSelectFlag'
+import { unifiedLayouts, recordLayoutsEnabled } from '../RecordBench'
 
 export function operationControls(): string {
   return [composeEnabled(), composePlanEnabled(), customSectionsEnabled(), wholeScreenEnabled(),
-    alignIsEnabled(), alignIsWide(), surfaceRouteEnabled(), templateSelectEnabled()].join(',')
+    alignIsEnabled(), alignIsWide(), surfaceRouteEnabled(), templateSelectEnabled(),
+    unifiedLayouts(), recordLayoutsEnabled()].join(',')
 }
 
 export class OperationInput {
