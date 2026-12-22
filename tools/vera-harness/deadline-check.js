@@ -2,16 +2,12 @@
 // counts follow. Through runAgent and the program's own VM, with the plan and Jev's answers given. No network.
 'use strict'
 const assert = require('node:assert/strict')
-// These fixtures encode the legacy block selector's question and response schema.
-require('./source-loader').loadVera('RecordBench').setRecordBench('B')
 const {loadVera} = require('./source-loader')
 const {AgentHost, defaultBlockFill} = loadVera('agent/AgentHost')
 const {AgentRequest, runAgent} = loadVera('agent/VeraAgent')
 const {compileVeraSource} = loadVera('VeraCompiler')
 const {VirtualMachine, deserializeVbc2} = loadVera('VeraInterpreter')
 const {UiHostEnvironment, decodeVeraUi} = loadVera('VeraUi')
-const nc = loadVera('NeedsChoose')
-const align = loadVera('agent/AgentAlign')
 
 const says = (choice, confidence = 0.95) => ({type: 'choice', choice, confidence})
 const REQUEST = 'stops to see in the city'
@@ -24,16 +20,37 @@ const plan = span => ({title: 'City day', eyebrow: 'DAY', subtitle: 'What fits b
            formula: 'beginAt + span', example: {given: {beginAt: 540, span}, result: 540 + span}},
           {type: 'content', what: 'a list of stops to see in the city', from: REQUEST}]})
 
-async function build(span, answers) {
-  const h = new AgentHost()
-  h.askPlan = async (system, user, onText) => { const t = JSON.stringify(plan(span)); onText(t); return t }
-  h.askJev = async body => JSON.stringify({answers})
-  h.fillBlocks = async request => defaultBlockFill(request)
+async function build(sketch, boundary, deadline = says('yes')) {
+  const h = new AgentHost(), batches = []
+  h.askPlan = async (system, user, onText) => { const t = JSON.stringify(sketch); onText(t); return t }
+  h.askJev = async body => {
+    const q = JSON.parse(body).questions
+    batches.push(Object.keys(q))
+    if ('does.0' in q) return JSON.stringify({answers: {'does.0': {probabilities: {yes: 1, no: 0}}}})
+    assert.ok('functional.need.0' in q && 'itinerary' in q['functional.need.0'].criteria)
+    assert.ok('deadline.' + boundary in q, 'the cutoff is in the same selection batch')
+    const answers = {
+      'functional.need.0': says('itinerary'), 'functional.data.0': says('written'), real_data: says('false'),
+      ['show.' + boundary]: says('stat'), ['written.' + boundary]: says('right'),
+      ['asked.value.' + boundary]: says('asked'), ['deadline.' + boundary]: deadline
+    }
+    for (const k of ['functional.itinerary.__NAVIGATE_IDX__', 'functional.itinerary.__CALENDAR_IDX__']) {
+      assert.ok(q[k]?.criteria.false, k)
+      answers[k] = says('false')
+    }
+    return JSON.stringify({answers})
+  }
+  h.fillBlocks = async request => {
+    assert.deepEqual(request.kinds, ['itinerary'])
+    return defaultBlockFill(request)
+  }
   const r = await runAgent(Object.assign(new AgentRequest(), {prompt: REQUEST}), h)
+  assert.equal(r.errors, '', r.note)
+  assert.ok(r.vbc2, r.note)
+  assert.deepEqual(r.blocks, ['itinerary'])
+  assert.deepEqual(batches.slice(1), [['does.0']], 'verify the itinerary on the assembled screen once')
   return r
 }
-const base = {'ready.0': says('itinerary'), 'whose.0': says('written'), real_data: says('false'), 'show.leaveAt': says('stat'),
-  'written.leaveAt': says('right', 0.9), 'asked.value.leaveAt': says('asked')}
 
 function screen(source) {
   const compiled = compileVeraSource(source)
@@ -45,10 +62,9 @@ function screen(source) {
 }
 
 ;(async () => {
-align.setAlignEnabled(false)
   // The default stops are five of an hour each, the first at 09:00 with 15 minutes between: they end at 10:00, 11:15, 12:30, 13:45, 15:00.
   for (const [span, shown, label] of [[800, 5, 'a day'], [270, 3, '09:00 + 270 min = 13:30'], [150, 2, '09:00 + 150 min = 11:30'], [30, 0, 'nothing fits']]) {
-    const r = await build(span, Object.assign({'deadline.leaveAt': says('yes')}, base))
+    const r = await build(plan(span), 'leaveAt')
     assert.equal(r.errors, '', label + ': ' + r.note)
     assert.ok(r.source.length > 0, label + ' (no program): ' + r.note + ' // ' + r.errors)
     const texts = screen(r.source)
@@ -59,12 +75,12 @@ align.setAlignEnabled(false)
   }
   // Jev unsure (below the bar, 0.4): nothing is hidden.
   {
-    const r = await build(30, Object.assign({'deadline.leaveAt': says('yes', 0.3)}, base))
+    const r = await build(plan(30), 'leaveAt', says('yes', 0.3))
     assert.equal(screen(r.source).filter(t => /^Stop \d$/.test(t)).length, 5)
   }
   // Without Jev naming the figure, nothing is hidden: the section stands alone as before.
   {
-    const r = await build(30, Object.assign({'deadline.leaveAt': says('no')}, base))
+    const r = await build(plan(30), 'leaveAt', says('no'))
     const texts = screen(r.source)
     assert.equal(texts.filter(t => /^Stop \d$/.test(t)).length, 5)
     assert.ok(!texts.some(t => /would run past|Nothing fits/.test(t)))
@@ -76,7 +92,6 @@ align.setAlignEnabled(false)
     const reads = itinerary.ports.filter(p => p.dir === 'reads')
     // Both optional: the time the stops must be over by, and the start the screen's own form sets (VeraCompose.ets's dayStart).
     assert.deepEqual(reads.map(p => [p.name, p.optional]), [['deadline', true], ['start', true]])
-    assert.ok(align.alignKinds().includes('itinerary'))
   }
   // The one time input is the flight, after the deadline worked out from it: it is not the day's start (review of #46). The
   // itinerary keeps its own start (09:00) and its Day starts field; the stops before 19:00 all fit. (The first plan above, whose
@@ -87,12 +102,7 @@ align.setAlignEnabled(false)
       needs: [{type: 'figure', id: 'backBy', label: 'Back at the airport by', means: 'the time of day by which the stops must be over',
                format: 'time_of_day', formula: 'flightAt - 120', example: {given: {flightAt: 1260}, result: 1140}},
               {type: 'content', what: 'a list of stops to see in the city', from: REQUEST}]}
-    const h = new AgentHost()
-    h.askPlan = async (system, user, onText) => { const t = JSON.stringify(flight); onText(t); return t }
-    h.askJev = async body => JSON.stringify({answers: {'ready.0': says('itinerary'), 'whose.0': says('written'), real_data: says('false'),
-      'show.backBy': says('stat'), 'written.backBy': says('right', 0.9), 'asked.value.backBy': says('asked'), 'deadline.backBy': says('yes')}})
-    h.fillBlocks = async request => defaultBlockFill(request)
-    const r = await runAgent(Object.assign(new AgentRequest(), {prompt: REQUEST}), h)
+    const r = await build(flight, 'backBy')
     assert.equal(r.errors, '', r.note)
     const texts = screen(r.source)
     assert.equal(texts.filter(t => /^Stop \d$/.test(t)).length, 5, texts.join(' | '))
@@ -107,16 +117,10 @@ align.setAlignEnabled(false)
       needs: [{type: 'figure', id: 'leaveAt', label: 'Leave for airport', means: 'the time of day by which the stops must be over',
                format: 'time_of_day', formula: 'landAt + 540', example: {given: {landAt: 480}, result: 1020}},
               {type: 'content', what: 'a list of stops to see in the city', from: REQUEST}]}
-    const h = new AgentHost()
-    h.askPlan = async (system, user, onText) => { const t = JSON.stringify(landing); onText(t); return t }
-    h.askJev = async body => JSON.stringify({answers: {'ready.0': says('itinerary'), 'whose.0': says('written'), real_data: says('false'),
-      'show.leaveAt': says('stat'), 'written.leaveAt': says('right', 0.9), 'asked.value.leaveAt': says('asked'), 'deadline.leaveAt': says('yes')}})
-    h.fillBlocks = async request => defaultBlockFill(request)
-    const r = await runAgent(Object.assign(new AgentRequest(), {prompt: REQUEST}), h)
+    const r = await build(landing, 'leaveAt')
     const texts = screen(r.source)
     assert.ok(!texts.includes('Day starts'), 'one start time: ' + texts.join(' | '))
     assert.ok(texts.some(t => /^08:00 - /.test(t)), 'the first stop at landing')
   }
-align.setAlignEnabled(true)
   console.log('deadline-check ok')
 })().catch(e => { console.error(e); process.exit(1) })

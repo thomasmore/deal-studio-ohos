@@ -4,7 +4,7 @@
 //
 //   node tools/vera-harness/hole-run.js -o OUTDIR -p PROMPTS.tsv [-j JOBS] [-t TEMP] [--lookups FILE] [label ...]
 //
-// PROMPTS: family<TAB>label<TAB>hole<TAB>prompt, where hole is rowMatches (a filter box over a list and its details) or
+// PROMPTS: family<TAB>label<TAB>hole<TAB>prompt, where the supported hole is
 // whenFinished (a timer that calls the phone at zero; its SDK functions come from --lookups, the phone's own answers, and a
 // request the cache does not hold is shown none, recorded as a miss). Writes OUTDIR/<label>/asks.jsonl: `ask` events
 // (task catalogue-hole, system, user, reply, the bodies it parses to), then one `fill` event with the bodies kept, the note
@@ -21,7 +21,7 @@ const {holesOf, holeValues, fillHoles} = loadVera('VeraHoles')
 const {parseFunctionHoleResponse} = loadVera('codewriter/pipelines/function/FunctionBodyFormat')
 const {createCodeRequestHandler} = loadVera('codewriter/CodeRequestHandlers')
 const {FakeInferenceServer: HttpInferenceServer} = require('./source-loader')
-const {VirtualMachine, deserializeVbc2, decodeRuntimeValue} = loadVera('VeraInterpreter')
+const {VirtualMachine, deserializeVbc2} = loadVera('VeraInterpreter')
 const {UiHostEnvironment, decodeVeraUi} = loadVera('VeraUi')
 const {foundTargets} = loadVera('codewriter/pipelines/section/SectionRules')
 
@@ -49,16 +49,15 @@ async function deepseek(system, user, maxTokens, meta) {
 }
 
 const globals = new Map([['__THEME__', 'clean'], ['__HEADER_STYLE__', 'default'], ['__BANNER_SECTION__', 'hide'], ['__TITLE__', 'Check']])
-const rows = [['Pasta Bake', 'Boil eight minutes, then bake.'], ['Tomato Soup', 'Simmer for an hour.'], ['Green Salad', 'Toss and serve.']]
-const SCREENS = {rowMatches: ['filter_box', 'master_list', 'detail_view'], whenFinished: ['timer']}
+const SCREENS = {whenFinished: ['timer']}
 
-/** Each block's values: its first slot values and fallbacks, the rows above for the list, and the timer's finish action on. */
+/** Each block's values: its first slot values and fallbacks, and the timer's finish action on. */
 function baseValues(kinds) {
   return kinds.map(kind => {
     const spec = fragments().find(f => f.kind === kind), m = new Map()
     spec.slots.forEach(s => m.set(s.token, s.values[0]))
     spec.contentFields.forEach(c => m.set(c.token, c.fallback))
-    spec.listFields.forEach(l => m.set(l.token, expandListRows(kind === 'master_list' ? rows : undefined, l).text))
+    spec.listFields.forEach(l => m.set(l.token, expandListRows(undefined, l).text))
     for (const hole of spec.holes) if (hole.slot) m.set(hole.slot, 'true')
     return m
   })
@@ -71,14 +70,13 @@ function builder(kinds) {
   }
 }
 
-const str = v => decodeRuntimeValue(['s', v])
 const texts = n => [n.text, n.label, n.value].filter(Boolean).concat((n.children || []).flatMap(texts))
 
 /**
  * What the kept bodies do that the hole's purpose rules out, or 'ok'. The compiler does not check sdk.call targets: one not
  * among the SDK functions shown compiles and does nothing (asked with none, DeepSeek wrote sdk.call("flashlight", ...)).
  */
-function behaviour(hole, source, bodies, sdkContext) {
+function behaviour(source, bodies, sdkContext) {
   const found = foundTargets(sdkContext)
   for (const body of Object.values(bodies)) {
     for (const m of body.matchAll(/sdk\.call\(\s*"([^"]*)"/g)) {
@@ -90,11 +88,6 @@ function behaviour(hole, source, bodies, sdkContext) {
     const vm = new VirtualMachine(deserializeVbc2(r.vbc2 !== undefined ? r.vbc2 : r), new UiHostEnvironment())
     let st = vm.execute('init')
     const shown = () => texts(decodeVeraUi(vm.execute('view', [st]))[0]).join('|')
-    if (hole !== 'rowMatches') { shown(); return 'ok' }
-    // The one rule every request shares (the hole's purpose): nothing typed, every row stays. What a typed text keeps is
-    // the request's own (title only, exact title, hide what matches), so it is only run, not judged.
-    if (!rows.every(([label]) => shown().includes(label))) return 'not every row shown while the box is empty'
-    st = vm.execute('setFilter1', [st, str('Soup')])
     shown()
     return 'ok'
   } catch (e) {
@@ -129,7 +122,7 @@ async function one([family, label, hole, prompt]) {
   const fill = await fillHoles(prompt, kinds, createCodeRequestHandler(new HttpInferenceServer(async prefix => ({
     text: await ask(prefix.messages[0].content, prefix.messages[1].content), finishReason: ''
   }))), build, baseValues(kinds), sdkContext)
-  const kept = fill.bodies.size > 0 ? behaviour(hole, build(fill.bodies), Object.fromEntries(fill.bodies), sdkContext) : 'nothing kept'
+  const kept = fill.bodies.size > 0 ? behaviour(build(fill.bodies), Object.fromEntries(fill.bodies), sdkContext) : 'nothing kept'
   events.push({kind: 'fill', seq: seq++, hole, bodies: Object.fromEntries(fill.bodies), note: fill.note, behaviour: kept})
   const dir = path.join(out, label)
   fs.mkdirSync(dir, {recursive: true})

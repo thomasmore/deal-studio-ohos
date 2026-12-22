@@ -4,7 +4,7 @@
 const assert = require('node:assert/strict')
 const {loadVera} = require('./source-loader')
 const {fragments} = loadVera('VeraTemplates')
-const {expandListRows, fillSectionsContent} = loadVera('VeraTemplateContent')
+const {blockDefaults, expandListRows, fillSectionsContent} = loadVera('VeraTemplateContent')
 const {composeProgram} = loadVera('VeraSectionCompose')
 const {compileVeraSource} = loadVera('VeraCompiler')
 const {ModelGateway, ModelSettings} = loadVera('harness/model/ModelGateway')
@@ -30,14 +30,7 @@ function fakeGateway(reply) {
   store.setModel('m')
   return new ModelGateway(new ModelSettings(store))
 }
-// What GeneratePage does: the style slots come from Jev's answer, merged into the filled content.
-function withSlots(kinds, instanceValues) {
-  return kinds.map((kind, i) => {
-    const merged = new Map(instanceValues[i])
-    if (kind !== 'none') fragments().find(f => f.kind === kind).slots.forEach(sl => merged.set(sl.token, sl.values[0]))
-    return merged
-  })
-}
+const withDefaults = (kinds, instanceValues) => kinds.map((kind, i) => new Map([...blockDefaults(kind), ...instanceValues[i]]))
 const list = (kind, key) => fragments().find(f => f.kind === kind).listFields.find(l => l.key === key)
 
 // --- expandListRows
@@ -68,22 +61,31 @@ const reply = JSON.stringify({
 })
 ;(async () => {
   const kinds = ['timeline', 'checklist']
-  const filled = await fillSectionsContent(kinds, 'trip day', '', null, undefined, fakeGateway(async () => reply))
+  const filled = await fillSectionsContent(kinds, 'trip day', '', null, undefined, fakeGateway(async (messages, options) => {
+    const [system, prompt] = messages.map(m => m.content)
+    assert.match(system, /section1_steps/); assert.match(system, /section2_items/)
+    assert.equal(prompt, 'trip day'); assert.equal(options.maxOutputTokens, 540)
+    return reply
+  }))
   assert.match(filled.note, /s1_steps=5/); assert.match(filled.note, /s2_items=3/)
-  const globals = new Map([['__THEME__', 'clean'], ['__HEADER_STYLE__', 'default'], ['__BANNER_SECTION__', 'hide'], ['__TITLE__', 'Trip day']])
-  const source = composeProgram(kinds, globals, withSlots(kinds, filled.instanceValues))
+  const globals = new Map([['__THEME__', 'clean'], ['__HEADER_STYLE__', 'default'], ['__BANNER_SECTION__', 'hide'], ...filled.globalValues])
+  const source = composeProgram(kinds, globals, withDefaults(kinds, filled.instanceValues))
+  assert.match(source, /Trip day/)
   assert.match(source, /"Museum", "", "10:00"/); assert.match(source, /label: "Charger", detail: "USB-C"/)
   compileVeraSource(source)
   // a model that answers nothing still yields a program that compiles
-  const empty = await fillSectionsContent(['search_list', 'data_table', 'timeline', 'checklist'], 'x', '', null, undefined, fakeGateway(async () => null))
+  const defaults = ['search_list', 'data_table', 'timeline', 'checklist']
+  const empty = await fillSectionsContent(defaults, 'x', '', null, undefined, fakeGateway(async () => null))
   assert.match(empty.note, /no response/)
-  compileVeraSource(composeProgram(['search_list', 'data_table', 'timeline', 'checklist'], globals, withSlots(['search_list', 'data_table', 'timeline', 'checklist'], empty.instanceValues)))
-  // record_log's labels are people when the request has people settle costs, and categories when it asks for a breakdown: the
-// hint says both ways (a "roommates split groceries and rent" screen once got groceries and rent as the people).
-{
-  const hint = loadVera('VeraTemplates').fragments().find(f => f.kind === 'record_log').listFields.find(l => l.key === 'labels').hint
-  assert.match(hint, /people share or settle costs/); assert.match(hint, /Roommate 1/); assert.match(hint, /never the kinds of cost/)
-  assert.match(hint, /breakdown by\s+category/)
-}
-console.log('template-content-check: ok')
+  compileVeraSource(composeProgram(defaults, empty.globalValues, withDefaults(defaults, empty.instanceValues)))
+
+  // Numeric fields accept both JSON numbers and text; invalid input keeps the adapter's default.
+  const interval = await fillSectionsContent(['interval_timer'], 'short intervals', '', null, undefined, fakeGateway(async () =>
+    JSON.stringify({section1_work_seconds: 90, section1_rest_seconds: '30', section1_rounds: 'not a number'})))
+  const values = withDefaults(['interval_timer'], interval.instanceValues)[0]
+  assert.equal(values.get('__WORK_SECONDS_IDX__'), '90')
+  assert.equal(values.get('__REST_SECONDS_IDX__'), '30')
+  assert.equal(values.get('__ROUNDS_IDX__'), blockDefaults('interval_timer').get('__ROUNDS_IDX__'))
+  compileVeraSource(composeProgram(['interval_timer'], interval.globalValues, [values]))
+  console.log('template-content-check: ok')
 })().catch(e => { console.error(e.diagnostics ? e.diagnostics.map(d => d.message).join('\n') : e); process.exit(1) })

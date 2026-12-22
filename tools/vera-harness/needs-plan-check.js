@@ -69,12 +69,6 @@ assert.ok(np.NEEDS_PROMPT.includes('entries.count') && np.NEEDS_PROMPT.includes(
 assert.equal(np.parseNeedsPlan('no json'), null)
 assert.equal(np.parseNeedsPlan('{"title": '), null)
 console.log('needs-plan-check ok')
-// A length of time in words, for what a section is told.
-{
-  const {lengthWords} = loadVera('VeraCompose')
-  assert.equal(lengthWords(7200), '2 hours'); assert.equal(lengthWords(3600), '1 hour'); assert.equal(lengthWords(900), '15 minutes')
-  assert.equal(lengthWords(60), '1 minute'); assert.equal(lengthWords(90), '90 seconds'); assert.equal(lengthWords(45), '45 seconds')
-}
 console.log('needs-plan lengths ok')
 
 // What the request asks for: a quote counts when half its meaning words are the request's.

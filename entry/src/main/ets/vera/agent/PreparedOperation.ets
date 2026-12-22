@@ -9,15 +9,14 @@ import { writeWidget } from './AgentWidget'
 import { settleProgram } from './AgentRepair'
 import { copyPrepared } from '../PreparedData'
 import { composeEnabled, composePlanEnabled, customSectionsEnabled } from '../VeraCompose'
-import { alignIsEnabled, alignIsWide } from './AgentAlign'
 import { surfaceRouteEnabled } from './AgentSurface'
 import { templateSelectEnabled } from '../VeraTemplateSelectFlag'
-import { unifiedLayouts, recordLayoutsEnabled } from '../RecordBench'
+
+const PREPARED_OPERATION_SCHEMA: string = 'vera-prepared-operation-v2'
 
 export function operationControls(): string {
   return [composeEnabled(), composePlanEnabled(), customSectionsEnabled(), wholeScreenEnabled(),
-    alignIsEnabled(), alignIsWide(), surfaceRouteEnabled(), templateSelectEnabled(),
-    unifiedLayouts(), recordLayoutsEnabled()].join(',')
+    surfaceRouteEnabled(), templateSelectEnabled()].join(',')
 }
 
 export class OperationInput {
@@ -30,7 +29,7 @@ export class OperationInput {
   composition: Composition | null = null
 }
 export class PreparedOperation {
-  schema: string = 'vera-prepared-operation-v1'
+  schema: string = PREPARED_OPERATION_SCHEMA
   input: OperationInput = new OperationInput()
   controls: string = ''
   screen: PreparedScreen | null = null
@@ -71,7 +70,7 @@ export async function prepareOperation(input: OperationInput, host: AgentHost): 
   return out
 }
 export async function resumeOperation(prepared: PreparedOperation, host: AgentHost): Promise<Object> {
-  if (prepared.schema !== 'vera-prepared-operation-v1') { throw new Error('Unsupported prepared operation schema') }
+  if (prepared.schema !== PREPARED_OPERATION_SCHEMA) { throw new Error('Unsupported prepared operation schema') }
   if (prepared.controls !== operationControls()) { throw new Error('Prepared operation controls differ from this session') }
   let state = copyPrepared(prepared)
   host.language = state.language

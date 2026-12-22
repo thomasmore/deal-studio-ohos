@@ -257,8 +257,8 @@ run('Parser recovery: every syntax error in one compile, without cascades',()=>{
   // The route and the trace are swapped per check: tpl.build answers buildScreen, traces collects trace().
   const tpl={build:async()=>{throw Error('No template build set')}},traces=[],runLogs=[];
   const route=load(path.join(base,'agent','VeraBuildRoute.ets')),agent=load(path.join(base,'agent','VeraAgent.ets')),agentHost=load(path.join(base,'agent','AgentHost.ets'));
-  // side.selectUi answers selectUiForPrompt and side.edit answers editComposition.
-  const side={compose:false,selectUi:async()=>null,edit:async()=>{throw Error('No structural edit set')},
+  // side.selectUi answers selectUiForPrompt and side.editLayout answers the resolved-layout editor.
+  const side={compose:false,selectUi:async()=>null,editLayout:async()=>{throw Error('No layout edit set')},
     editProgram:async()=>{throw Error('No program edit set')},askJev:async()=>''};
   function notBuilt(){return Object.assign(new route.RouteOutcome(),{kind:route.OUTCOME_NOT_BUILT,reason:'test'});}
   async function settle(c){for(let i=0;i<5;i++)await new Promise(r=>setTimeout(r,0));if(c.pending)await c.pending;}
@@ -283,14 +283,15 @@ run('Parser recovery: every syntax error in one compile, without cascades',()=>{
         getVersion:(projectId,versionId)=>versions.find(version=>version.projectId===projectId&&version.id===versionId)||null},
       animateTo:(options,update)=>update(),Curve:{EaseInOut:0},Edge:{Top:'top'},ensureCapabilities:async()=>{},logStep:()=>{},logMark:()=>{},trace:(name,fields)=>{traces.push({name,fields});},
       OperationController,throwIfCancelled,http,ModelGateway,ModelSettings,surfaceRouteEnabled:()=>false,refineEditEnabled:()=>false,drawsSurface:()=>false,
-      composeEnabled:()=>side.compose,composePlanEnabled:()=>false,templateSelectEnabled:()=>true,
-      buildScreen:(...a)=>tpl.build(...a),RouteRequest:route.RouteRequest,OUTCOME_AGENT:route.OUTCOME_AGENT,OUTCOME_CANCELLED:route.OUTCOME_CANCELLED,
+      composeEnabled:()=>side.compose,askSelector:()=>assert.fail('Unexpected selector call'),templateSelectEnabled:()=>true,
+      buildScreen:(...a)=>tpl.build(...a),RouteRequest:route.RouteRequest,RouteOutcome:route.RouteOutcome,OUTCOME_NOT_BUILT:route.OUTCOME_NOT_BUILT,OUTCOME_AGENT:route.OUTCOME_AGENT,OUTCOME_CANCELLED:route.OUTCOME_CANCELLED,
       AgentRequest:agent.AgentRequest,appAgentHost:(status,preview,cancelled,language,surfaceGuide,cancellation)=>Object.assign(new agentHost.AgentHost(),{status,preview,language,surfaceGuide,cancellation,cancelled:()=>cancelled()||cancellation.isCancelled(),askJev:body=>side.askJev(body,cancellation)}),traceCompile:()=>{},...(({addStage,appMs,yourMs,WHO_MODEL,WHO_PHONE})=>({addStage,appMs,yourMs,WHO_MODEL,WHO_PHONE}))(load(path.join(base,'RunStages.ets'))),...(({serviceNotes,serviceTrouble,resetServiceHealth})=>({serviceNotes,serviceTrouble,resetServiceHealth}))(load(path.join(base,'ServiceHealth.ets'))),...(({toolCalls,resetToolLog})=>({toolCalls,resetToolLog}))(load(path.join(base,'ToolLog.ets'))),settings,deepseek:deep.deepseek,
       GenerationRequest:codegen.GenerationRequest,CodeGenHarness,ToolLoopResult,ToolLoopObserver,ModelInvocation,ModelPricing:pricingMod.ModelPricing,ModelRates:pricingMod.ModelRates,RunTelemetry:telemetryMod.RunTelemetry,compileVeraSource:compiler.compileVeraSource,CompileError:compiler.CompileError,appUsesWidgetError:compiler.appUsesWidgetError,
       repairPrompt:repairMod.repairPrompt,applyRepair:repairMod.applyRepair,smokeRun:load(path.join(base,'VeraSmoke.ets')).smokeRun,
       spliceWidget:compiler.spliceWidget,carryWidget:compiler.carryWidget,widgetRepairNote:load(path.join(base,'VeraWidgetRefine.ets')).widgetRepairNote,validateWidgetOffMain:load(path.join(base,'agent/WidgetCheckTask.ets')).validateWidgetOffMain,
       selectUiForPrompt:(...a)=>side.selectUi(...a),describeCatalogForPrompt:()=>'',UI_TOOL_NOTE:'',
-      compositionFromJson:j=>j.length>0?{}:null,compositionToJson:()=>'EDITED-RECORD',editComposition:(...a)=>side.edit(...a),selectEdit:()=>null,editProgram:(...a)=>side.editProgram(...a),
+      compositionFromJson:load(path.join(base,'VeraComposition.ets')).compositionFromJson,compositionToJson:()=>'EDITED-RECORD',
+      editLayout:(...a)=>side.editLayout(...a),editProgram:(...a)=>side.editProgram(...a),
       VersionMetrics:class{constructor(){Object.assign(this,{provider:'',model:'',elapsedMs:0,runs:0,attempts:0,inputTokens:-1,cacheHitTokens:-1,outputTokens:-1,estimatedUsd:-1,partial:true});}},
       ...(({appRefinementNote,refinementKept,removedAppScreens,smokeRefinement,sourceScreenIds})=>({appRefinementNote,refinementKept,removedAppScreens,smokeRefinement,sourceScreenIds}))(load(path.join(base,'VeraAppRefine.ets'))),
       localModelConfig:{release:{rewrites:false}},rewriteProgram:async()=>{throw Error('No local rewrite expected')},
@@ -302,8 +303,8 @@ run('Parser recovery: every syntax error in one compile, without cascades',()=>{
     c.previewController.attach(async()=>'');
     const host={filesDir:'/fixture',resourceManager:{}};
     c.getUIContext=()=>({getHostContext:()=>host,animateTo:(options,update)=>update(),getPromptAction:()=>({showToast:toast=>toasts.push(toast)})});
-    Object.assign(c,{resourcesLoaded:true,runOnOpen:false,projectId:'',baseVersionId:'',baseVersionNumber:0,nextVersionNumber:1,savedVbc2:'',naming:false,saveName:'',iconsOpen:false,leaveAfterSave:false,closing:false,pendingBase:null,acceptedBase:null,versions,projects,toasts,scrollEdges,scroller:{scrollEdge:edge=>scrollEdges.push(edge)},pathStack:{pop(){}},activeOperation:new OperationController(),pageLife:new OperationController(),skillText:'',promptTemplate:skill,surfaceGuide:'',liveState:'',stages:[],sideCalls:[],disposed:false,keyboardWindow:null,lastRequest:'',questionText:'',questionOptions:[],questionFallback:0,answerQuestion:null,attempt:1,systemPrompt:skill,uiSelected:[],previousSource:'',failedSource:'',
-      attempts:[],compiledVbc2:'',cancelRequested:false,completionBase:'',completionBaseVbc2:'',completionComposition:'',compositionJson:'',templateKinds:[],modelWrote:false,runId:0,prompt:'',refinePrompt:'',repairByEdit:true,genStartTime:Date.now(),generatedSource:'',generating:true,
+    Object.assign(c,{recordBench:'',layoutStateActive:false,layoutPreviewId:0,resourcesLoaded:true,runOnOpen:false,projectId:'',baseVersionId:'',baseVersionNumber:0,nextVersionNumber:1,savedVbc2:'',naming:false,saveName:'',iconsOpen:false,leaveAfterSave:false,closing:false,pendingBase:null,acceptedBase:null,versions,projects,toasts,scrollEdges,scroller:{scrollEdge:edge=>scrollEdges.push(edge)},pathStack:{pop(){}},activeOperation:new OperationController(),pageLife:new OperationController(),skillText:'',promptTemplate:skill,surfaceGuide:'',liveState:'',stages:[],sideCalls:[],disposed:false,keyboardWindow:null,lastRequest:'',questionText:'',questionOptions:[],questionFallback:0,answerQuestion:null,attempt:1,systemPrompt:skill,uiSelected:[],previousSource:'',failedSource:'',
+      attempts:[],compiledVbc2:'',cancelRequested:false,completionBase:'',completionBaseVbc2:'',completionComposition:'',compositionJson:'',templateKinds:[],modelWrote:false,runId:0,prompt:'',refinePrompt:'',carriedState:'',repairByEdit:true,genStartTime:Date.now(),generatedSource:'',generating:true,
       snapshotRequestId:0,snapshotting:false,
       telemetry:new telemetryMod.RunTelemetry(new pricingMod.ModelPricing('', '')),metricRunId:-1,metricPendingRuns:new Set(),metricStaleRuns:new Set(),runGateway:newGateway(),
       requestHistory:'',pendingHistory:'',pendingRequest:'',acceptedRequest:'',acceptedComposition:'',acceptedOrigin:'',acceptedMetrics:null,compiledSource:'',totalMs:0,baseError:''});
@@ -571,19 +572,28 @@ run('Parser recovery: every syntax error in one compile, without cascades',()=>{
     assert.notEqual(c.compiledSource,example);assert.equal(c.attempts.length,0);assert.equal(c.generating,true);
     return {staleRunIgnored:true};
   });
-  await runAsync('Generate screen ignores a stopped structural edit after a new Generate',async()=>{
-    reset();const c=page();c.compositionJson='{"blocks":1}';let finishOld;
-    side.edit=()=>new Promise(r=>{finishOld=r;});
-    const old=c.tryStructuralEdit('add a chart');stopThenGenerate(c);
-    finishOld({applied:true,note:'n',source:'EDITED',vbc2:'v',composition:{kinds:()=>['chart']},invocations:[]});await old;
+  const layoutRecord=JSON.stringify({v:3,recipe:'fixture',blocks:[{kind:'checklist'}]});
+  await runAsync('Generate refines a saved legacy record without selecting a layout',async()=>{
+    reset();const c=page();c.generating=false;c.compiledSource=example;
+    c.compositionJson=JSON.stringify({v:1,blocks:[{kind:'checklist'}]});
+    side.editLayout=()=>assert.fail('Legacy record must not reach the layout editor');
+    responses.push(example);await c.tryStructuralEdit('Change the amount to 30.');await c.pending;
+    assert.equal(requests.length,1);assert.equal(requests[0].messages[1].content,example);
+    assert.equal(c.compiled,true);return {sourcePreserved:true};
+  });
+  await runAsync('Generate screen ignores a stopped layout edit after a new Generate',async()=>{
+    reset();const c=page();c.compositionJson=layoutRecord;let finishOld;
+    side.editLayout=()=>new Promise(r=>{finishOld=r;});
+    const old=c.tryStructuralEdit('enable editing');stopThenGenerate(c);
+    finishOld({applied:true,note:'n',source:'EDITED',vbc2:'v',composition:{kinds:()=>['chart']}});await old;
     assert.notEqual(c.compiledSource,'EDITED');assert.equal(c.generating,true);
     return {staleRunIgnored:true};
   });
-  await runAsync('Generate stale structural edit cancellation is swallowed after Stop or a new owner',async()=>{
+  await runAsync('Generate stale layout edit cancellation is swallowed after Stop or a new owner',async()=>{
     for(const restart of [false,true]){
-      reset();const c=page();c.compositionJson='{"blocks":1}';let rejectOld,owner;
-      side.edit=(_ask,_record,_select,operation)=>{owner=operation;return new Promise((_,reject)=>{rejectOld=reject;});};
-      const old=c.tryStructuralEdit('add a chart');assert.equal(owner,c.activeOperation);
+      reset();const c=page();c.compositionJson=layoutRecord;let rejectOld,owner;
+      side.editLayout=(_ask,_record,_source,_snapshot,_select,operation)=>{owner=operation;return new Promise((_,reject)=>{rejectOld=reject;});};
+      const old=c.tryStructuralEdit('enable editing');assert.equal(owner,c.activeOperation);
       if(restart)stopThenGenerate(c);else c.stopGeneration();
       const snapshot=[c.status,c.generating,c.runId,c.compiledSource,c.lastTemplatePick];
       assert.equal(owner.isCancelled(),true);rejectOld(cancellationError());await promptly(old);

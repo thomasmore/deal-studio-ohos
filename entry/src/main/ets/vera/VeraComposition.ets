@@ -1,52 +1,17 @@
 /**
- * The record of a composed screen, and structural edits made through it.
- *
- * A composition is what composeProgram needs and nothing more: the layout, the shared cosmetic
- * choices, and per block its kind, its cosmetic and content values and its hole bodies. It is kept
- * beside the program's code (Version.composition). "Add a filter", "remove the chart", "put the
- * summary on top" then change the record and rebuild the program through composeProgram, with no
- * model call for the structure; only an added block's text is asked for (fillSectionsContent).
- * A request that is not a structural change -- different text, different numbers, new behaviour --
- * is answered `none` by Jev and goes to the model's refine path as before.
- *
- * Hole bodies are stored without their //@hole markers, keyed by hole key, because the markers carry
- * the slot number and the slot number changes when blocks move.
- *
- * A screen the agent or the blocks finished with a section the model wrote has blocks that are not in the catalogue: the
- * composer's parts, the written section, a notice. Those are recorded as they are (Block.literal) and rebuilt as they are.
- * Only a written section or a notice may be the target of an edit; the parts hold each other's state, so an edit never
- * points at one (it can still add a section next to them, remove the written one or put a section on top). A record is made
- * from a plan only if it rebuilds exactly the program that was served (compositionFromPlan, composeFrom): otherwise there
- * is none, and an edit goes to the model as it always did.
+ * The saved record of a composed screen. It stores the layout, shared choices, and each block's
+ * kind, values and hole bodies beside the program's source (Version.composition).
+ * Hole bodies omit their slot-specific //@hole markers; composeFrom puts them back when rebuilding.
+ * Parts outside the catalogue, such as a custom section or a notice, are saved as literal fragments.
+ * Callers only keep a record if it rebuilds exactly the program they served.
  */
 
-import { hilog } from '@kit.PerformanceAnalysisKit'
-import { fragments, FragmentSpec, StateFieldSpec, LIVE_KIND } from './VeraTemplates'
-import { markedHole, readChoiceValue } from './VeraSectionCompose'
+import { fragments, FragmentSpec, StateFieldSpec } from './VeraTemplates'
+import { markedHole } from './VeraSectionCompose'
 import { ScreenPlan, PlanComponent, FILL_BLOCK, planFromBlocks, assemblePlan } from './ScreenPlan'
-import { fillSectionsContent } from './VeraTemplateContent'
-import { arrangeInLayout, LAYOUT_STACK } from './VeraLayouts'
-import { compileVeraSource, CompileResult } from './VeraCompiler'
-import { smokeRun } from './VeraSmoke'
-import { askSelector } from './harness/model/DecisionModel'
-import { OperationCancellation, throwIfCancelled } from './OperationCancellation'
 import { ModelInvocation } from './harness/model/Inference'
-import { ModelGateway } from './harness/model/ModelGateway'
 
-const DOMAIN = 0x0000
-const MODEL: string = 'jev-latest'
-const MAX_BLOCKS: number = 6
-const EDIT_ABOVE: number = 0.6
-
-/** The literal blocks an edit may point at: what the model wrote for the request, and the notice it left in place of what it could not. */
-const WRITTEN_KINDS: string[] = ['custom', 'notice']
-
-export const OP_NONE: string = 'none'
-export const OP_ADD: string = 'add_block'
-export const OP_REMOVE: string = 'remove_block'
-export const OP_REPLACE: string = 'replace_block'
-export const OP_TOP: string = 'move_to_top'
-export const OP_BOTTOM: string = 'move_to_bottom'
+const LAYOUT_STACK: string = 'stack'
 
 export class Block {
   kind: string
@@ -64,6 +29,8 @@ export class Block {
 }
 
 export class Composition {
+  /** Optional, versioned resolved plan. Never needed to run the saved program. */
+  layoutRecipe: string = ''
   layout: string = LAYOUT_STACK
   /** The request the screen was built from. */
   prompt: string = ''
@@ -77,22 +44,9 @@ export class Composition {
     return out
   }
 
-  /** The kinds an edit may point at: the catalogue's blocks, and the sections the model wrote (not the composer's parts). */
-  targetKinds(): string[] {
-    let out: string[] = []
-    for (let b of this.blocks) { if (b.literal === null || WRITTEN_KINDS.indexOf(b.kind) >= 0) { out.push(b.kind) } }
-    return out
-  }
-
-  /** How many blocks are the catalogue's. */
-  catalogueCount(): number {
-    let n = 0
-    for (let b of this.blocks) { if (b.literal === null) { n++ } }
-    return n
-  }
-
   copy(): Composition {
     let c = new Composition()
+    c.layoutRecipe = this.layoutRecipe
     c.layout = this.layout
     c.prompt = this.prompt
     this.globals.forEach((v: string, k: string) => { c.globals.set(k, v) })
@@ -135,7 +89,7 @@ export function composeFrom(c: Composition): string {
   return assemblePlan(planFromBlocks(c.prompt, c.layout, specs, c.globals, instanceValues))
 }
 
-/** A copy of a block's spec for the record, saying in `criteria` what it does, for an edit to be pointed at it. */
+/** A copy of a block's spec for the record, with `criteria` describing what it does. */
 function literalOf(spec: FragmentSpec, criteria: string): FragmentSpec {
   let copy = new FragmentSpec(spec.kind, criteria, spec.supportClass, spec.stateFields, spec.initStatements, spec.initEntries,
     spec.functions, spec.viewBlock, [], [], spec.imports)
@@ -270,7 +224,8 @@ export function compositionToJson(c: Composition): string {
   }
   let root: Record<string, Object> = {}
   // Version 2 only when a block is recorded as it is: a record of the catalogue's blocks alone stays what it always was.
-  root['v'] = literals ? 2 : 1
+  root['v'] = c.layoutRecipe.length > 0 ? 3 : (literals ? 2 : 1)
+  if (c.layoutRecipe.length > 0) { root['recipe'] = c.layoutRecipe }
   root['layout'] = c.layout
   root['prompt'] = c.prompt
   root['globals'] = mapToObject(c.globals)
@@ -284,8 +239,9 @@ export function compositionFromJson(text: string): Composition | null {
   try {
     let root = JSON.parse(text) as Record<string, Object>
     let version = root['v'] as number
-    if (version !== 1 && version !== 2) { return null }
+    if (version !== 1 && version !== 2 && version !== 3) { return null }
     let c = new Composition()
+    if (version === 3 && typeof root['recipe'] === 'string') { c.layoutRecipe = root['recipe'] as string }
     c.layout = (root['layout'] as string) || LAYOUT_STACK
     c.prompt = (root['prompt'] as string) || ''
     c.globals = objectToMap(root['globals'])
@@ -296,7 +252,7 @@ export function compositionFromJson(text: string): Composition | null {
       let block = new Block(kind, objectToMap(o['values']), objectToMap(o['holes']))
       let literal = o['literal']
       if (literal !== undefined && literal !== null) {
-        if (version !== 2) { return null }
+        if (version === 1) { return null }
         block.literal = objectToLiteral(kind, literal as Record<string, Object>)
       } else if (findSpec(kind) === null) {
         return null
@@ -309,193 +265,9 @@ export function compositionFromJson(text: string): Composition | null {
   }
 }
 
-export class CompositionEdit {
-  op: string = OP_NONE
-  /** An existing block's kind (remove, replace, move). */
-  target: string = ''
-  /** The kind to add, or to put in place of the target. */
-  kind: string = ''
-  note: string = ''
-}
-
-/** Defaults for a block that was not part of the screen when its text was filled: first cosmetic values, content fallbacks. */
-function defaultValues(spec: FragmentSpec): Map<string, string> {
-  let m: Map<string, string> = new Map<string, string>()
-  for (let slot of spec.slots) { m.set(slot.token, slot.values[0]) }
-  for (let field of spec.contentFields) { m.set(field.token, field.fallback) }
-  return m
-}
-
-/**
- * The composition after an edit, or null when the edit cannot be applied (a kind that is already there,
- * too many blocks, a target that is not on the screen, a move inside a layout). `values` are the text
- * and cosmetic values of an added block; defaults when omitted. A layout whose slot rules the result
- * breaks is dropped back to the plain stack rather than refused: the person asked for the change, not
- * for the layout.
- */
-function applyEdit(c: Composition, edit: CompositionEdit, values: Map<string, string> | null = null): Composition | null {
-  let out = c.copy()
-  let kinds = out.kinds()
-  if (edit.op === OP_ADD) {
-    let spec = findSpec(edit.kind)
-    if (spec === null || kinds.indexOf(edit.kind) >= 0 || out.catalogueCount() >= MAX_BLOCKS) { return null }
-    out.blocks.push(new Block(edit.kind, values !== null ? values : defaultValues(spec), new Map<string, string>()))
-  } else if (edit.op === OP_REMOVE) {
-    let at = kinds.indexOf(edit.target)
-    if (at < 0 || kinds.length <= 1 || readFromElsewhere(out, at)) { return null }
-    out.blocks.splice(at, 1)
-  } else if (edit.op === OP_REPLACE) {
-    let at = kinds.indexOf(edit.target)
-    let spec = findSpec(edit.kind)
-    if (at < 0 || spec === null || kinds.indexOf(edit.kind) >= 0 || readFromElsewhere(out, at)) { return null }
-    out.blocks[at] = new Block(edit.kind, values !== null ? values : defaultValues(spec), new Map<string, string>())
-  } else if (edit.op === OP_TOP || edit.op === OP_BOTTOM) {
-    let at = kinds.indexOf(edit.target)
-    if (at < 0 || out.layout !== LAYOUT_STACK) { return null }
-    let moved = out.blocks.splice(at, 1)[0]
-    if (edit.op === OP_TOP) { out.blocks.unshift(moved) } else { out.blocks.push(moved) }
-  } else {
-    return null
-  }
-  if (out.layout !== LAYOUT_STACK) {
-    let order = arrangeInLayout(out.layout, out.kinds())
-    if (order === null) {
-      out.layout = LAYOUT_STACK
-    } else {
-      let placed: Block[] = []
-      for (let i of order) { placed.push(out.blocks[i]) }
-      out.blocks = placed
-    }
-  }
-  return out
-}
-
-// ---- Jev: which structural edit is this request? ----
-
-function opCriteria(): Record<string, Object> {
-  let m: Record<string, Object> = {}
-  m[OP_ADD] = 'the request asks for a whole new part to be added to the screen, such as a filter, a chart, a summary or a list'
-  m[OP_REMOVE] = 'the request asks for a whole part of the screen to be taken away'
-  m[OP_REPLACE] = 'the request asks for one part of the screen to be swapped for a different kind of part, such as a list for a table'
-  m[OP_TOP] = 'the request asks for a whole part to be moved above everything else'
-  m[OP_BOTTOM] = 'the request asks for a whole part to be moved below everything else'
-  m[OP_NONE] = 'the request changes the wording, numbers, items, look or behaviour of what is already there, or is anything else'
-  return m
-}
-
-/**
- * Whether an edit may add a section of this kind, or put one in another's place. Not the live section: its source is found
- * while a screen is built (LiveBlock.ets), which an edit does not do, so a change that asks for one goes to the model. It can
- * still be moved, and taken away when nothing else reads it (readFromElsewhere).
- */
-function addable(kind: string): boolean { return kind !== LIVE_KIND }
-
-/** The live section's state, which the composer's figures read through its ports (`liveNumber(state.liveFigure1)`). */
-const LIVE_STATE: RegExp = /\bstate\.live(Figure[123]|Source|AsOf)\b/
-
-/**
- * Whether another block reads the state of the block at `at`: the live section's figures, read by the figures part or a written
- * section. Taking it away would leave them reading names nothing defines, so the edit is refused and goes to the model.
- */
-function readFromElsewhere(c: Composition, at: number): boolean {
-  if (c.blocks[at].kind !== LIVE_KIND) { return false }
-  return c.blocks.some((b: Block, i: number): boolean => {
-    if (i === at) { return false }
-    let texts: string[] = []
-    b.values.forEach((v: string) => { texts.push(v) })
-    b.holes.forEach((v: string) => { texts.push(v) })
-    if (b.literal !== null) {
-      texts.push(b.literal.initStatements, b.literal.initEntries, b.literal.functions, b.literal.viewBlock)
-    }
-    return texts.some((t: string): boolean => LIVE_STATE.test(t))
-  })
-}
-
-function buildEditRequest(request: string, c: Composition): string {
-  let specs = fragments()
-  let present: string[] = c.targetKinds()
-  let kindCriteria: Record<string, Object> = {}
-  let targetCriteria: Record<string, Object> = {}
-  for (let spec of specs) {
-    if (addable(spec.kind)) { kindCriteria[spec.kind] = spec.criteria }
-    if (present.indexOf(spec.kind) >= 0) { targetCriteria[spec.kind] = spec.criteria }
-  }
-  for (let b of c.blocks) { if (b.literal !== null && present.indexOf(b.kind) >= 0) { targetCriteria[b.kind] = b.literal!.criteria } }
-  kindCriteria['none'] = 'no new part is needed'
-  targetCriteria['none'] = 'the request does not point at one of the existing parts'
-  let opQuestion: Record<string, Object> = {}
-  opQuestion['type'] = 'choice'
-  opQuestion['instructions'] = 'The person is changing a screen that is already built. Does the change add, remove, replace or move a whole part of the screen? ' +
-    'Answer none when it only changes what an existing part says or does.'
-  opQuestion['criteria'] = opCriteria()
-  let targetQuestion: Record<string, Object> = {}
-  targetQuestion['type'] = 'choice'
-  targetQuestion['instructions'] = 'Which existing part of the screen does the change point at (the part to remove, replace or move)?'
-  targetQuestion['criteria'] = targetCriteria
-  let kindQuestion: Record<string, Object> = {}
-  kindQuestion['type'] = 'choice'
-  kindQuestion['instructions'] = 'Which kind of part should be added, or put in place of the one being replaced?'
-  kindQuestion['criteria'] = kindCriteria
-  let questions: Record<string, Object> = {}
-  questions['edit.op'] = opQuestion
-  questions['edit.target'] = targetQuestion
-  questions['edit.kind'] = kindQuestion
-  let body: Record<string, Object> = {}
-  body['model'] = MODEL
-  body['state'] = request
-  body['questions'] = questions
-  return JSON.stringify(body)
-}
-
-/** Jev's answer as an edit; `none` whenever any part of it is missing, unsure or inconsistent with the screen. Never throws. */
-function readEditAnswer(body: string, c: Composition): CompositionEdit {
-  let edit = new CompositionEdit()
-  let answers: Record<string, Object> = {}
-  try {
-    let parsed = JSON.parse(body) as Record<string, Object>
-    let found = parsed['answers']
-    if (found === null || found === undefined) { edit.note = 'edit=none(no answers)'; return edit }
-    answers = found as Record<string, Object>
-  } catch (_e) {
-    edit.note = 'edit=none(unreadable)'
-    return edit
-  }
-  let present = c.targetKinds()
-  let allKinds: string[] = ['none']
-  for (let spec of fragments()) { if (addable(spec.kind)) { allKinds.push(spec.kind) } }
-  let op = readChoiceValue(answers, 'edit.op', [OP_NONE, OP_ADD, OP_REMOVE, OP_REPLACE, OP_TOP, OP_BOTTOM], EDIT_ABOVE, OP_NONE)
-  let target = readChoiceValue(answers, 'edit.target', present.concat(['none']), EDIT_ABOVE, 'none')
-  let kind = readChoiceValue(answers, 'edit.kind', allKinds, EDIT_ABOVE, 'none')
-  let needsTarget = op === OP_REMOVE || op === OP_REPLACE || op === OP_TOP || op === OP_BOTTOM
-  let needsKind = op === OP_ADD || op === OP_REPLACE
-  if (op === OP_NONE || (needsTarget && target === 'none') || (needsKind && kind === 'none')) {
-    edit.note = 'edit=none' + (op !== OP_NONE ? '(' + op + ' unsure)' : '')
-    return edit
-  }
-  edit.op = op
-  edit.target = needsTarget ? target : ''
-  edit.kind = needsKind ? kind : ''
-  edit.note = 'edit=' + op + (edit.target.length > 0 ? ' target=' + edit.target : '') + (edit.kind.length > 0 ? ' kind=' + edit.kind : '')
-  return edit
-}
-
-/** Asks Jev. Never throws; any failure is an edit of `none`, which sends the request to the model's refine path. */
-export async function selectEdit(request: string, c: Composition, apiKey: string,
-    cancellation?: OperationCancellation, gateway?: ModelGateway): Promise<CompositionEdit> {
-  throwIfCancelled(cancellation)
-  let none = new CompositionEdit()
-  if (request.trim().length === 0) { none.note = 'edit=none(no key)'; return none }
-  let body = await askSelector(buildEditRequest(request, c), apiKey, cancellation, gateway)
-  throwIfCancelled(cancellation)
-  if (body.length === 0) { none.note = 'edit=none(selector unreachable)'; return none }
-  let edit = readEditAnswer(body, c)
-  hilog.info(DOMAIN, 'VERA', 'VERA-EDIT ' + edit.note)
-  return edit
-}
-
-type EditSelector = (request: string, c: Composition, cancellation?: OperationCancellation) => Promise<CompositionEdit>
-
 export class EditResult {
+  migratedState: string = ''
+  unsafe: boolean = false
   /** True when the screen was rebuilt; false sends the request to the model's refine path. */
   applied: boolean = false
   note: string = ''
@@ -503,59 +275,4 @@ export class EditResult {
   source: string = ''
   vbc2: string = ''
   invocations: ModelInvocation[] = []
-}
-
-/**
- * One structural edit end to end: Jev's choice, the new composition, text for an added block, rebuild,
- * compile and one run. Never throws; `applied` is false whenever any step does not hold, with the
- * reason in `note`, and the caller then refines with the model as it always did.
- */
-export async function editComposition(request: string, c: Composition, select: EditSelector,
-    cancellation: OperationCancellation | undefined, gateway: ModelGateway | null): Promise<EditResult> {
-  throwIfCancelled(cancellation)
-  let result = new EditResult()
-  try {
-    throwIfCancelled(cancellation)
-    let edit = await select(request, c, cancellation)
-    throwIfCancelled(cancellation)
-    result.note = edit.note
-    if (edit.op === OP_NONE) { return result }
-    let values: Map<string, string> | null = null
-    if (edit.kind.length > 0) {
-      let spec = findSpec(edit.kind)
-      if (spec === null) { return result }
-      values = defaultValues(spec)
-      throwIfCancelled(cancellation)
-      let fill = await fillSectionsContent([edit.kind], request, '', null, cancellation, gateway)
-      result.invocations = fill.invocations
-      throwIfCancelled(cancellation)
-      let filled = fill.instanceValues[0]
-      if (filled !== undefined) { filled.forEach((v: string, k: string) => { values!.set(k, v) }) }
-      result.note = result.note + ' ' + fill.note
-    }
-    let next = applyEdit(c, edit, values)
-    if (next === null) { result.note = result.note + ' (cannot be applied)'; return result }
-    let source = composeFrom(next)
-    let compiled: CompileResult
-    try {
-      compiled = compileVeraSource(source)
-    } catch (e) {
-      throwIfCancelled(cancellation)
-      if ((e as Error).name === 'OperationCancelledError') { throw (e as Error) }
-      result.note = result.note + ' (did not compile)'
-      return result
-    }
-    let problem = smokeRun(compiled)
-    if (problem.length > 0) { result.note = result.note + ' (did not run: ' + problem + ')'; return result }
-    result.applied = true
-    result.composition = next
-    result.source = source
-    result.vbc2 = compiled.vbc2
-    return result
-  } catch (e) {
-    throwIfCancelled(cancellation)
-    if ((e as Error).name === 'OperationCancelledError') { throw (e as Error) }
-    result.note = result.note + ' (failed: ' + (e as Error).message + ')'
-    return result
-  }
 }

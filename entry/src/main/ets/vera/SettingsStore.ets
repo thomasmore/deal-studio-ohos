@@ -114,7 +114,7 @@ export class SettingsStore {
    */
   private reasoningEffort: string = ''
   /**
-   * Whether the composer's selector calls (askSelector/selectEdit) route through the
+   * Whether selector calls route through the
    * configured cloud model on-device instead of TypeSafe. There is no default;
    * supplied like the others -- `--ps jevProxy 1` -- and optional in the way the
    * selector key is not: without it the selector calls go straight to

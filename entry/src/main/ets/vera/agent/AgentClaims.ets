@@ -1,26 +1,7 @@
-/**
- * What the composer leaves out of the plan because "a section of the catalogue does it" is a claim, and the section's own
- * options decide whether it does: a button for each item, a calendar, a style. The finished screen is read against each
- * claim, as a written section is read against its needs (AgentCustom.ets), and what it does not do is put back in the plan
- * to be written, or reported on the screen, rather than lost without a word.
- */
-
+/** Verify which needs the assembled screen already serves; hand unverified claims back to the writer. */
 import { OperationCancellation, throwIfCancelled } from '../OperationCancellation'
-import { CustomRequest, DOES_ABOVE, undone, verifyRequest } from './AgentCustom'
+import { CustomRequest, DOES_ABOVE, verifyRequest } from './AgentCustom'
 import { ScreenPlan } from '../ScreenPlan'
-
-/** The claimed needs the program, as assembled, is not read as doing; [] when it does all, or Jev did not answer. */
-export async function claimsUndone(claimed: string[], prompt: string, source: string,
-    askJev: (body: string) => Promise<string>, cancellation?: OperationCancellation): Promise<string[]> {
-  throwIfCancelled(cancellation)
-  if (claimed.length === 0) { return [] }
-  let request = new CustomRequest()
-  request.needs = claimed
-  request.prompt = prompt
-  let reply = await askJev(verifyRequest(request, source))
-  throwIfCancelled(cancellation)
-  return undone(request, reply)
-}
 
 /** Puts the needs back in the plan as slots to write; the section hole that follows writes them, or reports them. */
 export function putBack(plan: ScreenPlan, needs: string[]): void {
@@ -61,42 +42,15 @@ export async function claimsDone(needs: string[], prompt: string, source: string
   return out
 }
 
-/** Words of a button or a need, lower case, hyphens and punctuation as spaces: "Remove last" and "the remove-last button" meet. */
+/** Normalize button labels for duplicate matching. */
 function wordsOf(text: string): string {
   return ' ' + text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() + ' '
-}
-
-/**
- * The needs a button already on the screen does, by its label: a need that names "the remove-last button" or "the start-over button"
- * when the screen draws ui.Button(..., "Remove last", ...) and ui.Button(..., "Start over", ...). Jev did not read the record log's
- * own buttons as doing them, and the section written for them drew a second pair (Shared costs). Labels of two words or more only:
- * "Add" or "Save" is in too many needs to mean one button.
- */
-export function buttonsOnScreen(needs: string[], source: string): string[] {
-  let labels = buttonLabels(source).filter(isTwoWords)
-  return needs.filter((need: string): boolean => {
-    let n = wordsOf(need)
-    return labels.some((l: string): boolean => n.indexOf(l + 'button ') >= 0 || n.indexOf(' ' + l.trim() + ' is tapped') >= 0 ||
-      BUTTON_MEANINGS.some((m: ButtonMeaning): boolean => m.label.test(l) && m.need.test(n)))
-  })
 }
 
 /** A label of two words or more: "Add" or "Save" is in too many needs, and too many forms, to mean one button. */
 function isTwoWords(label: string): boolean {
   return label.trim().split(' ').length >= 2
 }
-
-/** A button label and the needs it does in other words: the plan says "the remove button" or "clears all payments". */
-class ButtonMeaning {
-  label: RegExp
-  need: RegExp
-  constructor(label: RegExp, need: RegExp) { this.label = label; this.need = need }
-}
-
-const BUTTON_MEANINGS: ButtonMeaning[] = [
-  new ButtonMeaning(/ (remove|delete|undo) last /, / (remove|removes|delete|deletes|undo|undoes) (the )?(last|most recent|most recently|latest)\b/),
-  new ButtonMeaning(/ start over | clear all | reset all /, / (clear|clears|reset|resets|wipe|wipes|delete|deletes|remove|removes) (all|every|everything)\b| start over | starts over /)
-]
 
 /** The index just past the call that opens at `open` (the index of its "("), strings skipped; -1 when it does not close. */
 function closeOf(text: string, open: number): number {

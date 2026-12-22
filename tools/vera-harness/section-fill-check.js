@@ -5,7 +5,9 @@
 const assert = require('node:assert/strict')
 const {loadVera} = require('./source-loader')
 const fill = loadVera('SectionFill')
+const {holesOf} = loadVera('VeraHoles')
 const {blockDefaults} = loadVera('VeraTemplateContent')
+const {composeProgram} = loadVera('VeraSectionCompose')
 const {createCodeRequestHandler} = loadVera('codewriter/CodeRequestHandlers')
 const {FakeInferenceServer: HttpInferenceServer} = require('./source-loader')
 
@@ -95,18 +97,42 @@ function request(kinds, extra = {}) {
     assert.equal(f.cancelled, true); assert.equal(c.contents.length, 0)
   }
 
-  // The agent's screens count their own blocks first: a request's offset shifts the hole numbering, and compose gets the tokens.
+  const timer = new Map([['__FINISH_ACTION_IDX__', 'true']])
+  // The timer opts in to a model hole. With no code writer it keeps the default body.
   {
-    const kinds = ['filter_box', 'master_list', 'detail_view']
-    let seen = null
-    const c = calls({handleCodeRequest: createCodeRequestHandler(new HttpInferenceServer(async () => { c.holeAsked = (c.holeAsked || 0) + 1; return {text: null, finishReason: ''} }))})
-    c.reply = JSON.stringify({title: 'T'})
-    const r = request(kinds, {offset: 2, globals: new Map([['__THEME__', 'playful']]),
-      compose: (values, globals) => { seen = {values, globals}; return 'program' }})
+    const kinds = ['timer']
+    assert.deepEqual(holesOf(kinds, [blockDefaults('timer')]), [], 'opt-in slot defaults to off')
+    assert.deepEqual(holesOf(kinds, [timer]).map(h => h.key), ['whenFinished1'])
+    const f = await fill.fillSections(request(kinds, {slotValues: [timer]}), calls())
+    assert.equal(f.holesNote, 'holes=default(no answer)')
+    assert.equal(f.holeBodies.size, 0)
+  }
+
+  // Two preceding parts shift the real timer hole; compose sees merged values and globals, but no padding.
+  {
+    let seen, asked = 0
+    const c = calls({handleCodeRequest: createCodeRequestHandler('fixture', new HttpInferenceServer(async prefix => {
+      asked++
+      assert.match(prefix.messages.at(-1).content, /function whenFinished3\(pick: number\): number/)
+      return {text: JSON.stringify({holes: {whenFinished3: 'return pick + 1;'}}), finishReason: 'stop'}
+    }))})
+    c.reply = JSON.stringify({title: 'Tea Timer'})
+    const r = request(['timer'], {offset: 2, slotValues: [timer], globals: new Map([['__THEME__', 'playful']]),
+      compose: (values, globals) => {
+        seen = {values, globals}
+        return composeProgram(['checklist', 'note', 'timer'], globals, [blockDefaults('checklist'), blockDefaults('note'), ...values])
+      }})
     const f = await fill.fillSections(r, c)
-    assert.equal(f.values.length, 3, 'only the sections\' own values come back, not the padding')
-    assert.ok(c.holeAsked > 0, 'the hole was asked for')
-    assert.equal(seen, null, 'a compose that gives no program is not asked for one when the model wrote nothing')
+    assert.equal(asked, 1)
+    assert.equal(f.values.length, 1, 'only the section values come back, not the padding')
+    assert.match(f.holesNote, /filled\(1\)/)
+    assert.equal(f.holeBodies.get('whenFinished3').trim(), 'return pick + 1;')
+    const token = '__HOLE_WHENFINISHED_IDX__'
+    assert.equal(f.baseValues[0].has(token), false)
+    assert.match(f.values[0].get(token), /whenFinished3 begin/)
+    assert.deepEqual(seen.values, f.values)
+    assert.equal(seen.globals.get('__THEME__'), 'playful')
+    assert.equal(seen.globals.get('__TITLE__'), 'Tea Timer')
   }
 
   console.log('section-fill-check: ok')

@@ -1,178 +1,9 @@
-/**
- * The plan of a new screen, drawn without knowing the parts or the catalogue (NeedsPlan.ets), and the choice of what does each
- * need: a section of the catalogue, or the composer's own part. One Jev call puts the two side by side for every need that both can
- * do (a countdown, entries the person keeps, content written for the request); what a section cannot stand in for is taken
- * out of the options before they are asked, from the plan's own facts, so nothing a choice gives is taken back afterwards.
- *
- * The answers go to the composer under the keys it reads (clock.part, list.part, ready.N, whose.N, real_data), and the
- * second call, for what only the parts can settle (widgets, formulas, effects, moments), does not ask them again. A choice
- * Jev does not give leaves the part.
- */
-
-import { unifiedLayouts } from './RecordBench'
+/** Draw and review a plan of needs, then compose it with one selector request. */
 import { OperationCancellation, isCancelled, throwIfCancelled } from './OperationCancellation'
-import { Sketch, SketchInput, ListField, SketchOption, SketchAsk, JevAsk, PlanReview, ComposeResult, composeFromSketch, closePartialJson, sketchSignature, describeSketch,
-  listNeeds, clockOptions, listOptions, choice, askReady, askLive, SketchQuestion, answerTo, keepAnswers, LIST_SECTIONS, LIST_PUBLISHERS, PART } from './VeraCompose'
-import { NeedsPlan, Need, NEEDS_PROMPT, plainScenes, WIDGET_ROOM, WIDGET_NEEDS_NOTE, capForWidget, dropUnasked, NEED_COUNTDOWN, NEED_ACTION, NEED_FIGURE, ON_END, ON_ADDED, ON_TAP, parseNeedsPlan, sketchFrom, planningSketch,
-  ensureCameraNeed, needOf, navigationPlanProblem } from './NeedsPlan'
-
-/** Whether the list keeps a reading in a unit the request gives a number in: a temperature, a pressure, a weight. */
-export function readsMeasure(sketch: Sketch, prompt: string): boolean {
-  if (sketch.list === null) { return false }
-  let units = requestedMeasures(prompt).map((p: [number, string]): string => p[1]).filter((u: string): boolean => u !== 'ml' && u !== 'km')
-  return units.length > 0 && sketch.list!.fields.some((f: ListField): boolean => f.kind === 'number' &&
-    units.indexOf(unitKey(f.unit.length > 0 ? f.unit : f.label)) >= 0)
-}
-
-/** Whether the request asks for points or stars earned for tasks and spent on rewards. */
-export function asksPoints(prompt: string): boolean {
-  // Spending on its own is not it ("API tokens I spend"): spent on something, or a reward.
-  return /\b(stars?|points?|tokens?)\b/i.test(prompt) && /\b(rewards?|redeem\w*|prizes?)\b|\bspen(d|t|ds|ding)\b( \w+){0,2} on\b/i.test(prompt)
-}
-
-/** Whether the request asks for something logged with one tap rather than typed in. */
-export function asksOneTap(prompt: string): boolean {
-  return /\b(one|single|a|1)[ -]tap\b|\bwith a tap\b|\btap to (log|add|count)\b|一键|点一下/i.test(prompt)
-}
-
-/** Whether the request asks for work and rest in turns: blocks with breaks between them, rounds, intervals, a pomodoro. */
-export function asksForRounds(prompt: string): boolean {
-  // Each word with what makes it a turn of work and rest: "the rest of the day", "sets of reminders" and "blocks of text" are not.
-  return /\b(pomodoro|rounds?|intervals?|reps|work and rest|rest (between|periods?|intervals?)|breaks? (in )?between|with (\w+ )?breaks|\d+ ?(s|sec|seconds?|min|minutes?) (of )?(rest|breaks?)|(\d+|\w+) sets\b|sets? of \d+|cycles? of (work|focus|\d+))\b/i.test(prompt) ||
-    /番茄|休息|\d+\s*轮|几轮|每轮|轮次/.test(prompt)
-}
-
-/**
- * Whether the `timer` section may take the countdown's place: its length is one fixed time of the plan's (a person who sets it
- * needs the part, which follows the input), nothing happens when it ends, and no figure reads the time left or passed.
- */
-export function timerMayTakeCountdown(plan: NeedsPlan): boolean {
-  let countdown = needOf(plan, NEED_COUNTDOWN)
-  if (countdown === null) { return false }
-  let fixed = false
-  let constants = plan.base['constants']
-  if (Array.isArray(constants)) {
-    for (let k of constants as Object[]) {
-      let r = k as Record<string, Object>
-      if (r['id'] === countdown!.length) { fixed = true }
-    }
-  }
-  if (!fixed) { return false }
-  for (let n of plan.needs) {
-    if (n.type === NEED_ACTION && n.on === ON_END) { return false }
-    if (n.type === NEED_FIGURE && n.reads.some((q: string): boolean => q.startsWith('clock.'))) { return false }
-  }
-  return true
-}
-
-/**
- * The sections that keep what the person enters which may take the list part's place: none when something happens as an entry
- * is added or tapped; and when a figure reads the entries, only `record_log`, which publishes totals, averages and counts for
- * the readers of the catalogue to show.
- */
-export function listSectionsFor(plan: NeedsPlan): string[] {
-  for (let n of plan.needs) {
-    if (n.type === NEED_ACTION && (n.on === ON_ADDED || n.on === ON_TAP)) { return [] }
-  }
-  let read = plan.needs.some((n: Need): boolean => n.type === NEED_FIGURE && n.reads.some((q: string): boolean => q.startsWith('entries.')))
-  return LIST_SECTIONS.filter((kind: string): boolean => !read || LIST_PUBLISHERS.indexOf(kind) >= 0)
-}
-
-export class ChooseRequest {
-  /** Jev's request body; '' when no need is left a choice. */
-  body: string = ''
-  /** Questions the second call does not ask: the ones this call asked, and the ones the plan's facts have answered. */
-  settled: string[] = []
-  /** Answers the request's own words settle without Jev, under the keys Jev's would be: "with one tap" is the one-tap log. */
-  forced: Record<string, Object> = {}
-}
-
-/** The answer the request's own words give, under the key Jev's would be, as sure as can be. */
-function forcedChoice(kind: string): Record<string, Object> {
-  let says: Record<string, Object> = {}
-  says['type'] = 'choice'
-  says['choice'] = kind
-  says['confidence'] = 1
-  return says
-}
-
-/** The one question per need that a part and a section both do, with only the options the plan's facts leave. */
-export function buildChooseRequest(prompt: string, plan: NeedsPlan, sketch: Sketch): ChooseRequest {
-  let out = new ChooseRequest()
-  let questions: Record<string, Object> = {}
-  if (sketch.hasCountdown) {
-    out.settled.push('clock.part')
-    let options = clockOptions(sketch)
-    // The interval timer is offered for work and rest in rounds, whoever sets the lengths; the plain timer only for one set length.
-    if (options !== null && !asksForRounds(prompt)) { options!.delete('interval_timer') }
-    if (options !== null && !timerMayTakeCountdown(plan)) { options!.delete('timer') }
-    if (options !== null && options!.has('interval_timer')) {
-      // Work and rest in turns is the interval timer, without asking: asked, Jev kept the plain countdown, and the screen said a break
-      // could not be timed on this phone (Homework timer).
-      out.forced['clock.part'] = forcedChoice('interval_timer')
-    } else if (options !== null && options!.size > 1) {
-      questions['clock.part'] = choice('The app needs the countdown "' + sketch.countdown + '". Which of these does exactly that?', options!)
-    }
-  }
-  if (sketch.list !== null) {
-    out.settled.push('list.part')
-    let options = listOptions(sketch)
-    if (options !== null) {
-      let allowed = listSectionsFor(plan)
-      let narrowed: Map<string, string> = new Map<string, string>()
-      // "Logs a glass with one tap" is the one-tap log or the plain list, nothing else: asked among all of them, Jev took the
-      // list's typed form two times of three (Water reminder on the phone).
-      // Asked between the two, Jev still took the typed form, so the request's own words decide.
-      let oneTap = asksOneTap(prompt) && allowed.indexOf('quick_log') >= 0
-      // Points or stars earned and spent on rewards: the ledger, whatever is wired to a tap (it awards and redeems on taps itself).
-      // A reading the request gives in a unit the list keeps ("a fever of 37.5°C", a Temperature field): readings with a status.
-      // Only where the plan's facts let a section take the list, as the one-tap log: "text me when a star is added" keeps the part.
-      let ledger = asksPoints(prompt) && allowed.indexOf('points_ledger') >= 0
-      let reading = !asksPoints(prompt) && readsMeasure(sketch, prompt) && allowed.indexOf('reading_status') >= 0
-      options!.forEach((describe: string, key: string) => { if (key === PART || allowed.indexOf(key) >= 0) { narrowed.set(key, describe) } })
-      if (ledger || reading) {
-        out.forced['list.part'] = forcedChoice(reading ? 'reading_status' : 'points_ledger')
-        narrowed = new Map<string, string>([[reading ? 'reading_status' : 'points_ledger', 'the request says so']])
-      } else if (oneTap) {
-        out.forced['list.part'] = forcedChoice('quick_log')
-        narrowed = new Map<string, string>([['quick_log', 'the request says one tap']])
-      } else if (narrowed.size > 1) {
-        questions['list.part'] = choice('The person keeps ' + sketch.list!.label + '.' + listNeeds(sketch) + ' Which of these does exactly that?', narrowed)
-      }
-      // Which sections were offered for the list and why the others were not: the plan's actions on an entry keep the part.
-      console.info('VERA-CHOOSE list "' + sketch.list!.label + '" offered=' + Array.from(narrowed.keys()).join(',') +
-        ' actions=' + plan.needs.filter((n: Need): boolean => n.type === NEED_ACTION).map((n: Need): string => n.on).join(','))
-    }
-  }
-  if (sketch.ready.length > 0) {
-    askReady(sketch, questions)
-    out.settled.push('real_data')
-    for (let i = 0; i < sketch.ready.length; i++) { out.settled.push('ready.' + i.toString(), 'whose.' + i.toString()) }
-  }
-  if (sketch.live.length > 0) {
-    askLive(sketch, questions)
-    for (let i = 0; i < sketch.live.length; i++) { out.settled.push('live.' + i.toString()) }
-  }
-  if (Object.keys(questions).length === 0) { return out }
-  let body: Record<string, Object> = {}
-  body['model'] = 'jev-latest'
-  body['state'] = 'Request: ' + prompt + '\nThe app has:\n' + describeSketch(sketch)
-  body['questions'] = questions
-  out.body = JSON.stringify(body)
-  return out
-}
-
-/** Jev's answers to the choices, as they came: the composer reads them under these keys. Null when there are none. */
-export function readChoices(body: string): Record<string, Object> | null {
-  try {
-    let parsed = JSON.parse(body) as Record<string, Object>
-    let found = parsed['answers']
-    if (found !== null && found !== undefined && typeof found === 'object') { return found as Record<string, Object> }
-  } catch (_e) {
-    return null
-  }
-  return null
-}
+import { Sketch, SketchInput, ListField, SketchOption, SketchAsk, JevAsk, PlanReview, ComposeResult, composeFromSketch, closePartialJson, sketchSignature,
+  SketchQuestion, answerTo, keepAnswers } from './VeraCompose'
+import { NeedsPlan, NEEDS_PROMPT, plainScenes, WIDGET_ROOM, WIDGET_NEEDS_NOTE, capForWidget, dropUnasked, parseNeedsPlan, sketchFrom, planningSketch,
+  ensureCameraNeed, navigationPlanProblem } from './NeedsPlan'
 
 /** Every length of time the request names, in seconds, each once: "10 minute", "2 hours", "90 s". */
 export function requestedSeconds(prompt: string): number[] {
@@ -262,7 +93,7 @@ export function requestedMeasures(prompt: string): [number, string][] {
 export function seedFromRequest(sketch: Sketch, prompt: string): string {
   if (sketch.list === null) { return '' }
   // Not the size of a tap or a goal ("log 250 ml with one tap", "get down to 70 kg"): what was not measured is no reading. Millilitres
-  // and kilometres are sizes and goals far more often than readings, as readsMeasure has them.
+  // and kilometres are sizes and goals far more often than readings.
   let measures = requestedMeasures(prompt).filter((p: [number, string]): boolean => p[1] !== 'ml' && p[1] !== 'km' &&
     !aimedAt(prompt, p[0]))
   if (measures.length === 0) { return '' }
@@ -426,8 +257,7 @@ export function sceneNote(scene: string): string {
 }
 
 /**
- * The whole of composing a new screen, from the plan of needs: the plan, the person's answers to what it asks, Jev's choice of
- * a section or a part for each need, then the composer's own choices (widgets, formulas, effects, moments) over what is left.
+ * Compose a new screen from the reviewed plan of needs. Jev selects widgets, formulas, effects, moments and supported layouts.
  */
 export async function composeNeeds(prompt: string, askPlan: SketchAsk, askChoices: JevAsk,
     onSketch: (partial: Sketch) => void = (_s: Sketch): void => {}, widget: boolean = false,
@@ -506,35 +336,9 @@ export async function composeNeeds(prompt: string, askPlan: SketchAsk, askChoice
   let kept = keepAnswers(sketch, answered)
   if (kept.length > 0) { console.info('VERA-COMPOSE answers kept: ' + kept) }
   let finishSettings = prepareRequestSettings(sketch, prompt)
-  // Unified layouts bind to the plan's own fields. Never ask a second selector to replace the list.
-  let choose = unifiedLayouts() ? new ChooseRequest() : buildChooseRequest(prompt, plan, sketch)
-  let answers: Record<string, Object> | null = null
-  let skipped: string[] = choose.settled
-  if (choose.body.length > 0) {
-    let asked = Date.now()
-    throwIfCancelled(cancellation)
-    let body = await askChoices(choose.body)
-    throwIfCancelled(cancellation)
-    if (body.length === 0) {
-      throwIfCancelled(cancellation)
-      body = await askChoices(choose.body)
-      throwIfCancelled(cancellation)
-    }
-    result.jevMs = Date.now() - asked
-    answers = body.length > 0 ? readChoices(body) : null
-    // Without the choices the parts stay, and the composer asks what a section is for (ready.N, whose.N, real_data) itself.
-    if (answers === null) { skipped = [] }
-  }
-  // What the request's words settled stands whether or not Jev answered the rest.
-  let forcedKeys = Object.keys(choose.forced)
-  if (forcedKeys.length > 0) {
-    // Added to what is already settled, not in its place: the plan's facts settled clock.part and the rest whether or not Jev was asked.
-    if (answers === null) { answers = {}; skipped = skipped.concat(forcedKeys.filter((k: string): boolean => skipped.indexOf(k) < 0)) }
-    for (let k of forcedKeys) { answers![k] = choose.forced[k] }
-  }
   throwIfCancelled(cancellation)
   let startedOn = ''
-  let composed = await composeFromSketch(result, prompt, sketch, askChoices, widget, answers, skipped, cancellation,
+  let composed = await composeFromSketch(result, prompt, sketch, askChoices, widget, cancellation,
     (draft: Sketch, resolvedChoice: SketchInput | undefined): void => { startedOn = finishSettings(draft, resolvedChoice) })
   throwIfCancelled(cancellation)
   if (startedOn.length > 0) { composed.note += '; ' + startedOn + ', as the request says' }

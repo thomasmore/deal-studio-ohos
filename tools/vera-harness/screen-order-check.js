@@ -1,10 +1,8 @@
 // What a screen is for comes first and is shown once. Settings the request does not state are folded under one row at the foot of the
 // screen; a whole number is set the same way each time; a yes or a no is not shown as 1 or 0; every section says what it already has,
-// so a section written beside it does not draw it again (Water reminder, Pantry expiry, Shared costs, Istanbul layover on the phone). No network.
+// so a section written beside it does not draw it again (Water reminder, Pantry expiry, Shared costs, the Settings group). No network.
 'use strict'
 const assert = require('node:assert/strict')
-// These fixtures encode the legacy block selector's question and response schema.
-require('./source-loader').loadVera('RecordBench').setRecordBench('B')
 const fs = require('node:fs')
 const path = require('node:path')
 const {loadVera} = require('./source-loader')
@@ -65,30 +63,9 @@ const withInputs = () => {
 }
 
 // Every section that stands on a screen says what it already has, its buttons among it.
-for (const kind of ['record_log', 'checklist', 'timer', 'number_strip', 'breakdown_table', 'settle_up', 'series_chart', 'progress_goal']) {
+for (const kind of ['checklist', 'timer', 'interval_timer', 'itinerary', 'progress_goal']) {
   const spec = fragments().find(f => f.kind === kind)
   assert.ok(spec.owns.length > 0, kind + ' says what it has')
-}
-assert.match(fragments().find(f => f.kind === 'record_log').owns, /Remove last.*Start over/)
-console.log('screen-order-check: ok')
-
-// A need that names a button the screen already draws is done by it.
-{
-  const {buttonsOnScreen} = loadVera('agent/AgentClaims')
-  const screen = 'ui.Button("danger", "Start over", "clearRecordsIDX", 0, n > 0), ui.Button("secondary", "Remove last", "removeLastRecordIDX", 0, n > 0), ui.Button("primary", "Add", "addIDX", 0, true)'
-  assert.deepEqual(buttonsOnScreen([
-    'removes the most recently added payment from the list (the remove-last button is tapped)',
-    'clears every payment (the start-over button is tapped)',
-    'adds a payment (the add button is tapped)',
-    'shows who should pay whom'], screen), [
-    'removes the most recently added payment from the list (the remove-last button is tapped)',
-    'clears every payment (the start-over button is tapped)'])
-  // The plan's own words for the same buttons.
-  assert.deepEqual(buttonsOnScreen(['removes the most recently added payment from the list (the remove button is tapped)',
-    'clears all payments and resets the totals (the reset button is tapped)', 'removes a payment (its remove button is tapped)'], screen), [
-    'removes the most recently added payment from the list (the remove button is tapped)',
-    'clears all payments and resets the totals (the reset button is tapped)'])
-  console.log('screen-order-check: buttons on the screen')
 }
 
 // A written section does not draw a button the rest of the screen already has, wrapped in a When or not.
@@ -109,28 +86,6 @@ console.log('screen-order-check: ok')
   const clears = 'function c(state: AppState, ignored: number): AppState {\n  return {entries: []__PASSTHROUGH__};\n}'
   assert.equal(withoutRepeatedButtons(quiz, rest, clears), '[ui.Text("body", "a")]', 'the log\'s action again goes')
   console.log('screen-order-check: no button twice')
-}
-
-// Work and rest in turns is asked for in so many words; a plain countdown is not.
-{
-  const nc2 = loadVera('NeedsChoose')
-  assert.ok(nc2.asksForRounds('Make a homework timer that splits a task into 15-minute focus blocks with real breaks in between.'))
-  assert.ok(nc2.asksForRounds('interval training: 30 s work, 10 s rest, 8 rounds'))
-  assert.ok(!nc2.asksForRounds('a 10 minute egg timer'))
-  // Review of #46: the words alone are not a turn of work and rest.
-  for (const p of ['Countdown for the rest of the day', 'A 25-minute countdown for the rest of my study session',
-    'tea timer, steep 3 minutes then let it rest', 'sets of reminders', 'blocks of text', '轮胎气压']) {
-    assert.ok(!nc2.asksForRounds(p), p)
-  }
-  assert.ok(nc2.asksForRounds('Pomodoro timer with breaks'))
-  console.log('screen-order-check: rounds')
-}
-
-{
-  const nc3 = loadVera('NeedsChoose')
-  assert.ok(nc3.asksOneTap('Make a water tracker that logs a glass with one tap'))
-  assert.ok(!nc3.asksOneTap('Make a feeding tracker for a newborn that logs amount and time'))
-  console.log('screen-order-check: one tap')
 }
 
 // A number field answered as a JSON number is taken, not dropped for the fallback.
@@ -154,87 +109,15 @@ console.log('screen-order-check: ok')
   console.log('screen-order-check: minutes since midnight')
 }
 
-// The person's own things are only those the request names; none named is an empty list, not the fallback.
-{
-  const {expandListRows} = loadVera('VeraTemplateContent')
-  const {fragments: fr} = loadVera('VeraTemplates')
-  const doses = fr().find(f => f.kind === 'dose_schedule').listFields[0]
-  assert.equal(expandListRows([['Vitamin D', '08:00', ''], ['Blood pressure pill', '20:00', '']], doses, 'remind me to take my pills every day').rows, 0)
-  const kept = expandListRows([['Metformin', '08:00', 'with food'], ['Vitamin D', '20:00', '']], doses, 'I take metformin at 8 with breakfast')
-  assert.equal(kept.rows, 1)
-  assert.match(kept.text, /Metformin/)
-  console.log('screen-order-check: own rows')
-}
-
-// Work and rest in rounds: the interval timer takes the countdown, the plan's lengths and the figures worked out from them, and the
-// break's second countdown; what is left is assembled and runs (an exception here left the phone on "Composing..." for good).
-{
-  const sketch = c.parseSketch(JSON.stringify({title: 'Focus', inputs: [
-    {id: 'focusMinutes', label: 'Focus block', kind: 'choice', measure: 'minutes', value: 0, options: [{label: '15 min', value: 15}, {label: '25 min', value: 25}]},
-    {id: 'breakMinutes', label: 'Break', kind: 'choice', measure: 'minutes', value: 0, options: [{label: '5 min', value: 5}]},
-    {id: 'subject', label: 'Subject', kind: 'text', value: 0}],
-    constants: [], countdown: {label: 'Focus block', length: 'focusMinutes'},
-    values: [{id: 'blocks', label: 'Focus blocks', means: 'blocks', format: 'count', formula: 'ceil(60 / focusMinutes)', example: {given: {focusMinutes: 15}, result: 4}},
-             {id: 'total', label: 'Total session', means: 't', format: 'minutes', formula: 'blocks * (focusMinutes + breakMinutes)', example: {given: {blocks: 4, focusMinutes: 15, breakMinutes: 5}, result: 80}}],
-    events: [{id: 'switch', when: 'a focus block or a break runs out', what: 'the phone switches to the other phase and starts its countdown', asked: true}],
-    other: ['a second countdown: Break']}))
-  const comp = c.readComposition(JSON.stringify({answers: {'clock.part': {type: 'choice', choice: 'interval_timer', confidence: 1}}}), sketch, false)
-  assert.deepEqual(comp.blocks, ['interval_timer'])
-  assert.deepEqual(comp.sketch.inputs.map(i => i.id), ['subject'])
-  assert.deepEqual(comp.sketch.values, [])
-  assert.deepEqual(comp.custom, [], 'the break, the phase switch and the totals are the timer\'s')
-  assert.deepEqual(comp.unbound, [], 'nothing left reads a figure the timer took')
-  // A figure Jev could not bind is gone with the others, not left unbound with no name.
-  const failing = c.readComposition(JSON.stringify({answers: {'clock.part': {type: 'choice', choice: 'interval_timer', confidence: 1}}}),
-    c.parseSketch(JSON.stringify({...JSON.parse(JSON.stringify({title: 'F', inputs: [{id: 'focusMinutes', label: 'Focus block', kind: 'count', measure: 'minutes', min: 1, max: 60, value: 15}],
-      constants: [], countdown: {label: 'Focus', length: 'focusMinutes'},
-      values: [{id: 'odd', label: 'Odd', means: 'x', format: 'plain', formula: 'focusMinutes * 7 + 3', example: {given: {focusMinutes: 15}, result: 1}}],
-      events: [], other: []}))})), false)
-  assert.deepEqual(failing.unbound, [])
-  assert.match(comp.replaced[0].detail, /Focus block 15 min/)
-  const plan = c.screenPlan(comp, [])
-  assert.equal(smokeRun(compileVeraSource(sp.assemblePlan(plan, true)), false), '')
-  console.log('screen-order-check: rounds to the interval timer')
-}
-
-// Stars earned for tasks and spent on rewards: the ledger takes the list, the taps wired to it and a checklist of the same tasks.
-{
-  const nc4 = loadVera('NeedsChoose')
-  assert.ok(nc4.asksPoints('Make a chore chart for two kids where stars are earned for tasks and redeemed for rewards we agree on.'))
-  assert.ok(!nc4.asksPoints('a list of chores for the week'))
-  assert.ok(!nc4.asksPoints('Track API tokens I spend'))
-  assert.ok(nc4.asksPoints('points the kids spend on screen time'))
-  const sketch = c.parseSketch(JSON.stringify({title: 'Stars', inputs: [{id: 'kidOne', label: 'First kid', kind: 'text', value: 0}], constants: [],
-    list: {label: 'Stars earned', fields: [{id: 'task', label: 'Task', kind: 'text'}, {id: 'stars', label: 'Stars', kind: 'number'}]},
-    ready: ['the chores the kids can do for stars'], values: [],
-    events: [{id: 'redeem', when: 'a reward is tapped', what: "takes the reward's star cost off that kid's star balance", asked: true}], other: []}))
-  const ans = {'list.part': {type: 'choice', choice: 'points_ledger', confidence: 1}, 'ready.0': {type: 'choice', choice: 'checklist', confidence: 0.9},
-    'whose.0': {type: 'choice', choice: 'written', confidence: 0.9}}
-  const comp = c.readComposition(JSON.stringify({answers: ans}), sketch, false)
-  assert.deepEqual(comp.blocks, ['points_ledger'], comp.note)
-  assert.ok(!comp.custom.some(n => /reward/.test(n)), comp.custom)
-  assert.equal(comp.sketch.list, null)
-  assert.equal(smokeRun(compileVeraSource(sp.assemblePlan(c.screenPlan(comp, []), true)), false), '')
-  const deck = c.readComposition(JSON.stringify({answers: {...ans, 'ready.0': {type: 'choice', choice: 'idea_deck', confidence: 0.9}}}), sketch, false)
-  assert.deepEqual(deck.blocks, ['points_ledger'], 'a deck of the same chores goes too')
-  const table = c.readComposition(JSON.stringify({answers: {...ans, 'ready.0': {type: 'choice', choice: 'data_table', confidence: 0.9}}}), sketch, false)
-  assert.deepEqual(table.blocks, ['points_ledger'], 'a table of the same chores goes too')
-  assert.deepEqual(table.inputs.map(i => i.id), [], 'the ledger names its people')
-  console.log('screen-order-check: points to the ledger')
-}
-
 // A reading the request gives, in a unit the list keeps: readings with a status, starting from it.
 {
   const nc5 = loadVera('NeedsChoose')
   const s = c.parseSketch(JSON.stringify({title: 'Fever', inputs: [], constants: [],
     list: {label: 'Temperature readings', fields: [{id: 'temperature', label: 'Temperature', kind: 'number', unit: '°C'}, {id: 'note', label: 'Note', kind: 'text'}]},
     values: [], events: [{id: 'warn', when: 'a reading is added', what: 'checks whether it is a fever', asked: true}], other: []}))
-  assert.ok(nc5.readsMeasure(s, 'My baby has a fever of 37.5°C.'))
-  assert.ok(!nc5.readsMeasure(s, 'a baby care card'))
-  nc5.seedFromRequest(s, 'My baby has a fever of 37.5°C.')
-  const comp = c.readComposition(JSON.stringify({answers: {'list.part': {type: 'choice', choice: 'reading_status', confidence: 1}}}), s, false)
-  assert.deepEqual(comp.blocks, ['reading_status'], comp.note)
-  assert.match(comp.replaced[0].detail, /first reading of Temperature 37\.5/)
+  assert.equal(nc5.seedFromRequest(s, 'a baby care card'), '')
+  assert.match(nc5.seedFromRequest(s, 'My baby has a fever of 37.5°C.'), /37\.5/)
+  assert.equal(s.list.fields.find(f => f.id === 'temperature').seed, 37.5)
   console.log('screen-order-check: readings')
 }
 
@@ -254,26 +137,9 @@ console.log('screen-order-check: ok')
   const rest = 'ui.Button("secondary", "Remove last", "x", 0, true)'
   const pushed = 'buttons.push(ui.Button("secondary", "Remove last", "c_undo", 0, true));'
   assert.equal(withoutRepeatedButtons(pushed, rest), pushed)
-  // Ready blocks keep their places when the ledger takes one of them.
-  const sk = c.parseSketch(JSON.stringify({title: 'Stars', inputs: [], constants: [],
-    list: {label: 'Stars earned', fields: [{id: 'task', label: 'Task', kind: 'text'}]},
-    ready: ['facts about chores', 'the chores the kids can do for stars', 'a timeline of the week'], values: [], events: [], other: []}))
-  const says = (k, p = 0.9) => ({type: 'choice', choice: k, confidence: p})
-  const comp = c.readComposition(JSON.stringify({answers: {'list.part': says('points_ledger', 1), 'ready.0': says('key_facts'), 'whose.0': says('written'),
-    'ready.1': says('checklist'), 'whose.1': says('written'), 'ready.2': says('timeline'), 'whose.2': says('written')}}), sk, false)
-  const plan = c.screenPlan(comp, [])
-  for (const slot of plan.slots.filter(x => x.id.startsWith('ready.') || x.id.startsWith('section.'))) {
-    assert.ok(slot.by >= 0 && slot.by < plan.components.length && plan.components[slot.by].spec.kind === (slot.id.startsWith('section.') ? slot.id.slice(8) :
-      comp.readyKinds[Number(slot.id.slice(6))]), slot.id + ' points at its own block')
-  }
-  // A refused ledger leaves the list and its events alone.
-  const kept = c.parseSketch(JSON.stringify({title: 'Stars', inputs: [{id: 'kid', label: 'First kid', kind: 'text', value: 0}], constants: [],
-    list: {label: 'Stars earned', fields: [{id: 'task', label: 'Task', kind: 'text'}]}, values: [],
-    events: [{id: 'cal', when: 'a star is added', what: 'adds it to the calendar', asked: true}], other: []}))
-  const refused = c.readComposition(JSON.stringify({answers: {'list.part': says('points_ledger', 1), 'effect.cal': says('calendar_add', 1),
-    'moment.cal': says('entry_added', 1), 'arg.cal.calendar_add.title': says('entry.task', 1)}}), kept, false)
-  if (refused.blocks.indexOf('points_ledger') < 0) { assert.ok(refused.inputs.some(i => i.id === 'kid'), 'nothing was handed over') }
-  console.log('screen-order-check: review of PR 46')
+  const comp = c.readComposition(fixture('jev-answer.json'), c.parseSketch(fixture('sketch.json')))
+  const plan = c.screenPlan(comp)
+  assert.ok(plan.components.length >= 2)
   // A notice drawn under the title keeps the blocks' numbers: put first, it took block 1, and a section written against the
   // program before it existed read another block's names (review of #46, ScreenPlan.ets).
   {
@@ -290,52 +156,4 @@ console.log('screen-order-check: ok')
     compileVeraSource(after)
     plan.components.pop()
   }
-}
-
-// Beside an itinerary, a list of the stops reached is the itinerary's own check.
-{
-  const s = c.parseSketch(JSON.stringify({title: 'Layover', inputs: [], constants: [],
-    list: {label: 'Stops reached', fields: [{id: 'stop', label: 'Stop', kind: 'text'}, {id: 'at', label: 'Reached at', kind: 'time', value: 540}]},
-    ready: ['the day\'s stops in order'], values: [], events: [], other: []}))
-  const comp = c.readComposition(JSON.stringify({answers: {'ready.0': {type: 'choice', choice: 'itinerary', confidence: 0.9},
-    'whose.0': {type: 'choice', choice: 'written', confidence: 0.9}}}), s, false)
-  assert.deepEqual(comp.blocks, ['itinerary'])
-  assert.equal(comp.sketch.list, null)
-  console.log('screen-order-check: stops reached are the itinerary\'s')
-}
-
-// Beside an itinerary, the times Jev reads as its own (a stop's time, the day's end and length, the minutes between stops) leave
-// unclaimed: read against the screen by the plan's names, they came back as sections of their own (West Lake: "Lunch at", then
-// "Walking time", then "Back at start"). One about something else stays the plan's (review of #46: "Time at the airport before
-// boarding"), and so does the deadline.
-{
-  const yes = {type: 'choice', choice: 'yes', confidence: 0.9}, no = {type: 'choice', choice: 'no', confidence: 0.9}
-  const sk = (values) => c.parseSketch(JSON.stringify({title: 'West Lake', inputs: [{id: 'start', label: 'Start time', kind: 'time', min: 0, max: 1439, value: 540}],
-    constants: [], ready: ['the day\'s stops in order'], values, events: [], other: []}))
-  const answers = {'ready.0': {type: 'choice', choice: 'itinerary', confidence: 0.9}, 'whose.0': {type: 'choice', choice: 'written', confidence: 0.9},
-    'itinerary.value.lunch': yes, 'itinerary.value.walk': yes, 'itinerary.value.back': yes, 'itinerary.value.airport': no}
-  const values = [{id: 'lunch', label: 'Lunch at', means: 'when the family has lunch', format: 'time_of_day'},
-    {id: 'walk', label: 'Walking time', means: 'minutes walking between stops', format: 'minutes'},
-    {id: 'back', label: 'Back at start', means: 'when they are back where they began', format: 'time_of_day'},
-    {id: 'airport', label: 'Time at the airport before boarding', means: 'minutes from arriving at the airport to boarding', format: 'minutes'},
-    {id: 'cost', label: 'Travel budget', means: 'money for the day', format: 'money'}]
-  const comp = c.readComposition(JSON.stringify({answers}), sk(values), false)
-  assert.deepEqual(comp.blocks, ['itinerary'])
-  for (const label of ['Lunch at', 'Walking time', 'Back at start']) {
-    assert.ok(comp.dropped.indexOf('value "' + label + '": the itinerary\'s own times') >= 0, label + ': ' + comp.dropped.join(' | '))
-  }
-  assert.ok(!comp.claimed.some(x => /Lunch|Walking|Back at start/.test(x)), 'none is read against the screen: ' + comp.claimed.join(' | '))
-  assert.ok(!comp.dropped.some(d => /(Time at the airport|Travel budget).*(itinerary|a section shows it)/.test(d)), comp.dropped.join(' | '))
-  // the questions: one per time the plan works out, none for money; none at all on a plan with no times
-  const qs = JSON.parse(c.buildComposeRequest('a day out', sk(values))).questions
-  assert.deepEqual(Object.keys(qs).filter(k => k.startsWith('itinerary.value.')).sort(),
-    ['itinerary.value.airport', 'itinerary.value.back', 'itinerary.value.lunch', 'itinerary.value.walk'])
-  const habits = c.parseSketch(JSON.stringify({title: 'Habits', inputs: [], constants: [], ready: ['tips for keeping a habit'], values: [], events: [],
-    other: ['a streak', 'a weekly view', 'a reminder', 'a note', 'a badge', 'a goal']}))
-  assert.equal(Object.keys(JSON.parse(c.buildComposeRequest('habit tracker', habits)).questions).filter(k => k.startsWith('itinerary.')).length, 0)
-  // the time the stops must be over by is the itinerary's to read, not its own
-  const flight = c.readComposition(JSON.stringify({answers: Object.assign({'deadline.dep': yes, 'itinerary.value.dep': yes}, answers)}),
-    sk([{id: 'dep', label: 'Flight departs', means: 'when the flight leaves', format: 'time_of_day', formula: 'start + 600', example: {given: {start: 540}, result: 1140}}]), false)
-  assert.ok(!flight.dropped.some(d => /Flight departs.*own times/.test(d)), flight.dropped.join(' | '))
-  console.log('screen-order-check: an itinerary\'s own times are not read against the screen')
 }

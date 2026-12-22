@@ -212,21 +212,22 @@ class RunnerTests(unittest.TestCase):
             out = Path(tmp) / 'out'
             argv = ['run.py', '--serial', 'USB', '--build-id', 'artifact', '--out', str(out),
                     '--ids', self.row['id'], '--execute']
-            for arms in (['D'], ['C', 'C'], ['B', 'D'], ['C', 'X']):
+            for arms in (['B'], ['C'], ['D', 'D'], ['B', 'C', 'D'], ['C', 'D'], ['C', 'X']):
                 with patch.object(run.sys, 'argv', argv + ['--arms', *arms]), self.assertRaises(run.Pause):
                     run.main()
             command.assert_not_called()
-            with patch.object(run.sys, 'argv', argv + ['--arms', 'B', 'C', 'D']):
+            with patch.object(run.sys, 'argv', argv + ['--arms', 'D']):
                 run.main()
+            with patch.object(run.sys, 'argv', argv):
                 run.main()
-            self.assertEqual(device.clicks, 3)
+            self.assertEqual(device.clicks, 1)
             self.assertEqual(run.read_json(out / 'runner.json')['pairs'],
-                             [{'id': self.row['id'], 'order': ['B', 'C', 'D']}])
-            for flags in ([], ['--arms', 'C', 'D']):
+                             [{'id': self.row['id'], 'order': ['D']}])
+            for flags in (['--timeout', '777'], ['--build-id', 'different']):
                 with patch.object(run.sys, 'argv', argv + flags), self.assertRaisesRegex(run.Pause, 'disagrees'):
                     run.main()
             self.assertEqual(command.call_count, 2)
-            self.assertEqual(device.clicks, 3)
+            self.assertEqual(device.clicks, 1)
 
     def test_cli_no_execute_never_runs_hdc(self):
         argv = ['run.py', '--serial', 'USB', '--build-id', 'artifact', '--out', '/tmp/unused-output']

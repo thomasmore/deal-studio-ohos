@@ -16,6 +16,7 @@ export interface ProjectVersionInput {
   metrics?: VersionMetrics | null
   initialState?: string
   initialStamp?: string
+  preserveLayoutState?: boolean
 }
 
 export interface ProjectMigrationMetadata {
@@ -377,8 +378,11 @@ export class ProjectStateMigration {
     } catch (error) { return Promise.reject(error) }
   }
 
-  async loadState(projectId: string, versionId: string, stamp: string, maxBytes: number = 0): Promise<string> {
-    let encoded = restorable(await this.loadStateResult(projectId, versionId, stamp), stamp)
+  async loadState(projectId: string, versionId: string, stamp: string, maxBytes: number = 0,
+      strict: boolean = false): Promise<string> {
+    const result = await this.loadStateResult(projectId, versionId, stamp)
+    let encoded = restorable(result, stamp)
+    if (strict && result.kind !== 'ABSENT' && !encoded) { throw new Error('PROJECT_STATE_INCOMPATIBLE') }
     if (maxBytes > 0 && statePayloadBytes(encoded).byteLength > maxBytes) { throw new Error('PROJECT_READ_LIMIT') }
     return encoded
   }

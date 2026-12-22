@@ -84,6 +84,7 @@ function fixture(options = {}) {
     '@kit.PerformanceAnalysisKit': { hilog: { info() {}, warn() {}, error(...args) { errors.push(args); } } },
     '../components/LaunchTrust': loadSource(path.join(sourceRoot, 'components/LaunchTrust.ets')),
     '../runtime/trace/StageTrace': options.trace || loadSource(path.join(sourceRoot, 'runtime/trace/StageTrace.ets')),
+    '../vera/RecordBench': { setRecordBench() {} },
     '../vera/AppNavigation': navigation,
     '../vera/ProjectStore': { store },
     '../vera/SettingsStore': { settings: {

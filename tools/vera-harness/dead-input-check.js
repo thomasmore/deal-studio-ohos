@@ -3,10 +3,9 @@
 'use strict'
 const assert = require('node:assert/strict')
 const {loadVera} = require('./codeask-test-loader')
-const {AgentHost, defaultBlockFill} = loadVera('agent/AgentHost')
+const {AgentHost} = loadVera('agent/AgentHost')
 const {AgentRequest, runAgent} = loadVera('agent/VeraAgent')
-const nc = loadVera('NeedsChoose')
-const align = loadVera('agent/AgentAlign')
+const {FILL_REPORTED} = loadVera('ScreenPlan')
 const {compileVeraSource} = loadVera('VeraCompiler')
 const {VirtualMachine, deserializeVbc2} = loadVera('VeraInterpreter')
 const {UiHostEnvironment, decodeVeraUi} = loadVera('VeraUi')
@@ -27,13 +26,22 @@ function screen(source) {
 }
 
 ;(async () => {
-align.setAlignEnabled(false)
   const h = new AgentHost()
   h.askPlan = async (system, user, onText) => { const t = JSON.stringify(plan); onText(t); return t }
-  h.askJev = async body => JSON.stringify({answers: {'ready.0': says('none', 0.9), 'whose.0': says('written'), real_data: says('false'),
-    'asked.place': says('asked')}})
-  h.fillBlocks = async request => defaultBlockFill(request)
-  h.askCode = async () => '<cannot>This app cannot look up the weather: no phone function does it.</cannot>'
+  let choices = 0, writes = 0
+  h.askJev = async body => {
+    const q = JSON.parse(body).questions
+    assert.ok('theme' in q && 'functional.need.0' in q)
+    choices++
+    return JSON.stringify({answers: {'functional.need.0': says('none')}})
+  }
+  h.fillBlocks = async () => assert.fail('the weather is for the writer')
+  h.askCode = async (_system, user) => {
+    writes++
+    assert.match(user, /weather in the place/)
+    assert.match(user, /Place/)
+    return '<cannot>This app cannot look up the weather: no phone function does it.</cannot>'
+  }
   h.lookup = async () => ''
   h.language = 'the language'
   const r = await runAgent(Object.assign(new AgentRequest(), {prompt: REQUEST}), h)
@@ -43,6 +51,9 @@ align.setAlignEnabled(false)
   assert.ok(texts.some(t => /cannot look up the weather/.test(t)), 'the notice is on the screen: ' + texts.join(' | '))
   assert.ok(!texts.includes('Place'), 'the input kept for the section nobody wrote is not: ' + texts.join(' | '))
   assert.equal(r.screen.open().length, 0)
-align.setAlignEnabled(true)
+  assert.equal(choices, 1)
+  assert.equal(writes, 1)
+  assert.deepEqual(r.composed.composition.inputs.map(i => i.id), [], 'the dead control was removed from the composition')
+  assert.deepEqual(r.screen.slots.filter(s => s.fill === FILL_REPORTED).map(s => s.need), [plan.needs[0].what])
   console.log('dead-input-check ok')
 })().catch(e => { console.error(e); process.exit(1) })

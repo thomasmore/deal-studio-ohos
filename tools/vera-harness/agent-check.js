@@ -1,11 +1,8 @@
 // agent/VeraAgent.ets and agent/VeraBuildRoute.ets without the network: a host that replays recorded sketches and Jev
 // answers (tools/vera-harness/compose/) through runAgent -- streamed plan, previews, assembly, compile, first run -- and
-// the route's order between the agent and the blocks. The blocks have no network here, so they answer scratch, except
-// where a canned section pick stands in for Jev's.
+// the route from agent to whole-screen writer. Block and writer calls use deterministic offline replies.
 'use strict'
 const assert = require('node:assert/strict')
-// These fixtures encode the legacy block selector's question and response schema.
-require('./source-loader').loadVera('RecordBench').setRecordBench('B')
 const fs = require('node:fs')
 const path = require('node:path')
 const {loadVera} = require('./codeask-test-loader')
@@ -27,7 +24,29 @@ function replayHost(label, {jev = fixture(label, 'jev-answer.json'), cancelled =
     for (let i = 40; i < text.length; i += 40) onText(text.slice(0, i))
     return text
   }
-  host.askJev = async body => { seen.jev++; JSON.parse(body); return jev }
+  host.askJev = async body => {
+    seen.jev++
+    const {state, questions} = JSON.parse(body)
+    if ('does.0' in questions) {
+      assert.equal(label, 'egg', 'only the egg replay has full-screen prose claims')
+      if (!state.includes('function view(')) {
+        assert.match(state, /The section, as code:/)
+        assert.deepEqual(Object.keys(questions), ['does.0'])
+        assert.match(questions['does.0'].instructions, /vibrat/i)
+        return JSON.stringify({answers: {'does.0': {probabilities: {yes: 0.96, no: 0.04}}}})
+      }
+      assert.match(state, /function view\(/)
+      assert.deepEqual(Object.keys(questions), ['does.0', 'does.1'])
+      assert.match(questions['does.0'].instructions, /time left shown as a big number/)
+      assert.match(questions['does.1'].instructions, /progress bar/)
+      return JSON.stringify({answers: Object.fromEntries(Object.keys(questions)
+        .map(k => [k, {probabilities: {yes: 0.96, no: 0.04}}]))})
+    }
+    assert.ok('theme' in questions)
+    if (!jev) return jev
+    const {answers} = JSON.parse(jev)
+    return JSON.stringify({answers: Object.fromEntries(Object.entries(answers).filter(([k]) => k in questions))})
+  }
   host.status = s => seen.status.push(s)
   host.preview = vbc2 => { assert.ok(vbc2.length > 0); seen.previews++; if (seen.jev > 0) seen.afterJev++ }
   host.cancelled = cancelled
@@ -101,28 +120,49 @@ const request = (prompt, widget = false) => Object.assign(new AgentRequest(), {p
     assert.equal(r2.note, 'no usable plan after 3 tries')
   }
 
-  // A need the plan says a ready-made section handles: Jev's section joins the composition's own parts, its content
-  // filled by the host (here the catalogue's defaults), and the program is served. Sections alone make a screen too.
-  for (const [label, kind, own] of [['sections-tipping', 'key_facts', true], ['sections-beach', 'checklist', false]]) {
-    const {host} = replayHost(label)
-    let asked = null
-    host.fillBlocks = async request => { asked = request; return loadVera('agent/AgentHost').defaultBlockFill(request) }
-    const r = await runAgent(request(label), host)
-    assert.ok(r.vbc2.length > 0, label + ': ' + r.note)
-    assert.deepEqual(r.blocks, [kind])
-    assert.deepEqual(asked.kinds, [kind])
-    assert.ok(asked.offset > 0)
-    assert.ok(asked.compose(r.blockFill.values).includes('function view('))
-    assert.match(r.note, new RegExp('sections ' + kind))
-    assert.equal(/composed: 0 inputs/.test(r.note), !own, label)
-  }
-  // Real data with no search: the host refuses the sections, and nothing is served.
-  {
-    const {host} = replayHost('sections-tipping')
-    host.fillBlocks = async () => Object.assign(new (loadVera('SectionFill').BlockFill)(), {failed: 'sections need real data and no search is available'})
-    const r = await runAgent(request('tipping'), host)
-    assert.equal(r.vbc2, '')
-    assert.match(r.note, /no search is available/)
+  // Independent content can use a block; a real-data requirement must reach its fill and fail closed without search.
+  for (const realData of [false, true]) {
+    const host = new AgentHost(), batches = []
+    const prompt = 'Show local beach packing tips'
+    host.askPlan = async () => JSON.stringify({title: 'Packing tips', needs: [{type: 'content', what: 'packing tips', from: prompt}]})
+    host.askJev = async body => {
+      const {questions, state} = JSON.parse(body)
+      batches.push(Object.keys(questions))
+      if (batches.length === 2) {
+        assert.deepEqual(Object.keys(questions), ['does.0'])
+        assert.match(questions['does.0'].instructions, /packing tips/)
+        assert.match(state, /function view\(/)
+        return JSON.stringify({answers: {'does.0': {probabilities: {yes: 1, no: 0}}}})
+      }
+      assert.equal(batches.length, 1)
+      const votes = {'functional.need.0': 'key_facts', 'functional.data.0': 'written', real_data: String(realData)}
+      for (const [k, choice] of Object.entries(votes)) assert.ok(questions[k]?.criteria[choice], k + '=' + choice)
+      return JSON.stringify({answers: Object.fromEntries(Object.entries(votes).map(([k, choice]) => [k, {choice, confidence: 1}]))})
+    }
+    let fills = 0
+    host.fillBlocks = async request => {
+      fills++
+      assert.deepEqual(request.kinds, ['key_facts'])
+      assert.equal(request.realData, realData)
+      assert.match(request.compose([]), /function view\(/)
+      const filled = await loadVera('agent/AgentHost').defaultBlockFill(request)
+      if (realData) filled.failed = 'sections need real data and no search is available'
+      return filled
+    }
+    host.askCode = async () => assert.fail('this case must not go to the writer')
+    const result = await runAgent(request(prompt), host)
+    assert.equal(fills, 1)
+    assert.deepEqual(result.blocks, ['key_facts'])
+    assert.equal(batches.length, realData ? 1 : 2)
+    if (realData) {
+      assert.equal(result.source, '')
+      assert.equal(result.vbc2, '')
+      assert.match(result.note, /no search is available/)
+    } else {
+      assert.equal(result.errors, '', result.note)
+      assert.ok(result.vbc2, result.note)
+      assert.deepEqual(result.screen.open(), [])
+    }
   }
 
   // The custom section: what nothing else does, written as one block into the program the rest makes, checked like
@@ -515,13 +555,17 @@ const request = (prompt, widget = false) => Object.assign(new AgentRequest(), {p
       '<view>\nsections.push(ui.Section("content", "", "", [ui.Button("primary", "Set alarm", "c_set", 0, true), ui.Text("body", state.c_said)]));\n</view>'
     const phoneHost = (replies, lookup) => {
       const {host} = replayHost('egg', {jev: JSON.stringify(egg)})
-      const jevPlan = host.askJev
       host.language = 'VERA-L'
       const seen = {systems: [], users: [], lookups: [], phone: []}
       host.askCode = async (system, user) => { seen.systems.push(system); seen.users.push(user); return replies.length > 1 ? replies.shift() : replies[0] }
       host.lookup = async (need, phone) => { seen.lookups.push(need); seen.phone.push(phone); return lookup }
-      host.askJev = async body => JSON.parse(body).questions['does.0'] ?
-        JSON.stringify({answers: {'does.0': {probabilities: {yes: 0.9, no: 0.1}}}}) : jevPlan(body)
+      const askPlanJev = host.askJev
+      host.askJev = async body => {
+        const {questions} = JSON.parse(body)
+        if (!('does.0' in questions)) return askPlanJev(body)
+        return JSON.stringify({answers: Object.fromEntries(Object.keys(questions)
+          .map(k => [k, {probabilities: {yes: 0.9, no: 0.1}}]))})
+      }
       return {host, seen}
     }
     let {host, seen} = phoneHost([calling(alarm)], found)
@@ -626,15 +670,15 @@ const request = (prompt, widget = false) => Object.assign(new AgentRequest(), {p
       const bad = c.wholeScreenPlan(storage, false).slots.find(s => s.need.startsWith('shows Tip'))
       assert.ok(!bad.worked)
     }
-    // A figure over the entries that a record_log leaves to the section (replaceList) is the plan's formula too; without
-    // one it is looked up as before.
-    for (const formula of ['entryTotal', '']) {
-      const x = c.readComposition(fixture('expenses', 'jev-answer.json'), c.parseSketch(fixture('expenses', 'sketch.json')))
-      x.sketch.values[0].formula = formula
-      c.replaceList(x, 'record_log')
-      const shown = x.custom.find(n => n.startsWith('shows Total spent'))
-      assert.ok(shown, require('util').inspect(x.custom))
-      assert.equal(x.workedNeeds.includes(shown), formula !== '')
+    // A figure over entries is the plan's work too; without a formula it is eligible for phone lookup.
+    const {parseNeedsPlan, workedNeedIds} = loadVera('NeedsPlan')
+    for (const formula of ['entries.total', '']) {
+      const plan = parseNeedsPlan(JSON.stringify({title: 'Expenses', needs: [
+        {type: 'entries', label: 'Expenses', fields: []},
+        {type: 'figure', id: 'total', label: 'Total spent', formula},
+      ]}))
+      assert.ok(plan)
+      assert.equal(workedNeedIds(plan).has('total'), formula !== '')
     }
   }
   // Nothing narrower serves: the whole screen is one hole, written against the sketch and read by Jev against everything
@@ -746,21 +790,6 @@ const request = (prompt, widget = false) => Object.assign(new AgentRequest(), {p
     r = await settleProgram(empty, 'a counter', hostWith(null))
     assert.match(r.errors, /drew an empty screen/); assert.equal(r.vbc2, '')
     assert.equal(loadVera('VeraSmoke').smokeRun(loadVera('VeraCompiler').compileVeraSource(empty), false), '')
-  }
-  // What a section is said to do is read against the screen: a claim it does not meet goes back to the plan to be written.
-  {
-    const {claimsUndone, putBack} = loadVera('agent/AgentClaims')
-    const P = loadVera('ScreenPlan')
-    const said = (...yes) => JSON.stringify({answers: Object.fromEntries(yes.map((y, i) => ['does.' + i, {probabilities: {yes: y, no: 1 - y}}]))})
-    let body = null
-    const missing = await claimsUndone(['calendar button', 'a map'], 'prompt', 'SOURCE', async b => { body = JSON.parse(b); return said(0.9, 0.1) })
-    assert.deepEqual(missing, ['a map'])
-    assert.match(body.state, /SOURCE/); assert.deepEqual(Object.keys(body.questions), ['does.0', 'does.1'])
-    assert.deepEqual(await claimsUndone([], 'p', 's', async () => { throw new Error('asked for nothing') }), [])
-    assert.deepEqual(await claimsUndone(['x'], 'p', 's', async () => ''), [])
-    const plan = new P.ScreenPlan()
-    putBack(plan, ['a map'])
-    assert.deepEqual(plan.toWrite().map(x => x.need), ['a map'])
   }
   // What one hole of a request learned is not asked again by the next: a phone need it said it cannot do is reported as
   // it said, and a lookup is made once.

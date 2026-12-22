@@ -28,7 +28,7 @@ export const DEV_PARAMETER_NAMES: string[] = [
   'jevProxy', 'proofSource', 'veraSurface', 'veraRefineEdit',
   'probeTarget', 'probeParams', 'probeMode', 'probeSdkTarget', 'probeSdkParams',
   'probeSdkSearch', 'veraBenchmark', 'veraVmSafetyBenchmark', 'veraSdkEval',
-  'veraCompose', 'veraComposePlan', 'veraCustom', 'veraAlign', 'veraWhole',
+  'veraCompose', 'veraComposePlan', 'veraCustom', 'veraWhole',
   'veraTemplateSelect', 'worldFloorGain', 'stageTrace', 'localModel', 'codewriterBenchmarks', 'recordBench'
 ]
 

@@ -48,7 +48,7 @@ function deferred() {
 }
 
 class Data {}
-const Generate = load('GeneratePage', ['doRefine', 'refineWithModel', 'setFullscreen', 'openWhole', 'showAgent', 'send',
+const Generate = load('GeneratePage', ['doRefine', 'refineWithModel', 'commitSave', 'setFullscreen', 'openWhole', 'showAgent', 'send',
   'hasResult', 'stopGeneration', 'aboutToDisappear'], {
   WIDGET_ASK: 'Widget: ', MAX_RETRIES: 3, TAB_PREVIEW: 'preview',
   templateSelectEnabled: () => false, surfaceRouteEnabled: () => false, refineEditEnabled: () => false, drawsSurface: () => false,
@@ -62,7 +62,7 @@ function generate() {
     projectId: 'project', baseVersionId: 'v1', compiledSource: 'source', compiledVbc2: 'program',
     previewController: {flushAndSnapshot() { calls.capture++; return gate.promise }},
     baseError: '', refinePrompt: 'change', carriedState: 'old', liveState: 'callback-state',
-    compositionJson: '', makeWidget: false, draft: 'change', chipLabel: '', rewriting: false,
+    compositionJson: '', recordBench: '', layoutStateActive: false, makeWidget: false, draft: 'change', chipLabel: '', rewriting: false,
     runOnOpen: false, fullscreen: false, readyNote: false, readyNoteTimer: -1, status: 'Ready',
     activeOperation: {cancel() {}, isCancelled: () => false}, pageLife: {cancel() {}}, keyboardWindow: null,
     prepareRequest() {}, beginOperation() { return this.activeOperation }, resetRunMetrics() {}, startRun() {},
@@ -150,7 +150,7 @@ async function check(name, work) {
 }
 
 ;(async () => {
-  await check('All three snapshot calls are awaited in extracted current-source methods', async () => {
+  await check('All four snapshot calls are awaited in extracted current-source methods', async () => {
     let total = 0
     for (const {name, tree} of parsed) {
       let count = 0
@@ -163,11 +163,11 @@ async function check(name, work) {
         ts.forEachChild(node, visit)
       }
       visit(tree)
-      assert.equal(count, name === 'GeneratePage' ? 2 : 1)
+      assert.equal(count, name === 'GeneratePage' ? 3 : 1)
       assert.equal((sources[name].match(/\.flushAndSnapshot\s*\(/g) || []).length, count)
       total += count
     }
-    assert.equal(total, 3)
+    assert.equal(total, 4)
   })
   await check('Generate defers refine/model/compile, blocks duplicate send, and consumes barrier state', async () => {
     const {page, gate, calls} = generate(), pending = page.send()

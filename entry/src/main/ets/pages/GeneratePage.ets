@@ -13,7 +13,7 @@ import { veraStateStamp } from '../vera/VeraStateStamp'
 import { WidgetPreview } from '../components/WidgetPreview'
 import { hasWidgetFunction } from '../vera/WidgetStatus'
 import { loadRawfileText } from '../vera/RawfileText'
-import { compileVeraSource, CompileError, spliceWidget, appUsesWidgetError, carryWidget, withoutWidget, widgetRefinementError } from '../vera/VeraCompiler'
+import { compileVeraSource, CompileError, preservesStateTypes, spliceWidget, appUsesWidgetError, carryWidget, withoutWidget, widgetRefinementError } from '../vera/VeraCompiler'
 import { applyRepair, repairPrompt } from '../vera/VeraRepair'
 import { smokeRun } from '../vera/VeraSmoke'
 import { appRefinementNote, refinementKept, removedAppScreens, smokeRefinement, sourceScreenIds } from '../vera/VeraAppRefine'
@@ -28,7 +28,7 @@ import { OperationController, throwIfCancelled } from '../vera/OperationCancella
 import { VeraPreview, VeraPreviewController } from '../components/VeraPreview'
 import { settings } from '../vera/SettingsStore'
 import { localJev } from '../vera/harness/model/decision/LocalJev'
-import { RECORD_BENCH_PROMPT_FILE, recordBenchArm, recordLayoutsEnabled } from '../vera/RecordBench'
+import { RECORD_BENCH_PROMPT_FILE, recordBenchArm } from '../vera/RecordBench'
 import { settingsMenuItem } from '../components/SettingsEntry'
 import { withoutWidgetRequests } from '../vera/ProjectText'
 import { consent } from '../vera/VeraConsentStore'
@@ -69,7 +69,10 @@ import { ToolCall, ToolTotal, toolCalls, resetToolLog, toolTotals, toolMs } from
 import { ServiceNote, serviceNotes, resetServiceHealth, describeService, silent, serviceTrouble } from '../vera/ServiceHealth'
 import { Stage, addStage, appMs, yourMs, byWho, WHO_MODEL, WHO_JEV, WHO_SEARCH, WHO_PHONE, WHO_YOU } from '../vera/RunStages'
 import { SelectorCall, selectorCalls, selectorTotals, selectorStages, selectorLabel } from '../vera/SelectorMetrics'
-import { compositionFromJson, compositionToJson, editComposition, selectEdit, Composition, CompositionEdit, EditResult } from '../vera/VeraComposition'
+import { compositionFromJson, compositionToJson, rebuilds, Composition, EditResult } from '../vera/VeraComposition'
+import { editLayout } from '../vera/LayoutEdit'
+import { validateLayoutCarry } from '../vera/LayoutState'
+import { askSelector } from '../vera/harness/model/DecisionModel'
 
 const MAX_RETRIES: number = 3
 /** How long a new app opened full screen keeps the run's line over it. */
@@ -124,6 +127,10 @@ class RunRecord {
  * it, in place of the request it replaces (GeneratePage.rewriteRequest).
  */
 class RequestBase {
+  layoutStateActive: boolean = false
+  layoutSnapshot: string = ''
+  /** Seed of the accepted result, distinct from the earlier state this request started with. */
+  acceptedSeed: string = ''
   compiledSource: string = ''
   compiledVbc2: string = ''
   compositionJson: string = ''
@@ -299,6 +306,10 @@ export struct GeneratePage {
   @State @Watch('showCorner') compiledVbc2: string = ''
   /** The running preview's state as it last changed; not @State, as writing it must not redraw the page. */
   private liveState: string = ''
+  /** Sticky for this edit chain: a source rewrite may lose the recipe but not the person's records. */
+  private layoutStateActive: boolean = false
+  /** A controller and its snapshot callback belong to one mounted layout preview only. */
+  @State layoutPreviewId: number = 0
   private previewController: VeraPreviewController = new VeraPreviewController()
   @State snapshotting: boolean = false
   private snapshotRequestId: number = 0
@@ -449,7 +460,7 @@ export struct GeneratePage {
   private templateKinds: string[] = []
   /**
    * The composition record (VeraComposition.ets) of the program on screen while it is a composed screen the
-   * model has not rewritten; a refine that only adds, removes, replaces or moves a block rebuilds from it.
+   * model has not rewritten. A typed change can rebuild its owned parts from the saved plan.
    * Empty after a scratch or model-finished program.
    */
   private compositionJson: string = ''
@@ -494,14 +505,14 @@ export struct GeneratePage {
     return this.makeWidget && this.widgetFresh ? withoutWidgetRequests(this.requestHistory) : this.requestHistory
   }
 
-  private prepareRequest(ask: string): void {
+  private prepareRequest(ask: string, replacement: RequestBase | null = null): void {
     this.finishMetrics(this.runId)
-    this.pendingBase = this.currentBase()
+    this.pendingBase = replacement ?? this.currentBase()
     if (this.makeWidget && this.widgetFresh) { this.previousSource = withoutWidget(this.compiledSource) }
     this.screenRemovalAsked = false
     this.allowedScreenRemovals = []
     this.pendingRequest = ask
-    let history = this.modelRequestHistory()
+    let history = replacement !== null ? replacement.requestHistory : this.modelRequestHistory()
     this.pendingHistory = history.length > 0 ? history + '\n\nRefinement:\n' + ask : ask
     let run = this.runId + 1
     this.metricRunId = run
@@ -624,10 +635,36 @@ export struct GeneratePage {
     return copy
   }
 
+  /** Ordinary edits do not own a migration. Refuse them before replacing the accepted source or history. */
+  private carryLayoutInto(program: string, source: string): boolean {
+    let snapshot = this.carriedState
+    if (snapshot.length === 0) { return true }
+    let next = preservesStateTypes(this.compiledSource, source) ? validateLayoutCarry(program, snapshot) : null
+    if (next === null || next.length === 0) {
+      this.generatedSource = this.compiledSource
+      this.compiled = this.compiledVbc2.length > 0
+      this.status = 'Could not preserve your data for this change. The original app is unchanged.'
+      this.generating = false
+      this.totalMs = Date.now() - this.genStartTime
+      this.finishMetrics(this.runId)
+      return false
+    }
+    this.carriedState = next
+    return true
+  }
+
   private acceptRequest(): void {
+    if (!this.makeWidget && !this.recordBench && (this.layoutStateActive ||
+        (this.compositionJson.length > 0 && compositionFromJson(this.compositionJson)?.layoutRecipe))) {
+      this.layoutStateActive = true
+      this.liveState = this.carriedState
+      this.previewController = new VeraPreviewController()
+      this.layoutPreviewId++
+    }
     this.requestHistory = this.pendingHistory
     this.acceptedRequest = this.pendingRequest
     this.acceptedBase = this.pendingBase
+    if (this.layoutStateActive && this.acceptedBase !== null) { this.acceptedBase!.acceptedSeed = this.carriedState }
     this.acceptedComposition = this.compositionJson
     this.acceptedOrigin = this.originLabel()
     this.totalMs = Math.max(0, Date.now() - this.genStartTime)
@@ -656,6 +693,7 @@ export struct GeneratePage {
     this.snapshotting = false
     this.previewController = new VeraPreviewController()
     this.savedVbc2 = ''
+    this.layoutStateActive = false
     this.historyOpen = false
     this.liveState = ''
     this.carriedState = ''
@@ -702,17 +740,25 @@ export struct GeneratePage {
     return context
   }
 
+  /** Both widget creation and a recipe-backed edit start from the stamped state of the selected version. */
   private async loadWidgetState(version: Version): Promise<void> {
+    const widget = this.makeWidget
+    const controller = this.previewController
     const project = this.projectId
     const run = this.runId
     const current = (): boolean => !this.disposed && project === this.projectId && version.id === this.baseVersionId &&
-      run === this.runId && this.compiledVbc2 === version.vbc2 && this.makeWidget
+      run === this.runId && this.compiledVbc2 === version.vbc2 && widget === this.makeWidget &&
+      controller === this.previewController && (widget || this.layoutStateActive)
     this.widgetStateLoading = true
     try {
-      const saved = await store.loadState(project, version.id, veraStateStamp(version.vbc2))
+      const saved = await store.loadState(project, version.id, veraStateStamp(version.vbc2), 0, !widget)
       if (!current()) { return }
+      if (!widget && saved.length > 0 && validateLayoutCarry(version.vbc2, saved) === null) {
+        this.baseError = 'Could not restore the saved data for this version.'
+        return
+      }
       this.carriedState = saved
-      this.widgetSeed = saved
+      if (widget) { this.widgetSeed = saved } else { this.liveState = saved }
     } catch (e) {
       if (current()) { this.baseError = 'Could not load app state: ' + (e as Error).message }
     } finally {
@@ -775,6 +821,11 @@ export struct GeneratePage {
           this.widgetBase = this.widgetFresh ? withoutWidget(v.source) : v.source
           this.bindFormId = params.formId || ''
           this.refreshWidgetCards()
+        } else if (this.recordBench.length === 0 && (v.preserveLayoutState || v.composition.length > 0)) {
+          // A retired renderer invalidates only the recipe, never the saved state or the source.
+          this.layoutStateActive = true
+          if (v.vbc2.length === 0) { this.baseError = 'The selected version has no compiled program.' }
+          else { widgetStateReady = this.loadWidgetState(v) }
         }
       } else {
         this.baseError = 'The selected version is unavailable or has no source. Return to the version list.'
@@ -1059,7 +1110,7 @@ export struct GeneratePage {
     if (this.recordBench.length > 0) {
       startFields['recordBench'] = this.recordBench
       startFields['compactPlanner'] = true
-      startFields['recordLayout'] = recordLayoutsEnabled()
+      startFields['recordLayout'] = true
     }
     trace('gen-start', startFields)
     this.lastRequest = this.prompt.trim()
@@ -1113,7 +1164,7 @@ export struct GeneratePage {
     if (this.disposed || operation.isCancelled()) { return }
     let run = this.runId
     this.markMetricsPartial()
-    let compact = this.recordBench.length > 0 || (this.mode === MODE_DEEPSEEK && !settings.useLocalModel() &&
+    let compact = this.recordBench.length > 0 || (!settings.useLocalModel() &&
       settings.hasSelectorKey() && !settings.useLocalSelector() && !settings.useJevProxy() && !this.makeWidget)
     let host = appAgentHost((s: string): void => { if (run === this.runId) { this.status = s } }, (vbc2: string): void => {
       if (run !== this.runId || this.cancelRequested) { return }
@@ -1190,8 +1241,7 @@ export struct GeneratePage {
     this.generatedSource = result.source
     this.compiledSource = result.source
     this.compiledVbc2 = result.vbc2
-    // The record of the screen, when it rebuilds exactly this program: a request to add, remove or move a section is then
-    // answered without the model (tryStructuralEdit); with none, such a request is refined by the model as before.
+    // Keep only records that reproduce the served screen. The recipe is optional.
     this.compositionJson = result.record !== null ? compositionToJson(result.record!) : ''
     if (result.record !== null) { this.templateKinds = result.record!.kinds() }
     this.compiled = true
@@ -1487,6 +1537,7 @@ export struct GeneratePage {
     }
 
     if (errors.length === 0 && vbc2.length > 0) {
+      if (this.layoutStateActive && !this.carryLayoutInto(vbc2, this.generatedSource)) { return }
       let hadProgram = this.compiledVbc2.length > 0
       metrics.success = true
       this.attempts = [...this.attempts, metrics]
@@ -1738,7 +1789,7 @@ export struct GeneratePage {
    * writing a new one, and a failed attempt still gets the three compiler
    * retries.
    */
-  private async doRefine(): Promise<void> {
+  private async doRefine(replacement: RequestBase | null = null): Promise<void> {
     if (this.recordBench.length > 0) {
       this.status = 'Record benchmark: discard this result and start a new app from App creation home.'
       return
@@ -1765,6 +1816,7 @@ export struct GeneratePage {
       try {
         let snapshot = await controller.flushAndSnapshot()
         if (!current()) { return }
+        if (this.layoutStateActive && !snapshot) { throw new Error('No current snapshot') }
         this.carriedState = snapshot.length > 0 ? snapshot : this.liveState
       } catch (e) {
         if (current()) { this.status = 'Could not capture app state: ' + (e as Error).message }
@@ -1773,29 +1825,40 @@ export struct GeneratePage {
         if (request === this.snapshotRequestId) { this.snapshotting = false }
       }
     }
-    // A change that only adds, removes, replaces or moves a block of a composed screen is made on its
-    // record, with no model rewrite; anything else, and any step that does not hold, refines as before.
+    // Only the cloud TypeSafe selector may change a resolved layout.
     // Make widget is not a structural edit: only the model, told what a widget may add, writes it.
     if (settings.useLocalSelector() && !localJev.isReady()) {
       this.status = 'Local selector unavailable: ' + localJev.statusNote()
       return
     }
-    if (!this.makeWidget && this.compositionJson.length > 0 && templateSelectEnabled() &&
-        settings.hasSelector()) {
-      this.tryStructuralEdit(ask)
+    // Never install a historical base just to try a replacement. A newer preview may contain
+    // user data that did not exist then. Keep both that preview and its controller until acceptance.
+    if (replacement !== null) {
+      if (!replacement.layoutStateActive || !replacement.layoutSnapshot || replacement.acceptedSeed !== this.carriedState ||
+          !refineEditEnabled() || drawsSurface(replacement.compiledSource)) {
+        this.status = 'Cannot replace this request without risking your data. Send a new change instead.'
+        return
+      }
+      this.rewriting = false
+    }
+    const metadata = replacement !== null ? replacement.compositionJson : this.compositionJson
+    if (!this.makeWidget && metadata.length > 0 && templateSelectEnabled() &&
+        !settings.useLocalSelector() && !settings.useJevProxy() && settings.hasSelectorKey()) {
+      this.tryStructuralEdit(ask, replacement)
       return
     }
+    if (replacement !== null) { this.refineByEdits(ask, undefined, replacement); return }
     this.refineWithModel(ask)
   }
 
-  private async tryStructuralEdit(ask: string): Promise<void> {
-    let record: Composition | null = compositionFromJson(this.compositionJson)
-    if (record === null) {
-      this.compositionJson = ''
+  private async tryStructuralEdit(ask: string, replacement: RequestBase | null = null): Promise<void> {
+    let record = compositionFromJson(replacement !== null ? replacement.compositionJson : this.compositionJson)
+    if (record === null || record.layoutRecipe.length === 0) {
+      if (replacement !== null) { this.refineByEdits(ask, undefined, replacement); return }
       this.refineWithModel(ask)
       return
     }
-    this.prepareRequest(ask)
+    this.prepareRequest(ask, replacement)
     let operation = this.beginOperation()
     this.generating = true
     this.cancelRequested = false
@@ -1807,13 +1870,10 @@ export struct GeneratePage {
     let gateway = this.runGateway!
     let result: EditResult
     try {
-      result = await this.metricWork(run, (): Promise<EditResult> => editComposition(ask, record!,
-        async (request: string, c: Composition): Promise<CompositionEdit> => {
-          throwIfCancelled(operation)
-          let edit = await selectEdit(request, c, settings.getSelectorKey(), operation, gateway)
-          throwIfCancelled(operation)
-          return edit
-        }, operation, gateway))
+      const base = replacement !== null ? replacement.compiledSource : this.compiledSource
+      const snapshot = replacement !== null ? replacement.layoutSnapshot : this.carriedState
+      result = await this.metricWork(run, (): Promise<EditResult> => editLayout(ask, record!, base,
+        snapshot, (body: string): Promise<string> => askSelector(body, settings.getSelectorKey(), operation, gateway), operation))
     } catch (e) {
       if (run !== this.runId || operation.isCancelled()) { return }
       this.status = 'Could not change the structure: ' + (e as Error).message
@@ -1824,13 +1884,22 @@ export struct GeneratePage {
     // Stop bumps runId too, and has already said Stopped.
     if (run !== this.runId || operation.isCancelled()) { return }
     this.lastTemplatePick = result.note
+    if (result.unsafe) {
+      this.status = result.note
+      this.generating = false
+      this.finishMetrics(run)
+      return
+    }
     if (!result.applied || result.composition === null) {
+      if (replacement !== null) { this.refineByEdits(ask, operation, replacement); return }
       this.refineWithModel(ask, operation)
       return
     }
     this.startRun(ask)
     this.lastRequest = ask
     this.previousSource = this.compiledSource
+    this.carriedState = result.migratedState
+    this.liveState = result.migratedState
     this.generatedSource = result.source
     this.compiledSource = result.source
     this.compiledVbc2 = result.vbc2
@@ -1891,10 +1960,11 @@ export struct GeneratePage {
    * A change to any other program: the section the model wrote changed (the rest of the screen untouched), else edits of
    * the whole program, each checked before it is served. When neither passes, the whole rewrite as before.
    */
-  private async refineByEdits(ask: string, continuingOperation?: OperationController): Promise<void> {
+  private async refineByEdits(ask: string, continuingOperation?: OperationController,
+      replacement: RequestBase | null = null): Promise<void> {
     let continuing = continuingOperation !== undefined
     if (continuingOperation !== undefined && continuingOperation.isCancelled()) { return }
-    if (!continuing) { this.prepareRequest(ask) }
+    if (!continuing) { this.prepareRequest(ask, replacement) }
     let operation = continuingOperation !== undefined ? continuingOperation : this.beginOperation()
     this.generating = true
     this.cancelRequested = false
@@ -1906,8 +1976,10 @@ export struct GeneratePage {
       this.promptTemplate, this.surfaceGuide, operation, this.runGateway!)
     host.worldGuide = this.worldGuide
     let gateway = this.runGateway!
-    let base = this.compiledSource
-    let record: Composition | null = this.compositionJson.length > 0 ? compositionFromJson(this.compositionJson) : null
+    const base = replacement !== null ? replacement.compiledSource : this.compiledSource
+    const history = replacement !== null ? replacement.requestHistory : this.requestHistory
+    const metadata = replacement !== null ? replacement.compositionJson : this.compositionJson
+    let record: Composition | null = metadata.length > 0 ? compositionFromJson(metadata) : null
     let source = ''
     let vbc2 = ''
     let composition = ''
@@ -1915,9 +1987,9 @@ export struct GeneratePage {
     let failed = ''
     let cannot = ''
     try {
-      if (record !== null && writtenSectionAt(record!) >= 0) {
+      if (record !== null && writtenSectionAt(record!) >= 0 && rebuilds(record, base)) {
         let changed: SectionEdit | null = await this.metricWork(run,
-          (): Promise<SectionEdit | null> => editSection(record!, ask, this.requestHistory, host))
+          (): Promise<SectionEdit | null> => editSection(record!, ask, history, host))
         if (run !== this.runId || operation.isCancelled()) { return }
         let refused = changed !== null && changed!.source.length > 0 ? await this.screensKept(changed!.source, base, run, operation) : ''
         if (refused === null) { return }
@@ -1934,7 +2006,7 @@ export struct GeneratePage {
         }
       }
       if (source.length === 0 && cannot.length === 0) {
-        let made: SurfaceEdit = await this.metricWork(run, (): Promise<SurfaceEdit> => editProgram(base, ask, this.requestHistory, host))
+        let made: SurfaceEdit = await this.metricWork(run, (): Promise<SurfaceEdit> => editProgram(base, ask, history, host))
         if (run !== this.runId || operation.isCancelled()) { return }
         let refused = made.source.length > 0 ? await this.screensKept(made.source, base, run, operation) : ''
         if (refused === null) { return }
@@ -1952,7 +2024,7 @@ export struct GeneratePage {
       // The model on the phone: the whole program written again as it was trained to, not the rewrite below, whose
       // request (the whole skill) is past its context. Only for a release that writes one that passes (LocalModelRelease.rewrites).
       if (source.length === 0 && cannot.length === 0 && gateway.usesLocal() && localModelConfig.release.rewrites && !drawsSurface(base)) {
-        let again: SurfaceEdit = await this.metricWork(run, (): Promise<SurfaceEdit> => rewriteProgram(base, ask, this.requestHistory, host))
+        let again: SurfaceEdit = await this.metricWork(run, (): Promise<SurfaceEdit> => rewriteProgram(base, ask, history, host))
         if (run !== this.runId || operation.isCancelled()) { return }
         let refused = again.source.length > 0 ? await this.screensKept(again.source, base, run, operation) : ''
         if (refused === null) { return }
@@ -1986,7 +2058,8 @@ export struct GeneratePage {
       this.finishMetrics(run)
       return
     }
-    if (source.length === 0 && gateway.usesLocal() && !drawsSurface(base)) {
+    if (source.length === 0 && (replacement !== null || (gateway.usesLocal() && !drawsSurface(base)))) {
+      // A replacement may not fall through to a rewrite of the currently displayed (different) program.
       // The model on the phone does not hand over to the cloud, and the whole rewrite below is past its context: the app
       // stays as it was, saying why.
       this.generating = false
@@ -2004,6 +2077,7 @@ export struct GeneratePage {
     }
     this.generating = false
     this.totalMs = Date.now() - this.genStartTime
+    if (this.layoutStateActive && !this.carryLayoutInto(vbc2, source)) { return }
     this.startRun(ask)
     this.lastRequest = ask
     this.previousSource = base
@@ -2066,6 +2140,7 @@ host.worldGuide = this.worldGuide
       this.finishMetrics(run)
       return
     }
+    if (this.layoutStateActive && !this.carryLayoutInto(made.vbc2, made.source)) { return }
     this.startRun(ask)
     this.lastRequest = ask
     this.previousSource = base
@@ -2388,16 +2463,20 @@ host.worldGuide = this.worldGuide
 
   /** Whether the result was saved: a widget that does not keep the app as it was is refused. */
   private async commitSave(): Promise<boolean> {
+    if (this.layoutStateActive && (this.snapshotting || this.baseError.length > 0)) { return false }
     if (this.recordBench.length > 0) { return false }
     if (this.disposed || this.generating || this.saving || this.widgetChecking || this.widgetStateLoading ||
         this.compiledSource.length === 0 || !this.hasResult() || this.isSaved()) { return false }
     this.saving = true
+    const controller = this.previewController
+    const layout = this.layoutStateActive
     const project = this.projectId
     const version = this.baseVersionId
     const run = this.runId
     let program = this.compiledVbc2
     let source = this.compiledSource
     const current = (): boolean => !this.disposed && !this.generating && run === this.runId &&
+      (!layout || (this.layoutStateActive && controller === this.previewController)) &&
       project === this.projectId && version === this.baseVersionId && program === this.compiledVbc2 && source === this.compiledSource
     try {
       let note = this.makeWidget && this.requestLabel.length > 0 ? WIDGET_ASK + this.requestLabel : this.acceptedRequest
@@ -2426,13 +2505,26 @@ host.worldGuide = this.worldGuide
         }
       }
       if (!current()) { return false }
+      if (layout) {
+        // Only a live, flushed snapshot is authoritative. Never seed the new version from a stale notification.
+        preserved = await controller.flushAndSnapshot()
+        if (!current()) { return false }
+        if (preserved.length === 0) { throw new Error('Could not capture the current app state.') }
+      }
       let widgetLost = !this.makeWidget && this.keepWidget(cards)
       program = this.compiledVbc2
       source = this.compiledSource
+      if (layout) {
+        let checked = validateLayoutCarry(program, preserved)
+        if (checked === null || checked.length === 0) { throw new Error('The current data does not fit this version.') }
+        preserved = checked
+        this.carriedState = preserved
+        this.liveState = preserved
+      }
       const number = this.nextVersionNumber
       const saved = await store.createVersion(project, source, program, note,
         this.requestHistory, this.acceptedOrigin, this.acceptedComposition, this.acceptedRequest, version,
-        this.acceptedMetrics, preserved, veraStateStamp(program))
+        this.acceptedMetrics, preserved, veraStateStamp(program), layout || (this.makeWidget && base?.preserveLayoutState === true))
       refreshProjectListForms()
       if (!current()) { return false }
       this.baseVersionId = saved.id
@@ -3233,8 +3325,15 @@ host.worldGuide = this.worldGuide
   /** A new program starts at its top: the corner buttons show again (a short one may never scroll to bring them back). */
   showCorner(): void { this.cornerHidden = false }
 
+  /** A seed is read on mount, not when the async load completes. Never mount an unseeded saved layout. */
+  private layoutPreviewKeys(): number[] {
+    if (this.layoutStateActive && (this.widgetStateLoading || this.baseError.length > 0)) { return [] }
+    return [this.layoutPreviewId]
+  }
+
   /** What was typed into the program goes with it to the other view, which draws a program of its own. */
   private async setFullscreen(on: boolean): Promise<boolean> {
+    if (this.layoutStateActive && (this.saving || this.widgetStateLoading)) { return false }
     if (this.disposed || this.snapshotting) { return false }
     // Read-only benchmark previews never start a live session to snapshot.
     if (this.recordBench.length > 0) {
@@ -3257,8 +3356,14 @@ host.worldGuide = this.worldGuide
     try {
       let snapshot = await controller.flushAndSnapshot()
       if (!current()) { return false }
+      if (this.layoutStateActive && !snapshot) { throw new Error('No current snapshot') }
       this.cornerHidden = false
       this.carriedState = snapshot.length > 0 ? snapshot : this.liveState
+      if (this.layoutStateActive) {
+        this.liveState = this.carriedState
+        this.previewController = new VeraPreviewController()
+        this.layoutPreviewId++
+      }
       this.tab = TAB_PREVIEW
       this.composerHidden = false
       this.fullscreen = on
@@ -3280,15 +3385,18 @@ host.worldGuide = this.worldGuide
     Column() {
       Stack({ alignContent: Alignment.TopEnd }) {
         // With the box folded, the round button lies over the bottom corner: the program gets room to scroll clear of it.
-        VeraPreview({ controller: this.previewController, previewOnly: this.recordBench.length > 0,
-          vbc2: this.compiledVbc2, seedState: this.carriedState, destinationHidden: this.destinationHidden,
-          bottomRoom: this.composerHidden ? FOLD_ROOM : 0,
-          onStateSnapshot: this.previewSnapshot(this.previewController),
-          // The two round buttons lie over the program's corner: on the way down they would cover its rows (a stop's
-          // Navigate button, measured on Istanbul layover), so they step aside and come back on the way up.
-          onReadingDown: (down: boolean): void => { this.getUIContext().animateTo({ duration: 180 }, () => { this.cornerHidden = down }) } })
-          .width('100%')
-          .height('100%')
+        ForEach(this.layoutPreviewKeys(), (id: number) => {
+          VeraPreview({ controller: this.previewController, previewOnly: this.recordBench.length > 0,
+            vbc2: this.compiledVbc2, seedState: this.carriedState, destinationHidden: this.destinationHidden,
+            bottomRoom: this.composerHidden ? FOLD_ROOM : 0,
+            onStateSnapshot: this.previewSnapshot(this.previewController),
+            // The two round buttons lie over the program's corner: on the way down they would cover its rows (a stop's
+            // Navigate button, measured on Istanbul layover), so they step aside and come back on the way up.
+            onReadingDown: (down: boolean): void => { this.getUIContext().animateTo({ duration: 180 }, () => { this.cornerHidden = down }) } })
+            .width('100%')
+            .height('100%')
+            .enabled(!this.layoutStateActive || (!this.generating && !this.saving && !this.snapshotting))
+        }, (id: number): string => id.toString())
         Row({ space: 8 }) {
           // Save without leaving full screen: a name is asked for the first time, as ever; greyed out once it is saved.
           Button({ type: ButtonType.Circle }) {
@@ -3624,12 +3732,15 @@ host.worldGuide = this.worldGuide
 
       Stack() {
         // Kept built under the other tabs, hidden, so what was typed into the running program is still there on return.
-        VeraPreview({ controller: this.previewController, previewOnly: this.recordBench.length > 0,
-          vbc2: this.compiledVbc2, seedState: this.carriedState, destinationHidden: this.destinationHidden,
-          onStateSnapshot: this.previewSnapshot(this.previewController) })
-          .width('100%')
-          .height('100%')
-          .visibility(this.tab === TAB_PREVIEW ? Visibility.Visible : Visibility.Hidden)
+        ForEach(this.layoutPreviewKeys(), (id: number) => {
+          VeraPreview({ controller: this.previewController, previewOnly: this.recordBench.length > 0,
+            vbc2: this.compiledVbc2, seedState: this.carriedState, destinationHidden: this.destinationHidden,
+            onStateSnapshot: this.previewSnapshot(this.previewController) })
+            .width('100%')
+            .height('100%')
+            .visibility(this.tab === TAB_PREVIEW ? Visibility.Visible : Visibility.Hidden)
+            .enabled(!this.layoutStateActive || (!this.generating && !this.saving && !this.snapshotting))
+        }, (id: number): string => id.toString())
         if (this.tab === TAB_WIDGET) {
           WidgetPreview({ vbc2: this.compiledVbc2, seedState: this.widgetSeed, title: this.widgetTitle })
             .width('100%')
@@ -3731,6 +3842,8 @@ host.worldGuide = this.worldGuide
     base.compiledSource = this.compiledSource
     base.compiledVbc2 = this.compiledVbc2
     base.compositionJson = this.compositionJson
+    base.layoutStateActive = this.layoutStateActive
+    if (this.layoutStateActive) { base.layoutSnapshot = this.carriedState }
     base.templateKinds = this.templateKinds.slice()
     base.requestHistory = this.requestHistory
     base.acceptedRequest = this.acceptedRequest
@@ -3941,7 +4054,8 @@ host.worldGuide = this.worldGuide
       this.widgetFailureOpen = false
       this.widgetNote = ''
     }
-    if (this.rewriting) {
+    const replacement = this.rewriting && this.layoutStateActive ? this.acceptedBase : null
+    if (this.rewriting && replacement === null) {
       this.rewriting = false
       if (this.acceptedBase !== null) { this.restoreBase(this.acceptedBase!) }
     }
@@ -3949,7 +4063,7 @@ host.worldGuide = this.worldGuide
       this.refinePrompt = text
       let controller = this.previewController
       let project = this.projectId
-      let pending = this.doRefine()
+      let pending = this.doRefine(replacement)
       let request = this.snapshotRequestId
       await pending
       if (this.disposed || request !== this.snapshotRequestId || controller !== this.previewController || project !== this.projectId) { return }

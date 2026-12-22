@@ -1,64 +1,45 @@
-// Port binding between fragments: master_list publishes items+selected, detail_view reads them.
-// Checks the bindings, the composed program in the real VM (tap a row, the detail follows), the
-// order-independence, and the unbound fallback. No device, no Jev call.
+// Bind a live itinerary to a form, and a live checklist's computed outputs to a small reader.
 'use strict'
-const assert = require('node:assert/strict')
+const {
+  assert, fragments, FragmentSpec, StateFieldSpec, PortSpec, globals, composeFragments, bindPorts,
+} = require('./template-fixture')
 const {loadVera} = require('./source-loader')
-const {fragments} = loadVera('VeraTemplates')
-const {expandListRows} = loadVera('VeraTemplateContent')
-const {composeProgram, bindPorts} = loadVera('VeraSectionCompose')
-const {compileVeraSource} = loadVera('VeraCompiler')
-const {VirtualMachine, deserializeVbc2, decodeRuntimeValue} = loadVera('VeraInterpreter')
-const {UiHostEnvironment, decodeVeraUi} = loadVera('VeraUi')
-const int = v => decodeRuntimeValue(['n', v])
-
-const globals = new Map([['__THEME__', 'clean'], ['__HEADER_STYLE__', 'default'], ['__BANNER_SECTION__', 'hide'], ['__TITLE__', 'Check']])
-function values(kind, rows) {
-  const spec = fragments().find(f => f.kind === kind), m = new Map()
-  spec.slots.forEach(s => m.set(s.token, s.values[0]))
-  spec.contentFields.forEach(c => m.set(c.token, c.fallback))
-  spec.listFields.forEach(l => m.set(l.token, expandListRows(rows, l).text))
-  return m
+const {UI} = require('./record-ui')
+const {blockDefaults} = loadVera('VeraTemplateContent')
+const spec = (kind, fields, init, functions, view, ports) => {
+  const f = new FragmentSpec(kind, '', '', fields, '', init, functions, view, [], [])
+  f.ports = ports
+  return f
 }
-const rows = [['Pasta', 'Boil eight minutes.'], ['Soup', 'Simmer for an hour.'], ['Salad', 'Toss and serve.']]
-function build(kinds) {
-  const src = composeProgram(kinds, globals, kinds.map(k => values(k, k === 'master_list' ? rows : undefined)))
-  const result = compileVeraSource(src)
-  return {src, vm: new VirtualMachine(deserializeVbc2(result.vbc2 !== undefined ? result.vbc2 : result), new UiHostEnvironment())}
-}
-const texts = node => [node.text, node.label, node.value].filter(Boolean).concat((node.children || []).flatMap(texts))
-const shown = (vm, state) => texts(decodeVeraUi(vm.execute('view', [state]))[0]).join('|')
+const form = type => spec('form', [new StateFieldSpec('departIDX', type)],
+  type === 'number' ? 'departIDX: 600' : 'departIDX: "10:00"',
+  type === 'number' ? 'function moveIDX(state: AppState, v: number): AppState { return {departIDX: v__PASSTHROUGH__}; }' : '',
+  type === 'number' ? 'sections.push(ui.TimeField("default", "Depart", state.departIDX, "moveIDX"));' : '',
+  [new PortSpec('writes', 'start', type, 'departIDX')])
+const itinerary = fragments().find(f => f.kind === 'itinerary')
+const itineraryValues = blockDefaults('itinerary')
+itineraryValues.set('__START_TIME_IDX__', '540')
+const compose = specs => composeFragments(specs, globals, specs.map(f => f === itinerary ? itineraryValues : blockDefaults(f?.kind ?? 'none')))
 
-// bindings: the reader of slot 2 points at slot 1's fields, and the other way round
-let b = bindPorts(['master_list', 'detail_view'])
-assert.equal(b[1].get('__PORT_selected__'), 'state.selected1')
-assert.equal(b[1].get('__PORT_items__'), 'state.items1')
-b = bindPorts(['detail_view', 'master_list'])
-assert.equal(b[0].get('__PORT_selected__'), 'state.selected2')
-// no publisher chosen: the port's fallback
-b = bindPorts(['detail_view'])
-assert.equal(b[0].get('__PORT_selected__'), '-1')
-assert.equal(b[0].get('__PORT_items__'), '[]')
-// a type mismatch must not bind: nothing else publishes "selected" as a string
-assert.equal(bindPorts(['checklist', 'detail_view'])[1].get('__PORT_selected__'), '-1')
-
-for (const order of [['master_list', 'detail_view'], ['detail_view', 'master_list'], ['master_list', 'checklist', 'detail_view']]) {
-  const {vm} = build(order)
-  let state = vm.execute('init')
-  let s = shown(vm, state)
-  assert.match(s, /Nothing selected/, order + ': starts with nothing selected')
-  assert.match(s, /Pasta/)
-  const sel = order.indexOf('master_list') + 1
-  state = vm.execute('select' + sel, [state, int(1)])
-  s = shown(vm, state)
-  assert.match(s, /Simmer for an hour\./, order + ': detail follows the tap')
-  assert.doesNotMatch(s, /Nothing selected/)
-  state = vm.execute('select' + sel, [state, int(2)])
-  assert.match(shown(vm, state), /Toss and serve\./, order + ': and the next tap')
+// A reader sees the numbered publisher on either side, with or without a gap.
+for (const order of [[form('number'), itinerary], [itinerary, form('number')], [form('number'), null, itinerary]]) {
+  const publisher = order.findIndex(f => f?.kind === 'form') + 1
+  const src = compose(order)
+  assert.match(src, new RegExp('let given: number = state\\.depart' + publisher + ';'))
+  const ui = new UI(src)
+  assert.ok(ui.texts().some(t => /^10:00 - /.test(t)))
+  assert.ok(!ui.texts().includes('Day starts'), 'the adapter uses the shared form instead of a second time field')
+  ui.send(ui.nodes.find(n => n.kind === 'timefield' && n.action === 'move' + publisher), 480)
+  assert.ok(ui.texts().some(t => /^08:00 - /.test(t)))
 }
-// alone, the detail view compiles and says nothing is selected
-const alone = build(['detail_view'])
-assert.match(shown(alone.vm, alone.vm.execute('init')), /Nothing selected/)
+assert.deepEqual([...bindPorts(['itinerary'])[0]], [['__PORT_deadline__', '-1'], ['__PORT_start__', '-1']])
+for (const order of [[itinerary], [form('string'), itinerary]]) {
+  const src = compose(order)
+  assert.match(src, /let given: number = -1;/, 'an absent or wrongly typed writer uses the fallback')
+  const ui = new UI(src)
+  assert.ok(ui.texts().includes('Day starts'))
+  assert.ok(ui.texts().some(t => /^09:00 - /.test(t)))
+}
 
 // every block's ports are real: a reads token occurs in its text, a writes ref is one of its own state fields
 for (const f of fragments()) {
@@ -76,19 +57,19 @@ for (const f of fragments()) {
   }
 }
 
-// metrics from a checklist: the summary follows the ticks
+// Computed ports are evaluated against the current state of the checklist, even when it follows the reader.
 {
-  const kinds = ['list_summary', 'checklist']
-  assert.equal(bindPorts(kinds)[0].get('__PORT_done__'), 'doneCount2(state)')
-  assert.equal(bindPorts(kinds)[0].get('__PORT_total__'), 'state.items2.length()')
-  const {vm} = build(kinds)
-  let state = vm.execute('init')
-  const stats = () => { const nums = []; (function walk(n) { if (n.kind === 'numberstat') nums.push(n.numberValue); (n.children || []).forEach(walk) })(decodeVeraUi(vm.execute('view', [state]))[0]); return nums }
-  assert.deepEqual(stats(), [0, 3, 3])
-  state = vm.execute('toggle2', [state, int(0)]); state = vm.execute('toggle2', [state, int(2)])
-  assert.deepEqual(stats(), [2, 3, 1])
-  // alone, the summary falls back to zeros and still runs
-  const alone = build(['list_summary'])
-  decodeVeraUi(alone.vm.execute('view', [alone.vm.execute('init')]))
+  const summary = spec('counts', [], '', '',
+    'sections.push(ui.Text("body", ui.numberToString(__PORT_done__) + " of " + ui.numberToString(__PORT_total__)));',
+    [new PortSpec('reads', 'done', 'number', '__PORT_done__', '0'), new PortSpec('reads', 'total', 'number', '__PORT_total__', '0')])
+  const checklist = fragments().find(f => f.kind === 'checklist')
+  const src = compose([summary, checklist])
+  assert.match(src, /ui\.numberToString\(doneCount2\(state\)\)/)
+  const ui = new UI(src)
+  assert.ok(ui.texts().includes('0 of 3'))
+  const toggle = index => ui.tap(ui.nodes.find(n => n.action === 'toggle2' && n.eventValue === index))
+  toggle(0); toggle(2)
+  assert.ok(ui.texts().includes('2 of 3'))
+  assert.ok(new UI(compose([summary])).texts().includes('0 of 0'))
 }
 console.log('port-bind-check ok')

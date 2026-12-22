@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run records-layout phone comparisons from the frozen dev corpus (default B/C).
+"""Run the unified generation route (D) on the frozen phone corpus.
 
 Operator: leave the installed Vera build foreground on the empty App creation
 home with English accessibility labels and an unlocked, awake USB phone. Use
@@ -10,7 +10,7 @@ The app, not this script, uses the configured providers.
 Trace contract: the existing app trace is shell-readable and append-only. Each
 fresh gen-start must include the exact prompt, refining=false, cloudJev=true,
 model=deepseek-flash and the exact effective recordBench arm.
-Also require compactPlanner=true and recordLayout=false for B, true for C and D.
+Also require compactPlanner=true and recordLayout=true. B/C traces are historical.
 Each arm needs one gen-end with ok and device timestamps, including failures.
 Layout application evidence comes from record.layout= entries in compose.answers.
 For writer costs, prefer a boolean turn.writer on every model turn (including
@@ -157,6 +157,7 @@ def select_rows(rows, ids):
 # Alternate pairs. For triples, rotate through every position, then reverse
 # those rotations so every pair runs both ways equally over six rows.
 ORDERS = {
+    ('D',): ('D',),
     ('B', 'C'): ('BC', 'CB'),
     ('C', 'D'): ('CD', 'DC'),
     ('B', 'C', 'D'): ('BCD', 'CDB', 'DBC', 'DCB', 'BDC', 'CBD'),
@@ -246,7 +247,7 @@ class Device:
         return False
 
     def launch(self, arm):
-        require(arm in ('B', 'C', 'D'), 'Invalid records arm')
+        require(arm == 'D', 'Retired records arm')
         response = self.shell(f'aa start -a EntryAbility -b {BUNDLE} --ps recordBench {arm}')
         require(b'start ability successfully' in response.lower(), 'Native aa start did not report success')
 
@@ -636,11 +637,11 @@ def main():
     parser.add_argument('--hdc', type=Path, help='Path to hdc; defaults to tool-paths.sh vera_hdc_dir')
     parser.add_argument('--build-id', required=True, help='Operator-supplied ID of the installed artifact (same across resume)')
     parser.add_argument('--ids', nargs='+', help='Space- or comma-separated dev IDs (default: all 40 in corpus order)')
-    parser.add_argument('--arms', nargs='+', default=('B', 'C'), help='B C (default), C D, or B C D')
+    parser.add_argument('--arms', nargs='+', default=('D',), help='D only. For B/C use the historical build and runner.')
     parser.add_argument('--timeout', type=int, default=600, help='Wait limit in seconds for each invocation of a pending arm')
     parser.add_argument('--execute', action='store_true', help='Authorize launch, unsaved UI input, and app provider requests')
     args = parser.parse_args()
-    require(tuple(args.arms) in ORDERS, '--arms must be B C, C D, or B C D')
+    require(tuple(args.arms) == ('D',), 'Only --arms D is supported')
     require(args.timeout >= 30, 'Invalid --timeout (minimum 30 seconds)')
     require(bool(args.build_id.strip()), '--build-id cannot be blank')
     require(re.fullmatch(r'[A-Za-z0-9_-]+', args.serial), 'Use a USB serial, not a network target')

@@ -1,63 +1,118 @@
-// The record of a screen that has blocks outside the catalogue (VeraComposition.ets): the composer's parts, a written section, a
-// notice. What the agent and the blocks serve is recorded when, and only when, the record rebuilds exactly that program; an edit
-// can add, remove, replace or move the catalogue's blocks and the written ones around the parts, never a part itself.
+// A saved record of the served screen keeps both catalogue blocks and literal fragments. No network.
 'use strict'
 const assert = require('node:assert/strict')
-// These fixtures encode the legacy block selector's question and response schema.
-require('./source-loader').loadVera('RecordBench').setRecordBench('B')
 const fs = require('node:fs')
 const path = require('node:path')
-const {loadVera} = require('./source-loader')
-const {needsOf, asPlan} = require('./needs-lib')
+const {loadVera, sourceRoot} = require('./source-loader')
+const ts = require(process.env.VERA_TYPESCRIPT_PATH || 'typescript')
+const {asPlan} = require('./needs-lib')
 const {AgentHost} = loadVera('agent/AgentHost')
 const {AgentRequest, runAgent} = loadVera('agent/VeraAgent')
 const {BlockCalls, fillSections} = loadVera('SectionFill')
 const rec = loadVera('VeraComposition')
-const selector = loadVera('harness/model/DecisionModel')
 const {compileVeraSource} = loadVera('VeraCompiler')
+const {FragmentSpec, StateFieldSpec} = loadVera('VeraTemplates')
+const {ScreenPlan, PlanComponent, FILL_HOLE, assemblePlan} = loadVera('ScreenPlan')
 const {smokeRun} = loadVera('VeraSmoke')
+const {UI} = require('./record-ui')
+const {createCodeRequestHandler} = loadVera('codewriter/CodeRequestHandlers')
+const {FakeInferenceServer: HttpInferenceServer} = require('./source-loader')
+const {editSection, writtenSectionAt} = loadVera('agent/AgentSectionEdit')
+const {editProgram} = loadVera('agent/AgentSurfaceEdit')
+const {OperationController} = loadVera('OperationCancellation')
 
 const fixture = (label, file) => fs.readFileSync(path.join(__dirname, 'compose', label, file), 'utf8')
-function host(label) {
+const choice = value => ({choice: value, confidence: 1, probabilities: {[value]: 1}})
+function host(label, kind) {
   const h = new AgentHost()
-  h.askPlan = async (s, u, onText) => { const t = asPlan(fixture(label, 'sketch.json')); onText(t); return t }
-  h.askJev = async () => fixture(label, 'jev-answer.json')
-  // The catalogue's sections filled as the app fills them, with no model to ask: their own defaults.
+  h.askPlan = async (_s, _u, onText) => {
+    const sketch = JSON.parse(fixture(label, 'sketch.json'))
+    // The old beach reply delegated its figures to the retired selector. The checklist owns its own progress.
+    if (label === 'sections-beach') sketch.values = []
+    const text = asPlan(JSON.stringify(sketch))
+    onText(text)
+    return text
+  }
+  h.askJev = async body => {
+    const {questions} = JSON.parse(body)
+    const {answers} = JSON.parse(fixture(label, 'jev-answer.json'))
+    if (questions['does.0']) {
+      return JSON.stringify({answers: Object.fromEntries(Object.keys(questions).map(key => [key, choice('yes')]))})
+    }
+    if (kind) {
+      assert.ok(questions['functional.need.0']?.criteria[kind], kind + ' is offered by the unified selector')
+      answers['functional.need.0'] = choice(kind)
+      answers['functional.data.0'] = {...choice('written'), probabilities: {written: 1, own: 0}}
+      answers.real_data = choice('false')
+    }
+    return JSON.stringify({answers})
+  }
   const calls = new BlockCalls()
-  calls.search = async () => 'No results.'
   h.fillBlocks = request => fillSections(request, calls)
   return h
 }
-const serve = async label => runAgent(Object.assign(new AgentRequest(), {prompt: label}), host(label))
+const serve = async (label, kind) => runAgent(Object.assign(new AgentRequest(), {prompt: label}), host(label, kind))
 const runs = source => smokeRun(compileVeraSource(source)) === ''
-const answer = (op, target = 'none', kind = 'none') => JSON.stringify({answers: {
-  'edit.op': {choice: op, confidence: 0.9}, 'edit.target': {choice: target, confidence: 0.9}, 'edit.kind': {choice: kind, confidence: 0.9}}})
-let selectorReply = ''
-let selectorBody = ''
-selector.askSelector = async body => { selectorBody = body; return selectorReply }
-const select = (...choice) => { selectorReply = answer(...choice); return (request, record, cancellation) => rec.selectEdit(request, record, '', cancellation) }
-const {InferenceSuffix}=loadVera('harness/model/Inference')
-const offlineGateway = { complete: async () => { const suffix=new InferenceSuffix(); suffix.text=null; const r={ok:false,error:'offline',suffix}; return r } }
-const change = (request, record, ...choice) => rec.editComposition(request, record, select(...choice), undefined, offlineGateway)
+
+// Run the actual GeneratePage refine dispatcher without loading ArkUI. Only UI, persistence and inference are stubbed.
+async function refineSaved(source, compositionJson, ask, reply) {
+  const pageSource = fs.readFileSync(path.join(sourceRoot, 'pages/GeneratePage.ets'), 'utf8')
+  const method = pageSource.match(/^  private async refineByEdits\([\s\S]*?^  \}/m)?.[0]
+  assert.ok(method, 'GeneratePage source refinement entry point')
+  const {outputText, diagnostics} = ts.transpileModule('class GeneratePage {\n' + method + '\n}', {
+    compilerOptions: {target: ts.ScriptTarget.ES2020}, reportDiagnostics: true,
+  })
+  assert.deepEqual(diagnostics, [])
+  const host = new AgentHost()
+  const prompts = []
+  host.language = 'VERA-L'
+  host.handleCodeRequest = createCodeRequestHandler('fixture', new HttpInferenceServer(async prefix => {
+    prompts.push(prefix.messages.at(-1).content)
+    return {text: reply, finishReason: 'stop'}
+  }))
+  let failure = ''
+  const deps = {compositionFromJson: rec.compositionFromJson, compositionToJson: rec.compositionToJson,
+    rebuilds: rec.rebuilds, writtenSectionAt, editSection, editProgram, appAgentHost: () => host,
+    settings: {useLocalModel: () => false}, trace(_event, fields) { failure = fields.failed }}
+  const page = new Function(...Object.keys(deps), outputText + '\nreturn new GeneratePage()')(...Object.values(deps))
+  let accepted = false
+  Object.assign(page, {compiledSource: source, compositionJson, requestHistory: 'Original request', runId: 0,
+    prepareRequest() {}, beginOperation: () => new OperationController(), resetRunMetrics() {}, markMetricsPartial() {},
+    metricWork: (_run, work) => work(), screensKept: async () => '', startRun() {},
+    acceptRequest() { accepted = true }, refineWithModel() { assert.fail('unexpected whole-program rewrite: ' + failure) },
+  })
+  await page.refineByEdits(ask)
+  assert.ok(accepted, page.status)
+  assert.equal(prompts.length, 1, 'one writer call, no extra repair or rewrite')
+  assert.equal(page.previousSource, source)
+  assert.ok(page.compiledVbc2)
+  return {page, prompt: prompts[0]}
+}
 
 ;(async () => {
   // Every plan the agent serves has a record that rebuilds exactly its program: parts only, parts and a section, a widget.
-  const served = []
+  const adapters = {'sections-tipping': 'key_facts', 'sections-beach': 'checklist'}
+  const served = new Map()
   for (const label of fs.readdirSync(path.join(__dirname, 'compose'))) {
-    const r = await serve(label)
-    if (r.vbc2.length === 0) { assert.equal(r.record, null, label + ': nothing served, nothing recorded'); continue }
-    assert.notEqual(r.record, null, label + ': ' + r.note)
-    assert.equal(rec.composeFrom(r.record), r.source, label + ': the record rebuilds the served program')
-    served.push(label)
+    const r = await serve(label, adapters[label])
+    if (r.vbc2.length === 0) {
+      assert.ok(!adapters[label], label + ': ' + r.note + ' ' + r.errors)
+      assert.equal(r.record, null, label + ': nothing served, nothing recorded')
+      continue
+    }
+    assert.ok(r.record, label + ': ' + r.note)
+    assert.ok(rec.rebuilds(r.record, r.source), label + ': the record rebuilds the served program')
+    if (adapters[label]) assert.deepEqual(r.record.blocks.filter(b => b.literal === null).map(b => b.kind), [adapters[label]])
+    served.set(label, r)
   }
-  for (const label of ['tip', 'egg', 'bmi', 'stopwatch', 'sections-tipping', 'sections-beach']) assert.ok(served.includes(label), label + ' is served and recorded: ' + served.join(','))
-  assert.ok(served.includes('sections-tipping') && served.includes('sections-beach'), 'the plans with a section of the catalogue are among them')
+  for (const label of ['tip', 'egg', 'bmi', 'stopwatch', ...Object.keys(adapters)]) {
+    assert.ok(served.has(label), label + ' is served and recorded')
+  }
 
   // What it holds: the parts as they are and the section by kind and values.
-  const tipping = await serve('sections-tipping')
+  const tipping = served.get('sections-tipping')
   assert.deepEqual(tipping.record.blocks.filter(b => b.literal === null).map(b => b.kind), ['key_facts'])
   assert.ok(tipping.record.blocks.filter(b => b.literal !== null).length >= 3, 'the composer\'s parts, as they are')
-  assert.deepEqual(tipping.record.targetKinds(), ['key_facts'], 'an edit may point at the section, not at a part')
   assert.ok(tipping.record.blocks.find(b => b.kind === 'key_facts').values.size > 0)
 
   // The format: the catalogue's blocks alone are the version a record always was; with a block as it is, version 2; both read back to the same program.
@@ -67,8 +122,10 @@ const change = (request, record, ...choice) => rec.editComposition(request, reco
     assert.equal(JSON.parse(json).v, 2)
     const back = rec.compositionFromJson(json)
     assert.notEqual(back, null)
-    assert.equal(rec.composeFrom(back), tipping.source)
+    assert.ok(rec.rebuilds(back, tipping.source))
+    assert.ok(runs(rec.composeFrom(back)))
     assert.deepEqual(back.kinds(), parts.kinds())
+    assert.equal(rec.compositionToJson(back.copy()), json)
     assert.equal(back.blocks.find(b => b.literal !== null).literal.indexed, false)
     const plain = new rec.Composition()
     plain.blocks.push(new rec.Block('checklist', new Map(), new Map()))
@@ -76,61 +133,70 @@ const change = (request, record, ...choice) => rec.editComposition(request, reco
     // A literal block in a version 1 record is not one this reader understands.
     const v1 = JSON.parse(json); v1.v = 1
     assert.equal(rec.compositionFromJson(JSON.stringify(v1)), null)
-    assert.equal(rec.compositionFromJson(JSON.stringify(Object.assign(JSON.parse(json), {v: 3}))), null)
+    assert.equal(rec.compositionFromJson(JSON.stringify(Object.assign(JSON.parse(json), {v: 99}))), null)
   }
 
-  // Edits on it: a section is added beside the parts, the added block is the catalogue's and the program still runs.
+  // A written section is held by value in JSON and is still full, runnable code after reading.
   {
-    const base = tipping.record
-    const added = await change('add a note', base, rec.OP_ADD, 'none', 'note')
-    assert.equal(added.applied, true, added.note)
-    assert.deepEqual(added.composition.kinds().slice(-1), ['note'])
-    assert.ok(runs(added.source), 'the program with a note added runs')
-    assert.ok(added.source.includes('function view('))
-    assert.ok(added.vbc2.length > 0)
-    // The section is put on top of everything, parts included: the numbering of the others follows its place.
-    const top = await change('move key facts to the top', base, rec.OP_TOP, 'key_facts')
-    assert.equal(top.applied, true, top.note)
-    assert.equal(top.composition.blocks[0].kind, 'key_facts')
-    assert.ok(runs(top.source), 'moved to the top, it still runs')
-    // Taking the section away leaves the parts.
-    const removed = await change('remove key facts', base, rec.OP_REMOVE, 'key_facts')
-    assert.equal(removed.applied, true, removed.note)
-    assert.ok(!removed.composition.kinds().includes('key_facts') && runs(removed.source))
-    // The count of sections that may be added is the catalogue's, not the parts'.
-    assert.ok(base.blocks.length >= 4)
-    let grown = added.composition
-    for (const kind of ['rating', 'spotlight', 'actions', 'progress_goal']) {
-      const next = await change('add ' + kind, grown, rec.OP_ADD, 'none', kind)
-      assert.equal(next.applied, true, kind + ' was refused though the catalogue has fewer than six: ' + next.note)
-      grown = next.composition
-    }
-    assert.equal(grown.catalogueCount(), 6)
-    const seventh = await change('add metrics', grown, rec.OP_ADD, 'none', 'metrics')
-    assert.equal(seventh.applied, false, 'a seventh section of the catalogue is too many')
-    assert.match(seventh.note, /cannot be applied/)
-    const none = await change('make it bigger', base, rec.OP_NONE)
-    assert.equal(none.applied, false)
+    const plan = new ScreenPlan()
+    plan.globals.set('__TITLE__', 'Custom score')
+    const spec = new FragmentSpec('custom', '', '', [new StateFieldSpec('score', 'number')], '', 'score: 7', '',
+      '{ sections.push(ui.Section("custom", "", "", [ui.Text("score", ui.numberToString(state.score))])); }', [], [])
+    spec.indexed = false
+    spec.tab = 'Score'
+    spec.owns = 'the score'
+    plan.components.push(new PlanComponent(FILL_HOLE, spec, new Map()))
+    plan.fillWith(plan.addToWrite('custom.0', 'shows the score'), FILL_HOLE, 0)
+    const c = rec.compositionFromPlan(plan, 'Show a score', [], [])
+    const source = assemblePlan(plan)
+    const json = rec.compositionToJson(c)
+    const back = rec.compositionFromJson(json)
+    assert.ok(back && rec.rebuilds(back, source))
+    assert.ok(runs(source))
+    assert.deepEqual(back.kinds(), ['custom'])
+    const literal = back.blocks[0].literal
+    assert.equal(literal.criteria, 'a part written for this request that does: shows the score')
+    assert.equal(literal.tab, 'Score')
+    assert.equal(literal.owns, 'the score')
+    assert.equal(literal.stateFields[0].name, 'score')
+    assert.equal(literal.initEntries, 'score: 7')
+    const copy = back.copy()
+    assert.ok(rec.rebuilds(copy, source))
+    copy.blocks[0].literal = null
+    assert.equal(rec.compositionToJson(back), json, 'replacing the copied block payload leaves the original intact')
+
+    // An editable legacy section still takes the section writer path, not the source fallback.
+    const reply = [
+      '<classes>', '</classes>', '<fields>', 'score: number = 7', '</fields>', '<functions>', '</functions>',
+      '<view>', 'sections.push(ui.Section("custom", "", "", [ui.Text("body", "Current score: " + ui.numberToString(state.score))]));', '</view>',
+    ].join('\n')
+    const changed = await refineSaved(source, json, 'Label the score as Current score', reply)
+    assert.match(changed.prompt, /score: number = 7/)
+    assert.match(changed.page.status, /by changing the section/)
+    assert.ok(new UI(changed.page.compiledSource).texts().includes('Current score: 7'))
+    const saved = rec.compositionFromJson(changed.page.compositionJson)
+    assert.ok(saved && rec.rebuilds(saved, changed.page.compiledSource))
+    assert.equal(saved.blocks[0].literal.criteria, literal.criteria)
   }
 
-  // Jev may point at the written section and the notice, never at a part: a part named as the target is no edit.
+  // The retired template is only metadata. Its saved program still renders and can be edited directly.
   {
-    const c = tipping.record.copy()
-    const written = new rec.Block('custom', new Map(), new Map())
-    written.literal = c.blocks.find(b => b.literal !== null).literal
-    written.literal = Object.assign(Object.create(Object.getPrototypeOf(written.literal)), written.literal, {kind: 'custom', criteria: 'a part written for this request that does: splits the bill'})
-    c.blocks.push(written)
-    assert.deepEqual(c.targetKinds(), ['key_facts', 'custom'])
-    selectorReply = answer('remove_block', 'custom')
-    const edit = await rec.selectEdit('remove the part that splits the bill', c, '')
-    const criteria = JSON.parse(selectorBody).questions['edit.target'].criteria
-    assert.equal(criteria.custom, 'a part written for this request that does: splits the bill')
-    assert.ok(!('inputs' in criteria) && !('figures' in criteria))
-    assert.equal(edit.target, 'custom')
-    selectorReply = answer('remove_block', 'figures')
-    const figures = await rec.selectEdit('remove the figures', c, '')
-    assert.equal(figures.op, 'none', 'a part is not a target')
+    const version = JSON.stringify({v: 1, layout: 'stack', prompt: 'Weekly sales', globals: {__TITLE__: 'Sales'},
+      blocks: [{kind: 'metrics', values: {}, holes: {}}]})
+    const source = [
+      'import * as ui from "std/ui"', '@jsonable', 'class AppState { total: number; }',
+      'function init(): AppState { return {total: 42}; }', 'function view(state: AppState): ui.View {',
+      '  return ui.Column("default", [ui.NumberStat("default", "Weekly sales", state.total, "", "", 0, "", "chart", 0)]);', '}',
+    ].join('\n')
+    assert.equal(rec.compositionFromJson(version), null, 'the obsolete kind invalidates the record, not its program')
+    assert.ok(new UI(source).texts().includes('42'))
+    const edited = source.replace('Weekly sales', 'Sales this week')
+    const {page, prompt} = await refineSaved(source, version, 'Rename the total to Sales this week', edited)
+    assert.ok(prompt.includes(source), 'the writer receives the exact saved source')
+    assert.equal(page.compiledSource, edited)
+    assert.equal(page.compositionJson, '', 'do not keep a record that cannot rebuild the edited source')
+    assert.ok(new UI(page.compiledSource).texts().includes('Sales this week'))
   }
 
-  console.log('record-check: ok (' + served.length + ' served plans)')
+  console.log('record-check: ok (' + served.size + ' served plans)')
 })().catch(e => { console.error(e); process.exit(1) })

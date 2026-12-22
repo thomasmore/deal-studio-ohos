@@ -3168,6 +3168,39 @@ function handlersOf(model: SemanticModel): Map<string, string> {
   return handlers
 }
 
+function sameStateType(a: TypeNode, b: TypeNode): boolean {
+  return a.name === b.name && a.nullable === b.nullable && a.parts.length === b.parts.length &&
+    a.parts.every((part: TypeNode, i: number): boolean => sameStateType(part, b.parts[i]))
+}
+
+/** VM class shapes contain field names, not types. A model edit cannot silently reinterpret a saved row,
+ * even if view() never touches the changed field. Only inspect classes reachable from AppState. */
+export function preservesStateTypes(base: string, candidate: string): boolean {
+  try {
+    let before = new Parser(base, '<base>').parse()
+    let after = new Parser(candidate, '<refinement>').parse()
+    let reachable: Set<string> = new Set<string>(['AppState'])
+    let types = (node: TypeNode): void => {
+      reachable.add(node.name)
+      for (let part of node.parts) { types(part) }
+    }
+    let pending = before.declarations.filter((d: Declaration): boolean => d instanceof ClassDeclaration) as ClassDeclaration[]
+    while (pending.length > 0) {
+      let at = pending.findIndex((c: ClassDeclaration): boolean => reachable.has(c.name))
+      if (at < 0) { break }
+      let prior = pending.splice(at, 1)[0]
+      let next = after.declarations.find((d: Declaration): boolean => d instanceof ClassDeclaration && d.name === prior.name)
+      if (!(next instanceof ClassDeclaration)) { return false }
+      for (let field of prior.fields) {
+        let kept = next.fields.find((f: FieldDeclaration): boolean => f.name === field.name)
+        if (!kept || !sameStateType(field.type, kept.type)) { return false }
+        types(field.type)
+      }
+    }
+    return true
+  } catch (_e) { return false }
+}
+
 /** The declarations Make widget writes and may replace: the widget and the card's periodic update. */
 const WIDGET_OWNED: string[] = ['widget', 'widgetRefresh']
 

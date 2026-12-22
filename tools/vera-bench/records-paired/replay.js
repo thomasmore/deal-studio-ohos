@@ -11,12 +11,14 @@ const {UI} = require('../../vera-harness/record-ui')
 const {AgentHost} = loadVera('agent/AgentHost')
 const {AgentRequest, runAgent} = loadVera('agent/VeraAgent')
 const {setRecordBench} = loadVera('RecordBench')
+const {compositionToJson, compositionFromJson} = loadVera('VeraComposition')
+const {editLayout} = loadVera('LayoutEdit')
 const rows = require('./cases.json')
 const hash = body => crypto.createHash('sha256').update(body).digest('hex')
 const read = file => fs.readFileSync(file, 'utf8')
 const put = (file, value) => fs.writeFileSync(file, JSON.stringify(value) + '\n', {flag:'wx', mode:0o600})
 const {values: opts} = parseArgs({options:{archive:{type:'string'},cache:{type:'string'},out:{type:'string'},
-  seed:{type:'string'}, arms:{type:'string',default:'BCD'},execute:{type:'boolean'},limit:{type:'string',default:'0'}}})
+  'check-edits':{type:'boolean'}, seed:{type:'string'}, arms:{type:'string',default:'D'},execute:{type:'boolean'},limit:{type:'string',default:'0'}}})
 process.umask(0o077)
 const db = new Map(), plans = new Map()
 let fresh = 0, failure = null
@@ -67,6 +69,30 @@ async function select(body) {
   db.set(key,reply)
   return reply
 }
+// Exercise every offered operation from the same unmodified base. This tests deterministic
+// compatibility, not Jev accuracy: the votes below are synthetic and never sent to a service.
+async function probeEdits(record, source) {
+  const {encodeRuntimeValue} = loadVera('VeraInterpreter')
+  const ask = 'Add a text field "Extra note"'
+  const seed = JSON.stringify(encodeRuntimeValue(new UI(source).state))
+  let questions
+  await editLayout(ask, record, source, seed, async body => {
+    questions = JSON.parse(body).questions
+    return '{}'
+  })
+  const trials = {}
+  if (!questions) return trials
+  const vote = choice => ({choice,confidence:1})
+  for (const key of Object.keys(questions['layout.change'].criteria)) {
+    if (key === 'decline') continue
+    const answers = {'layout.change':vote(key),'layout.whole':vote(key)}
+    if (questions['layout.type']) answers['layout.type'] = vote(key.startsWith('add_') ? key.slice(4) : 'none')
+    const result = await editLayout(ask, record, source, seed, async () => JSON.stringify({answers}))
+    trials[key] = result.applied ? 'opened' : result.note
+    if (result.applied) new UI(result.source).start(result.migratedState)
+  }
+  return trials
+}
 async function run(row,arm) {
   setRecordBench(arm)
   const plan = plans.get(row.id), host = new AgentHost(), calls = []
@@ -89,11 +115,22 @@ async function run(row,arm) {
   assert.equal(requested,1)
   const built = !!result?.vbc2?.length && !writer
   if (built) new UI(result.source)
-  return {id:row.id,arm,plan:hash(plan),calls,writer,built,note:result?.note,answers:result?.composed?.answers,
+  // Count lists reaching the new edit selector after a real save/load boundary, not successful edits.
+  let recipeBytes = 0, editOffered = false, editTrials
+  if (built && result.record?.layoutRecipe) {
+    const restored = compositionFromJson(compositionToJson(result.record))
+    recipeBytes = Buffer.byteLength(restored.layoutRecipe)
+    if (opts['check-edits']) editTrials = await probeEdits(restored, result.source)
+    await editLayout('Show details of a saved row.', restored, result.source, '', async () => {
+      editOffered = true
+      return '{}'
+    })
+  }
+  return {id:row.id,arm,plan:hash(plan),calls,writer,built,recipeBytes,editOffered,editTrials,note:result?.note,answers:result?.composed?.answers,
     source:built ? result.source : undefined}
 }
 async function main() {
-  assert.match(opts.arms,/^(BCD|CD|D|BC)$/)
+  assert.match(opts.arms,/^D$/)
   assert.ok(Number.isSafeInteger(Number(opts.limit)) && Number(opts.limit)>=0)
   privateDir(opts.cache); privateDir(opts.out)
   assert.equal(fs.readdirSync(opts.out).length,0,'Choose a new private result directory')

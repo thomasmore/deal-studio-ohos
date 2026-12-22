@@ -78,19 +78,19 @@ for (const label of fs.readdirSync(path.join(__dirname, 'compose'))) {
   // A choice is its option's index and typed digits are text: neither is published as a number under the input's name.
   assert.ok(!published(compositionOf('bmi')).some(x => x[2] === 'heightSquared'))
 
-  // A value named like a port number_strip reads: the section is bound to the part's figure, and the program runs.
-  const rename = text => text.split('perPerson').join('average')
-  const sketch = c.parseSketch(rename(fixture('tip', 'sketch.json')))
-  const comp = c.readComposition(rename(fixture('tip', 'jev-answer.json')), sketch, false)
-  comp.blocks.push('number_strip')
-  const source = c.assembleProgram(comp)
-  assert.match(source, /function port_average\(state: AppState\): number \{/)
-  assert.match(source, /ui\.NumberStat\("default", "Average", port_average\(state\), cur,/)
-  // A name nothing publishes keeps the section's own fallback.
-  assert.match(source, /ui\.NumberStat\("accent", "Total", 0, cur,/)
+  // An itinerary is a real consumer of the composed form's time port.
+  const sketch = c.parseSketch(JSON.stringify({title: 'Day out', inputs: [{id: 'start', label: 'Depart', kind: 'time', value: 600}]}))
+  assert.ok(sketch)
+  const comp = new c.Composition(sketch)
+  comp.inputs = sketch.inputs.slice()
+  comp.blocks.push('itinerary')
+  const {blockDefaults} = loadVera('VeraTemplateContent')
+  const plan = c.screenPlan(comp, [blockDefaults('itinerary')])
+  assert.ok(plan.components.some(x => x.spec?.kind === 'inputs' && x.spec.ports.some(q => q.name === 'start')))
+  const source = c.assembleProgram(comp, [blockDefaults('itinerary')])
+  assert.match(source, /let given: number = state\.start;/)
+  assert.match(source, /let limit: number = -1;/, 'an unbound deadline keeps its fallback')
   runs(source)
-  const plan = c.screenPlan(comp)
-  assert.ok(plan.components.some(x => x.spec && x.spec.kind === 'figures' && x.spec.ports.some(q => q.name === 'average')))
 }
 
 // A total of minutes over the list's entries is a number with its unit, not a time: 150 min, not 2:30:00 (nor 0:00 when empty).

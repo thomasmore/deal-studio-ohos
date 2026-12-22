@@ -11,8 +11,8 @@ fallbacks, not a cloud selector fallback.
 ## Boundaries
 
 - `harness/model/DecisionModel.ets` is the application's transport boundary. `AgentAppHost` calls
-  `DecisionModel.askSelector` directly for generation and component selection;
-  `VeraComposition.selectEdit` uses it directly as well.
+  `DecisionModel.askSelector` directly for generation and component selection.
+  Structural layout edits require cloud TypeSafe and skip the local selector.
 - Local takes precedence over both existing selector backends. `SettingsStore.hasSelector`
   checks actual loaded-model readiness in this mode, not presence of a TypeSafe key.
 - `harness/model/decision/LocalJev.ets` loads asynchronously, reports readiness and discards cancelled results.
@@ -59,8 +59,8 @@ ARKESTR_API_KEY="$DEEPSEEK_API_KEY" node tools/vera-harness/agent-run.js \
 
 No `TYPESAFE_API_KEY` is required. The standalone harness installs the application
 adapter (`tools/local-jev/host-selector.js`), keeping the Rust model warm. Other host
-entry points can install the same adapter, then call `DecisionModel.askSelector` or
-`VeraComposition.selectEdit`; close it when finished. The playground retains its
+entry points can install the same adapter, then call `DecisionModel.askSelector`.
+Close it when finished. The playground retains its
 persistent-worker IPC for comparisons. Both transports use Rust's same policy.
 
 For Laya on the host, build the Laya runner and archive first.

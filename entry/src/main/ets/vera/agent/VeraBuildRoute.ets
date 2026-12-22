@@ -4,9 +4,8 @@
  * from scratch, and neither does a caller: the Generate screen and the chat both show the reason. The caller turns the outcome into its
  * own state; this file decides nothing about pages.
  *
- * The agent chooses among the composer's parts and the catalogue's sections together (VeraCompose.ets's chooseSections, AgentAlign.ets),
- * so there is no second planner behind it: a separate pick of sections and a layout from the request alone (the blocks pipeline, removed)
- * used to follow the agent and was never the one that served -- none of 121 prompts, none of 22 on the merged choice.
+ * The agent chooses the composer's parts and functional layouts together (NeedsChoose.ets, VeraCompose.ets).
+ * There is no separate planner that tries to build the screen from catalogue sections alone.
  *
  * When no part of the screen can be built from what is ready, the hole widens to the whole screen: the model writes it
  * as one section against the agent's plan of it, looked up and checked the same way (AgentHole.ets), and Jev reads it

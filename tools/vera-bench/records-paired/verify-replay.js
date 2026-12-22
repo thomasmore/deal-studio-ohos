@@ -6,11 +6,26 @@ const path = require('node:path')
 const {UI} = require('../../vera-harness/record-ui')
 const dir = process.argv[2]
 const load = (id,arm) => JSON.parse(fs.readFileSync(path.join(dir,id+arm+'.json'),'utf8'))
+let tried = 0, layouts = 0
 for(const {id} of require('./cases.json')) {
-  const b=load(id,'B'), c=load(id,'C'), d=load(id,'D')
+  const d=load(id,'D')
+  if (d.editTrials) {
+    if (d.editOffered) assert.ok(Object.keys(d.editTrials).length, id+': no edit trials')
+    if (Object.keys(d.editTrials).length) layouts++
+    for (const [key,outcome] of Object.entries(d.editTrials)) {
+      tried++
+      assert.equal(outcome,'opened',id+': '+key)
+    }
+  }
+  if (!fs.existsSync(path.join(dir,id+'C.json')) && !fs.existsSync(path.join(dir,id+'B.json'))) {
+    assert.ok(d.built || d.writer,id+': incomplete')
+    continue
+  }
+  const b=load(id,'B'), c=load(id,'C')
   assert.ok(b.plan===c.plan && c.plan===d.plan,id+': mixed plans')
   assert.ok(!c.built || d.built,id+': lost a writer-free build')
 }
+if (tried) console.log('PASS synthetic edit choices: '+tried+' opened across '+layouts+' layouts')
 function open(id) {
   const app=load(id+'-descriptive','D')
   assert.ok(app.built,id)
@@ -69,4 +84,4 @@ for(const id of ['sc-01','tp-01']) {
   const {add,rows,tap}=open('ts-03');add('Late',900);add('Early',510);add('Noon',720)
   assert.deepEqual(rows(),['Early','Noon','Late']);tap('editRecord',1);add('First',480);assert.deepEqual(rows(),['First','Early','Late'])
 }
-console.log('PASS fixed outputs: all C builds preserved, repair details, workout dates and chart, transfers, directory and wishlist search, editing, stock, conversion and ordering')
+console.log('PASS fixed D outputs: repair details, workout dates and chart, transfers, directory and wishlist search, editing, stock, conversion and ordering')

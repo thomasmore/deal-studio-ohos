@@ -1,8 +1,5 @@
 /**
- * The plan of a screen: the one format both ways of planning give, and the one the program is assembled from.
- *
- * Planning is fast when Jev picks a layout of the catalogue (VeraLayouts.ets, the blocks) and slow when the model
- * sketches the screen (VeraCompose.ets's sketch). Either way the result is a ScreenPlan:
+ * ScreenPlan describes the screen assembled from a sketch or restored from a saved composition:
  *
  *   state       the named values the screen keeps: what the person sets, what is worked out, the clock, the list
  *   slots       what the screen does, each in words, with the state it reads and writes and, for something the
@@ -18,7 +15,6 @@
 import { FragmentSpec } from './VeraTemplates'
 import { NeedsPlan } from './NeedsPlan'
 import { composeFragments } from './VeraSectionCompose'
-import { findLayout } from './VeraLayouts'
 
 /** Nothing fills the slot yet; `detail` says why. */
 export const FILL_OPEN: string = 'open'
@@ -238,19 +234,7 @@ export function portNames(spec: FragmentSpec, dir: string): string[] {
   return out
 }
 
-/** The kinds the layout's slot that takes `kind` accepts: the slot naming it, else its slot for any kind; [] when none. */
-function acceptsOf(layout: string, kind: string): string[] {
-  let spec = findLayout(layout)
-  if (spec === null) { return [] }
-  for (let slot of spec.slots) { if (slot.accepts.indexOf(kind) >= 0) { return slot.accepts } }
-  for (let slot of spec.slots) { if (slot.accepts.indexOf('*') >= 0) { return slot.accepts } }
-  return []
-}
-
-/**
- * The plan of the blocks' pick: Jev's layout, one slot per section it chose, each filled by that section. `specs[i]`
- * is null for an empty place, which takes no slot. The blocks' shared state is their ports.
- */
+/** Recreate the saved order and shared ports. No new layout decision is made on load. */
 export function planFromBlocks(prompt: string, layout: string, specs: (FragmentSpec | null)[], globals: Map<string, string>,
     values: Map<string, string>[]): ScreenPlan {
   let plan = new ScreenPlan()
@@ -266,7 +250,7 @@ export function planFromBlocks(prompt: string, layout: string, specs: (FragmentS
     let slot = new PlanSlot(spec.kind + '.' + (i + 1).toString(), spec.criteria)
     slot.reads = portNames(spec, 'reads')
     slot.writes = portNames(spec, 'writes')
-    slot.accepts = acceptsOf(layout, spec.kind)
+    slot.accepts = [spec.kind]
     plan.fillWith(slot, FILL_BLOCK, i)
     plan.slots.push(slot)
     for (let port of spec.ports) {

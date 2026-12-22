@@ -2,7 +2,12 @@
 const assert=require('node:assert/strict')
 const {loadVera}=require('./source-loader'),v=loadVera('VeraCompose')
 const {UI}=require('./record-ui')
-const {readRecordLayout}=loadVera('RecordLayout')
+const {readCapabilities,RecordOptions}=loadVera('RecordLayout')
+function decode(body,numeric) {
+  const schema=new RecordOptions()
+  for(let i=0;i<numeric;i++){schema.ids.push('n'+i);schema.labels.push('Number '+i);schema.kinds.push('number')}
+  return readCapabilities(body,schema,1,false,false)
+}
 const reply=(layout,op,need,confidence=1)=>JSON.stringify({answers:{'record.layout':{choice:layout,confidence},'row.operation':{choice:op,confidence},'row.total':{choice:'sum',confidence},'record.need.0':{choice:need,confidence},'record.need.1':{choice:'total',confidence}}})
 function candidate(){
   const s=new v.Sketch();s.title='Test';s.list=new v.SketchList();s.list.label='Rows'
@@ -36,9 +41,9 @@ async function test(layout,op,need){
   enter('Bad','invalid','2');assert.ok(!ui.nodes.some(n=>n.action==='addEntry'&&n.enabled));check(10,15)
 }
 async function main(){
-  for(const body of ['','{}',reply('computed','bogus','result'),reply('none','multiply','total')])assert.equal(readRecordLayout(body,2,1,false),null)
-  assert.equal(readRecordLayout(reply('computed','add','total'),1,1,false),null)
-  assert.equal(readRecordLayout(reply('editable','add','total',0),2,1,false),null)
+  for(const body of ['','{}',reply('computed','bogus','result'),reply('none','multiply','total')])assert.equal(decode(body,2),null)
+  assert.equal(decode(reply('computed','add','total'),1),null)
+  assert.equal(decode(reply('editable','add','total',0),2),null)
   const comp=candidate();bind(comp,'');assert.equal(comp.recordLayout,null);assert.deepEqual(comp.custom,comp.sketch.other)
   const unit=candidate()
   unit.inputs.push(Object.assign(new v.SketchInput(),{id:'kg',kind:'text',label:'Unit'}))

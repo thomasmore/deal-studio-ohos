@@ -40,6 +40,19 @@ An intermediate directory compiled with a placeholder count and no search contro
 search field, returned rows and count, not just compilation. Independent review also found incorrect undo after
 reordering and an excessive number of VM steps on large groups. Regression tests cover both fixes.
 
+## Structural edit checks
+
+After removing the B and C routes, offline replay produced the same 14 writer free programs, byte for byte.
+The remaining 26 plans reached the writer. Of the 14, ten stored an editable list plan. The other four did not.
+
+Add `--check-edits` to the replay command below to try each offered choice on an independent copy of the original
+program with its initial state. The first run opened 174 of 180 variants. Adding search to the equal settlement
+view caused six compiler failures because both loops declared `recAt`. After separating those names, all 180
+compiled, ran and reopened. These are synthetic votes, not measurements of Jev accuracy, cost or phone speed.
+
+`layout-edit-check.js` exercises five edits in sequence on populated rows and a custom section. The state and
+persistence checks cover old rows, drafts, undo, incompatible changes, saving, reopening and source fallback.
+
 ## Limits and compatibility
 
 * Only a user record's existing fields can be grouped, searched, adjusted or ranked. A calculated row supports
@@ -48,7 +61,8 @@ reordering and an excessive number of VM steps on large groups. Regression tests
   paging, removal and undo. The summary is unavailable until the list is within the limit. No rows are truncated.
 * The settlement view handles equal shares rounded in cents, not arbitrary weighted shares. The user must enter
   each participant by name, including people who paid zero.
-* The host keeps tested specialized renderers and the old composition reader. It does not convert saved projects.
+* The host retains 19 specialized renderers. It does not convert saved projects. Programs with retired kinds
+  still run from their saved bytecode. Refinement uses source when it cannot reconstruct a saved composition.
   Not every old block has a direct equivalent. In particular, specialized schedules, reading thresholds and reward
   ledgers that do not fit the generic capabilities are writer work. Personal records cannot be filled with examples.
 * A full phone run needs the App creation home and a fresh output directory. See `docs/record-benchmark.md`.
@@ -56,6 +70,7 @@ reordering and an excessive number of VM steps on large groups. Regression tests
 ## Reproduction
 
 Use `VERA_TYPESCRIPT_PATH` and private directories outside the checkout. The archive is the original compact B run.
+Current builds support only D. To repeat the historical comparison use revision `d3b2b9f` with `--arms BCD`.
 The seed journal contains later exact requests and replies. The cache holds additional unified selection requests.
 A new output directory is required. With missing replies the command stops offline. Only `--execute --limit N`
 permits up to N fresh TypeSafe requests with `TYPESAFE_API_KEY`. An uncertain submission is never repeated.
@@ -66,7 +81,7 @@ work=$base/unified-3Dir3W
 runner=tools/vera-bench/records-paired
 out=$(mktemp -d "$work/replay-XXXXXX")
 node "$runner/replay.js" --archive "$base/needs-only-KBYCPJ" \
-  --seed "$base/records-priorities-yEJdXI/journal" --cache "$work/cache" --out "$out" --arms BCD
+  --seed "$base/records-priorities-yEJdXI/journal" --cache "$work/cache" --out "$out" --arms D
 node "$runner/verify-replay.js" "$out"
 ```
 

@@ -61,7 +61,7 @@ export class Version {
   parentVersionId: string = ''
   /**
    * How the version came about when it began as a composed template: the section kinds Jev chose,
-   * comma-separated ("record_log,bar_chart"), with "+model" appended when the model then rewrote
+   * comma-separated ("note,bar_chart"), with "+model" appended when the model then rewrote
    * it. Empty for a program written from scratch and for versions saved before this was kept.
    */
   origin: string = ''
@@ -70,6 +70,8 @@ export class Version {
    * model has not rewritten: what a structural edit rebuilds the program from. Empty otherwise.
    */
   composition: string = ''
+  /** Keep protecting record data after source refinement invalidates the layout recipe. */
+  preserveLayoutState: boolean = false
   metrics: VersionMetrics | null = null
   createdAt: number = 0
 }
@@ -337,8 +339,8 @@ export class ProjectStore {
     return this.projectDir(projectId) + '/' + versionId + '.json'
   }
 
-  loadState(projectId: string, versionId: string, stamp: string, maxBytes: number = 0): Promise<string> {
-    return this.stateMigration().loadState(projectId, versionId, stamp, maxBytes)
+  loadState(projectId: string, versionId: string, stamp: string, maxBytes: number = 0, strict: boolean = false): Promise<string> {
+    return this.stateMigration().loadState(projectId, versionId, stamp, maxBytes, strict)
   }
 
   clearState(projectId: string, versionId: string): Promise<void> {
@@ -497,10 +499,11 @@ export class ProjectStore {
   createVersion(projectId: string, source: string, vbc2: string, note: string,
       prompt: string = '', origin: string = '', composition: string = '',
       lastPrompt: string = '', parentVersionId: string = '', metrics: VersionMetrics | null = null,
-      initialState: string = '', initialStamp: string = ''): Promise<Version> {
+      initialState: string = '', initialStamp: string = '', preserveLayoutState: boolean = false): Promise<Version> {
     return this.stateMigration().createVersion({ projectId: projectId, source: source, vbc2: vbc2, note: note,
       prompt: prompt, origin: origin, composition: composition, lastPrompt: lastPrompt,
-      parentVersionId: parentVersionId, metrics: metrics, initialState: initialState, initialStamp: initialStamp })
+      parentVersionId: parentVersionId, metrics: metrics, initialState: initialState, initialStamp: initialStamp,
+      preserveLayoutState: preserveLayoutState })
   }
 
   private requireNewVersion(projectId: string, versionId: string): void {
@@ -526,6 +529,7 @@ export class ProjectStore {
     v.parentVersionId = input.parentVersionId || ''
     v.origin = input.origin || ''
     v.composition = input.composition || ''
+    v.preserveLayoutState = input.preserveLayoutState === true
     v.metrics = input.metrics || null
     v.createdAt = Date.now()
     return v
@@ -545,6 +549,7 @@ export class ProjectStore {
     obj['parentVersionId'] = v.parentVersionId
     obj['origin'] = v.origin
     obj['composition'] = v.composition
+    if (v.preserveLayoutState) { obj['preserveLayoutState'] = true }
     if (v.metrics !== null) { obj['metrics'] = v.metrics }
     obj['createdAt'] = v.createdAt
     let previous = this.captureLiveVersion(v.projectId)
@@ -663,6 +668,7 @@ export class ProjectStore {
       v.parentVersionId = (obj['parentVersionId'] as string) || ''
       v.origin = (obj['origin'] as string) || ''
       v.composition = (obj['composition'] as string) || ''
+      v.preserveLayoutState = obj['preserveLayoutState'] === true
       v.metrics = this.parseMetrics(obj['metrics'])
       v.createdAt = obj['createdAt'] as number
       return v

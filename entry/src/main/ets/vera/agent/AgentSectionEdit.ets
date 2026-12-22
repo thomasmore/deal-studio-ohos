@@ -98,6 +98,7 @@ export async function editSection(c: Composition, change: string, prompt: string
 }
 export async function resumeSectionEdit(prepared: PreparedSectionEdit, host: AgentHost): Promise<SectionEdit | null> {
   let c = new Composition()
+  c.layoutRecipe = prepared.composition.layoutRecipe ?? ''
   c.layout = prepared.composition.layout
   c.prompt = prepared.composition.prompt
   c.globals = prepared.composition.globals

@@ -4,7 +4,7 @@
 // if any fails, so a single broken block is still identifiable.
 const {
   assert, fragments, specOf, values, build, buildFromMaps, walk, nodes, texts, text, act, num, str, bool,
-  composeProgram, composeFragments, bindPorts, expandListRows, compileVeraSource,
+  composeProgram, composeFragments, expandListRows, compileVeraSource,
   VirtualMachine, deserializeVbc2, UiHostEnvironment, decodeVeraUi, globals,
   FragmentSpec, StateFieldSpec, PortSpec,
 } = require('./template-fixture')
@@ -81,222 +81,6 @@ function dueItems() {
   }
 }
 
-function readingStatus() {
-  const FEVER = [['38', 'Normal', 'success', 'Keep an eye on it.'], ['39', 'Fever', 'warning', 'Fluids and light clothes.'],
-    ['0', 'High fever', 'danger', 'Call a doctor.']]
-  const C = {reading_label: 'Temperature', unit: '°C', unit_suffix: ' °C', decimals: '1'}
-  function readingBuild(content = {}, bands = FEVER) {
-    const spec = specOf('reading_status')
-    const over = {}
-    spec.contentFields.forEach(c => { if (content[c.key] !== undefined) over[c.token] = content[c.key] })
-    return build('reading_status', {reading_status: over}, {reading_status: bands}, {smoke: true})
-  }
-  const big = (h, st) => { const t = nodes(h, st).find(n => n.kind === 'text' && n.style === 'display'); return t ? t.text : null }
-  const status = (h, st) => { const card = nodes(h, st).find(n => n.kind === 'card'); if (!card) return null; let b = null; walk(card, n => { if (n.kind === 'badge') b = [n.text, n.style] }); return [card.style].concat(b) }
-  const add = (h, st, typed) => h.vm.execute('addReading1', [h.vm.execute('setReadingDraft1', [st, str(typed)]), num(0)])
-  {
-    const h = readingBuild(Object.assign({first_reading: '37.5'}, C))
-    const st = h.vm.execute('init')
-    assert.equal(big(h, st), '37.5 °C')
-    assert.deepEqual(status(h, st), ['success', 'Normal', 'success'])
-    assert.ok(texts(h, st).includes('Keep an eye on it.'))
-    assert.ok(texts(h, st).includes('Temperature (°C)'), 'the form names the unit')
-    const guide = nodes(h, st).filter(n => n.kind === 'listitem' && ['Normal', 'Fever', 'High fever'].includes(n.text))
-    assert.deepEqual(guide.map(n => n.value), ['Under 38.0 °C', '38.0 °C to 39.0 °C', '39.0 °C or more'])
-    assert.equal(nodes(h, st).filter(n => n.kind === 'sparkline').length, 0, 'one reading: no line yet')
-  }
-  {
-    const h = readingBuild(Object.assign({first_reading: ''}, C))
-    let st = h.vm.execute('init')
-    assert.equal(big(h, st), null)
-    assert.ok(texts(h, st).includes('Add a reading to see what it means.'))
-    assert.ok(!nodes(h, st).some(n => n.kind === 'emptystate'), 'no empty-state block')
-    assert.equal(JSON.stringify(add(h, st, 'abc')), JSON.stringify(h.vm.execute('setReadingDraft1', [st, str('abc')])))
-    st = add(h, st, '38.4')
-    assert.equal(big(h, st), '38.4 °C')
-    assert.deepEqual(status(h, st), ['warning', 'Fever', 'warning'])
-    assert.equal(h.vm.execute('statusLevel1', [st]).value, 1)
-    st = add(h, st, '39.2')
-    assert.deepEqual(status(h, st), ['danger', 'High fever', 'danger'])
-    assert.equal(h.vm.execute('statusLevel1', [st]).value, 2)
-    assert.equal(h.vm.execute('latest1', [st]).value, 39.2)
-    const line = nodes(h, st).find(n => n.kind === 'sparkline')
-    assert.ok(line, 'two readings: a line')
-    const rows = nodes(h, st).filter(n => n.kind === 'listitem' && /°C$/.test(n.text))
-    assert.deepEqual(rows.map(n => [n.text, n.value]), [['39.2 °C', 'High fever'], ['38.4 °C', 'Fever']])
-    st = h.vm.execute('removeReading1', [st, num(1)])
-    assert.deepEqual(status(h, st), ['warning', 'Fever', 'warning'])
-    assert.equal(nodes(h, st).filter(n => n.kind === 'sparkline').length, 0)
-    st = add(h, st, '36.9')
-    assert.deepEqual(status(h, st), ['success', 'Normal', 'success'])
-    assert.equal(h.vm.execute('statusLevel1', [st]).value, 0)
-  }
-  {
-    const h = readingBuild({reading_label: 'Pulse', unit: 'bpm', unit_suffix: ' bpm', decimals: '0', first_reading: '62'},
-      [['70', 'Low', 'warning', 'Sit and rest.'], ['100', 'Normal', 'success', 'All fine.'], ['0', 'High', 'danger', 'Call a doctor.']])
-    let st = h.vm.execute('init')
-    assert.equal(big(h, st), '62 bpm')
-    assert.deepEqual(status(h, st), ['warning', 'Low', 'warning'])
-    st = add(h, st, '120')
-    assert.deepEqual(status(h, st), ['danger', 'High', 'danger'])
-  }
-  {
-    const spec = specOf('reading_status')
-    assert.deepEqual(spec.ports.map(p => p.dir + ' ' + p.name), ['writes latest', 'writes status_level', 'writes count'])
-    assert.ok(spec.owns.length > 0)
-  }
-}
-
-function doseSchedule() {
-  const RealDate = Date
-  let now = new RealDate(2026, 10, 3, 7, 0, 0)
-  global.Date = class extends RealDate { constructor(...a) { if (a.length === 0) { super(now.getTime()) } else { super(...a) } } }
-  const at = (h, m, dayShift = 0) => { now = new RealDate(2026, 10, 3 + dayShift, h, m, 0) }
-  const DOSES = [['Vitamin D', '08:00', 'with food'], ['Iron', '20:30', ''], ['Bad time', '99:99', '']]
-  const doseBuild = (calendar, doses = DOSES) => build('dose_schedule', {dose_schedule: {__CALENDAR_IDX__: calendar}}, {dose_schedule: doses})
-  const row = (h, st, name) => nodes(h, st).find(n => n.kind === 'listitem' && n.text === name)
-  try {
-    const h = doseBuild('false')
-    at(7, 0)
-    let st = h.vm.execute('init')
-    let t = text(h, st)
-    assert.match(t, /0 of 3 taken today/); assert.match(t, /Vitamin D\|08:00 - with food/); assert.match(t, /Iron\|20:30/)
-    assert.match(t, /Bad time\|08:00/, 'a time that is not a time of day falls back to 08:00')
-    assert.match(t, /0 days\|Streak/)
-    at(9, 0)
-    assert.equal(row(h, st, 'Vitamin D').style, 'warning'); assert.match(text(h, st), /Due 08:00 - late/)
-    assert.equal(row(h, st, 'Iron').style, 'default')
-    st = act(h, 'takeDose1', st, num(0)).st
-    assert.equal(row(h, st, 'Vitamin D').style, 'success'); assert.equal(row(h, st, 'Vitamin D').value, 'Taken 09:00')
-    assert.match(text(h, st), /1 of 3 taken today/); assert.match(text(h, st), /Undo/)
-    st = act(h, 'takeDose1', st, num(0)).st
-    assert.match(text(h, st), /0 of 3 taken today/); assert.equal(row(h, st, 'Vitamin D').style, 'warning')
-    st = act(h, 'removeDose1', st, num(2)).st
-    assert.doesNotMatch(text(h, st), /Bad time/)
-    st = act(h, 'takeDose1', st, num(0)).st; at(21, 0); st = act(h, 'takeDose1', st, num(1)).st
-    assert.match(text(h, st), /2 of 2 taken today/); assert.match(text(h, st), /1 day\|Streak/)
-    assert.equal(nodes(h, st).find(n => n.kind === 'progress').style, 'success')
-    let undone = act(h, 'takeDose1', st, num(1)).st
-    assert.match(text(h, undone), /0 days\|Streak/)
-    assert.match(text(h, act(h, 'takeDose1', undone, num(1)).st), /1 day\|Streak/)
-    at(7, 0, 1)
-    assert.match(text(h, st), /0 of 2 taken today/); assert.match(text(h, st), /1 day\|Streak/)
-    st = act(h, 'takeDose1', st, num(0)).st; st = act(h, 'takeDose1', st, num(1)).st
-    assert.match(text(h, st), /2 days\|Streak/)
-    at(7, 0, 3)
-    assert.match(text(h, st), /0 days\|Streak/)
-    st = act(h, 'takeDose1', st, num(0)).st; st = act(h, 'takeDose1', st, num(1)).st
-    assert.match(text(h, st), /1 day\|Streak/)
-    assert.equal(text(h, act(h, 'addDose1', st, num(0)).st), text(h, st), 'no name adds nothing')
-    let s2 = act(h, 'setDoseName1', st, str('Omega 3')).st; s2 = act(h, 'setDoseTime1', s2, num(13 * 60 + 15)).st
-    s2 = act(h, 'addDose1', s2, num(0)).st
-    assert.match(text(h, s2), /Omega 3\|13:15/); assert.match(text(h, s2), /2 of 3 taken today/)
-    {
-      const e = doseBuild('false', [])
-      const s = e.vm.execute('init')
-      assert.match(text(e, s), /No doses yet/); assert.ok(!nodes(e, s).some(n => n.kind === 'emptystate'))
-    }
-    {
-      at(7, 0)
-      const c = doseBuild('true', [['Vitamin D', '08:00', '']])
-      let s = c.vm.execute('init')
-      let r = act(c, 'calendarDose1', s, num(0))
-      assert.equal(r.effects.length, 1); assert.equal(r.effects[0].rawTarget, 'CalendarKit.Calendar.addEvent'); assert.equal(r.effects[0].resultHandler, 'onDoseAdded1')
-      assert.deepEqual(Object.fromEntries(r.effects[0].values), {title: 'Take Vitamin D', hour: '8', minute: '0', durationMinutes: '15', remindBefore: '0',
-        repeat: 'daily', description: 'Daily dose'})
-      assert.match(text(c, r.st), /sending to calendar/)
-      assert.equal(act(c, 'calendarDose1', r.st, num(0)).effects.length, 0, 'one call at a time')
-      s = act(c, 'onDoseAdded1', r.st, str('777')).st
-      assert.match(text(c, s), /in calendar/)
-      assert.equal(act(c, 'calendarDose1', s, num(0)).effects.length, 0, 'already in the calendar')
-      let s3 = act(c, 'setDoseName1', s, str('Iron')).st
-      r = act(c, 'addDose1', s3, num(0)); assert.equal(r.effects.length, 1); assert.equal(r.effects[0].values.get('hour'), '8')
-      s3 = act(c, 'onDoseAdded1', r.st, str('declined code=201')).st
-      assert.match(text(c, s3), /Iron\|08:00 - not in calendar/); assert.match(text(c, s3), /The calendar said no\|declined code=201/)
-      r = act(c, 'removeDose1', s3, num(0))
-      assert.equal(r.effects[0].rawTarget, 'CalendarKit.Calendar.deleteEvents'); assert.deepEqual(Object.fromEntries(r.effects[0].values), {ids: '777'})
-    }
-    {
-      const o = doseBuild('false', [['A', '08:00', '']])
-      const s = o.vm.execute('init')
-      assert.ok(!nodes(o, s).some(n => n.kind === 'iconbutton' && n.icon === 'calendar'))
-      let s4 = act(o, 'setDoseName1', s, str('B')).st
-      assert.equal(act(o, 'addDose1', s4, num(0)).effects.length, 0)
-    }
-    assert.deepEqual(specOf('dose_schedule').ports.map(p => p.name), ['taken_today', 'doses', 'streak'])
-    buildFromMaps(['dose_schedule', 'dose_schedule'], [
-      values('dose_schedule', {__CALENDAR_IDX__: 'true'}, DOSES),
-      values('dose_schedule', {__CALENDAR_IDX__: 'false'}, DOSES),
-    ])
-  } finally {
-    global.Date = RealDate
-  }
-}
-
-function quickLog() {
-  const RealDate = Date
-  let now = new RealDate(2026, 10, 3, 9, 0, 0)
-  global.Date = class extends RealDate { constructor(...a) { if (a.length === 0) { super(now.getTime()) } else { super(...a) } } }
-  const at = (h, m, dayShift = 0) => { now = new RealDate(2026, 10, 3 + dayShift, h, m, 0) }
-  const water = {__BUTTON_IDX__: 'Add a glass', __AMOUNT_IDX__: '250', __UNIT_IDX__: 'ml', __GOAL_IDX__: '2000', __COUNT_LABEL_IDX__: 'Glasses'}
-  const quickBuild = (over = {}, presets = undefined) => build('quick_log', {quick_log: over}, {quick_log: presets})
-  try {
-    const h = quickBuild(water)
-    let st = h.vm.execute('init')
-    let t = text(h, st)
-    assert.match(t, /0 of 2,?000 ml/); assert.match(t, /0\|Glasses\|today/); assert.match(t, /nothing yet today/)
-    assert.ok(nodes(h, st).some(n => n.kind === 'progressring'), 'a ring toward the goal')
-    assert.ok(!nodes(h, st).some(n => n.kind === 'emptystate'), 'no empty state: the ring and the count say 0')
-    assert.doesNotMatch(t, /Undo/, 'nothing to undo yet')
-    const kinds = nodes(h, st).map(n => n.kind + ':' + (n.label || n.text || ''))
-    assert.ok(kinds.findIndex(k => k.includes('Add a glass')) < kinds.findIndex(k => k.includes('Amount per tap (ml)')), 'button before settings')
-    assert.ok(kinds.findIndex(k => k.includes('Daily goal (ml, 0 for none)')) > 0)
-    at(9, 0); st = act(h, 'addTap1', st, num(0)).st
-    at(9, 30); st = act(h, 'addTap1', st, num(0)).st
-    at(10, 10); st = act(h, 'addTap1', st, num(0)).st
-    at(10, 40); t = text(h, st)
-    assert.match(t, /750 of 2,?000 ml/); assert.match(t, /3\|Glasses\|today/); assert.match(t, /30 min ago\|Last/)
-    assert.match(t, /250 ml\|10:10.*250 ml\|09:30.*250 ml\|09:00/, 'newest first')
-    assert.match(t, /Undo/)
-    at(12, 0); assert.match(text(h, st), /1 h 50 min ago\|Last/)
-    st = act(h, 'undoTap1', st, num(0)).st; t = text(h, st)
-    assert.match(t, /500 of 2,?000 ml/); assert.doesNotMatch(t, /10:10/)
-    st = act(h, 'removeTap1', st, num(0)).st; t = text(h, st)
-    assert.match(t, /250 of 2,?000 ml/); assert.doesNotMatch(t, /09:00/); assert.match(t, /09:30/)
-    assert.equal(text(h, act(h, 'removeTap1', st, num(9)).st), t, 'an index outside the list does nothing')
-    st = act(h, 'setTapAmount1', st, str('330')).st; st = act(h, 'addTap1', st, num(0)).st
-    assert.match(text(h, st), /580 of 2,?000 ml/)
-    st = act(h, 'setTapGoal1', st, str('500')).st; assert.ok(nodes(h, st).some(n => n.kind === 'progressring' && n.style === 'success'), 'goal reached')
-    st = act(h, 'setTapAmount1', st, str('nonsense')).st; st = act(h, 'addTap1', st, num(0)).st
-    assert.match(text(h, st), /581 of 500 ml/, 'an amount that is not a number counts 1')
-    at(8, 0, 1); t = text(h, st)
-    assert.match(t, /0 of 500 ml/); assert.match(t, /0\|Glasses\|today/); assert.match(t, /Yesterday: 3, 581 ml/); assert.doesNotMatch(t, /Undo/)
-    assert.equal(text(h, act(h, 'undoTap1', st, num(0)).st), t, 'undo on a new day before any tap changes nothing')
-    {
-      at(9, 0)
-      const n = quickBuild({__BUTTON_IDX__: 'Log a nappy', __AMOUNT_IDX__: '1', __UNIT_IDX__: '', __GOAL_IDX__: '0', __COUNT_LABEL_IDX__: 'Nappies', __ENTRY_WORD_IDX__: 'Nappy change'})
-      let s = n.vm.execute('init'); s = act(n, 'addTap1', s, num(0)).st; s = act(n, 'addTap1', s, num(0)).st
-      const tt = text(n, s)
-      assert.ok(!nodes(n, s).some(x => x.kind === 'progressring'), 'no goal: no ring')
-      assert.match(tt, /2\|Nappies\|today/); assert.match(tt, /Nappy change\|09:00/); assert.doesNotMatch(tt, /Amount per tap/)
-    }
-    {
-      at(9, 0)
-      const p = quickBuild(water, [['Small', '150'], ['Large', '500']])
-      let s = p.vm.execute('init')
-      assert.match(text(p, s), /Add a glass\|.*Small.*Large/)
-      s = act(p, 'addPreset1', s, num(1)).st; s = act(p, 'addPreset1', s, num(0)).st; s = act(p, 'addPreset1', s, num(7)).st
-      assert.match(text(p, s), /650 of 2,?000 ml/)
-    }
-    {
-      const ports = specOf('quick_log').ports.map(p => p.name)
-      assert.deepEqual(ports, ['today_total', 'today_count', 'goal'])
-    }
-    buildFromMaps(['quick_log', 'quick_log'], [values('quick_log', water), values('quick_log', {})])
-  } finally {
-    global.Date = RealDate
-  }
-}
 
 function itinerary() {
   const STOPS = [['The Bund', '90', '31.2397', '121.4900'], ['Yu Garden', '75', '31.2270', '121.4920'], ['Nanjing Road', '60', '310', 'abc']]
@@ -325,16 +109,15 @@ function itinerary() {
     assert.match(out, /name: "C", minutes: 60, latitude: "31", longitude: ""/)
   }
 
-  const h = buildAll(['itinerary', 'progress_line'], ON)
+  const h = buildAll(['itinerary'], ON)
   let st = h.vm.execute('init')
   let s = shown(h, st)
   assert.match(s, /09:00 - 10:30 \| 90 min(?!.*31\.2397)/); assert.match(s, /10:45 - 12:00 \| 75 min/); assert.match(s, /12:15 - 13:15 \| 60 min/)
-  assert.match(s, /0 of 3/, 'progress_line reads done and total')
-  assert.deepEqual(bindPorts(['itinerary', 'progress_line'])[1].get('__PORT_done__'), 'reachedCount1(state)')
-
-  st = act(h, 'toggleStop1', st, num(0)).st; assert.match(shown(h, st), /1 of 3/)
-  st = act(h, 'toggleStop1', st, num(1)).st; assert.match(shown(h, st), /2 of 3/)
-  st = act(h, 'toggleStop1', st, num(1)).st; assert.match(shown(h, st), /1 of 3/)
+  const reached = () => h.vm.execute('reachedCount1', [st]).value
+  assert.equal(reached(), 0)
+  st = act(h, 'toggleStop1', st, num(0)).st; assert.equal(reached(), 1)
+  st = act(h, 'toggleStop1', st, num(1)).st; assert.equal(reached(), 2)
+  st = act(h, 'toggleStop1', st, num(1)).st; assert.equal(reached(), 1)
 
   let r = act(h, 'navigate1', st, num(1))
   assert.equal(r.effects.length, 1); let e = r.effects[0]
@@ -381,7 +164,7 @@ function itinerary() {
     assert.equal(ev.values.has('srcLocation.latitude'), false); assert.equal(ev.values.get('srcLocation.locationName'), 'Pudong Airport')
  }
  {
-    const both = buildAll(['checklist', 'progress_line'])
+    const both = buildAll(['checklist'])
     const b = both.vm.execute('init')
     assert.match(shown(both, b), /0 of 3/)
     assert.match(shown(both, act(both, 'toggle1', b, num(0)).st), /1 of 3/)
@@ -519,12 +302,10 @@ function reminders() {
   assert.equal(shown(h, act(h, 'onAdded1', h.vm.execute('init'), str('7')).st), shown(h, h.vm.execute('init')))
 
   {
-    const g = buildAll(['reminders', 'progress_line'], {[CAL]: 'true'})
-    assert.deepEqual([bindPorts(['reminders', 'progress_line'])[1].get('__PORT_done__'), bindPorts(['reminders', 'progress_line'])[1].get('__PORT_total__')],
-      ['scheduledCount1(state)', 'state.reminders1.length()'])
+    const g = buildAll(['reminders'], {[CAL]: 'true'})
     let s = fill(g, g.vm.execute('init'), 'A', 7, 0, true); s = act(g, 'addReminder1', s, num(0)).st; s = act(g, 'onAdded1', s, str('1')).st
     s = fill(g, s, 'B', 9, 0, true); s = act(g, 'addReminder1', s, num(0)).st
-    assert.match(shown(g, s), /1 of 2/, 'one scheduled of two')
+    assert.equal(g.vm.execute('scheduledCount1', [s]).value, 1, 'one scheduled of two')
  }
 
   const rm = act(h, 'removeReminder1', st, num(0))
@@ -552,194 +333,6 @@ function reminders() {
   compileVeraSource(composeProgram(['reminders', 'reminders'], globals, [valuesFor('reminders'), valuesFor('reminders')]))
 }
 
-function ledger() {
-  const ALL = ['record_log', 'number_strip', 'breakdown_table', 'series_chart', 'settle_up']
-  const names = ['Anna', 'Ben', 'Carol', 'Dan']
-
-  function valuesFor(kind, over = {}) {
-    const spec = specOf(kind), m = new Map()
-    spec.slots.forEach(s => m.set(s.token, s.values[0]))
-    spec.contentFields.forEach(c => m.set(c.token, c.token === '__CURRENCY_IDX__' ? '$' : c.fallback))
-    spec.listFields.forEach(l => m.set(l.token, kind === 'record_log' && over.labels !== undefined
-      ? over.labels.map(n => '"' + n + '"').join(', ') : expandListRows(undefined, l).text))
-    return m
-  }
-  const buildAll = (kinds, over = {}) => buildFromMaps(kinds, kinds.map(k => valuesFor(k, over)))
-  const view = (h, st) => decodeVeraUi(h.vm.execute('view', [st]))[0]
-  const strings = (h, st) => {
-    const out = []
-    walk(view(h, st), n => { out.push(n.text, n.label, n.value, ...(n.options || [])) })
-    return out.filter(Boolean)
-  }
-  const nums = (h, st) => { const out = []; walk(view(h, st), n => { if (n.kind === 'numberstat') out.push(n.numberValue) }); return out }
-  const series = (h, st) => { let s = null; walk(view(h, st), n => { if (n.kind === 'sparkline') s = n }); return s }
-
-  {
-    const h = buildAll(ALL, {labels: names})
-    let st = h.vm.execute('init')
-    assert.deepEqual(nums(h, st), [0, 0]); assert.match(strings(h, st).join('|'), /All settled up/)
-    const add = (who, amount, note = '') => {
-      st = h.vm.execute('setWho1', [st, num(who)]); st = h.vm.execute('setAmount1', [st, str(amount)])
-      st = h.vm.execute('setNote1', [st, str(note)]); st = h.vm.execute('addRecord1', [st, num(0)])
-    }
-    add(0, '120', 'dinner'); add(2, '60', 'taxi')
-    assert.deepEqual(nums(h, st), [180, 45], 'total and average')
-    assert.deepEqual(Array.from(series(h, st).series), [120, 0, 60, 0]); assert.deepEqual(Array.from(series(h, st).categories), names)
-    const s = strings(h, st).join('|')
-    assert.match(s, /Ben pays Anna/); assert.match(s, /Dan pays Anna/); assert.match(s, /Dan pays Carol/)
-    assert.doesNotMatch(s, /Anna pays|Carol pays|Ben pays Carol/)
-    assert.match(s, /\+\$75\.00/); assert.match(s, /-\$45\.00/); assert.match(s, /\+\$15\.00/)
-    assert.match(s, /\$45\.00/); assert.match(s, /dinner/); assert.match(s, /taxi/)
-    let paid = 0; walk(view(h, st), n => { if (/ pays /.test(n.text || '')) paid += parseFloat(n.value.replace('$', '')) })
-    assert.equal(paid, 90, 'creditors are owed 75 + 15')
-    add(1, '10.10'); add(1, '5.05')
-    assert.deepEqual(nums(h, st), [195.15, 48.79]); assert.equal(Array.from(series(h, st).series)[1], 15.15)
-    const before = JSON.stringify([nums(h, st), Array.from(series(h, st).series)])
-    add(1, ''); add(1, '0'); add(1, 'abc')
-    assert.equal(JSON.stringify([nums(h, st), Array.from(series(h, st).series)]), before, 'blank, zero and text amounts are ignored')
-    st = h.vm.execute('removeLastRecord1', [st, num(0)])
-    assert.deepEqual(nums(h, st), [190.1, 47.53])
-    st = h.vm.execute('clearRecords1', [st, num(0)])
-    assert.deepEqual(nums(h, st), [0, 0]); assert.match(strings(h, st).join('|'), /All settled up/)
-    st = h.vm.execute('clearRecords1', [st, num(0)])   // clearing nothing is fine
-  }
-
-  {
-    const vals = ALL.map(k => valuesFor(k, {labels: names}))
-    vals[1].set('__SHOW_COUNT_IDX__', 'true'); vals[3].set('__USE_BALANCES_IDX__', 'true')
-    const h = buildFromMaps(ALL, vals)
-    let st = h.vm.execute('init')
-    st = h.vm.execute('setAmount1', [st, str('100')]); st = h.vm.execute('addRecord1', [st, num(0)])
-    assert.deepEqual(nums(h, st), [100, 25, 1], 'count shown')
-    assert.deepEqual(Array.from(series(h, st).series), [75, -25, -25, -25], 'balances, negative bars included')
-  }
-
-  {
-    const vals = ALL.map(k => valuesFor(k, {labels: names}))
-    vals[3].set('__USE_BALANCES_IDX__', 'true')
-    const h = buildFromMaps(ALL, vals)
-    let st = h.vm.execute('init')
-    st = h.vm.execute('setAmount1', [st, str('120.50')]); st = h.vm.execute('addRecord1', [st, num(0)])
-    const bals = Array.from(series(h, st).series)
-    assert.deepEqual(bals, [90.37, -30.13, -30.12, -30.12]); assert.equal(Math.round(bals.reduce((a, b) => a + b, 0) * 100), 0, 'sum is zero')
-    let paid = 0; walk(view(h, st), n => { if (/ pays /.test(n.text || '')) paid += Math.round(parseFloat(n.value.replace('$', '')) * 100) })
-    assert.equal(paid, 9037, 'the transfers settle exactly')
-  }
-
-  {
-    const h = buildAll(ALL, {labels: []})
-    const st = h.vm.execute('init'); assert.deepEqual(nums(h, st), [0, 0]); view(h, st)
-    for (const k of ALL.slice(1)) { const alone = buildAll([k]); view(alone, alone.vm.execute('init')) }
-  }
-
-  {
-    const h = buildAll(['record_log', 'breakdown_table'], {labels: ['Red', 'Blue']})
-    let st = h.vm.execute('init')
-    st = h.vm.execute('setWho1', [st, num(1)]); st = h.vm.execute('setAmount1', [st, str('7')]); st = h.vm.execute('addRecord1', [st, num(0)])
-    const s = strings(h, st).join('|')
-    assert.match(s, /Blue/); assert.match(s, /\$7\.00/)
-  }
-  {
-    const {readLogInCharts} = require('./source-loader').loadVera('VeraCompose')
-    const comp = {blocks: ['bar_chart', 'record_log'], readyKinds: ['bar_chart'], dropped: []}
-    readLogInCharts(comp)
-    assert.deepEqual(comp.blocks, ['series_chart', 'record_log'])
-    assert.deepEqual(comp.readyKinds, ['series_chart'])
-    const table = {blocks: ['data_table', 'bar_chart', 'record_log'], readyKinds: ['data_table', 'bar_chart'], dropped: []}
-    readLogInCharts(table)
-    assert.deepEqual(table.blocks, ['breakdown_table', 'series_chart', 'record_log'])
-    const alone = {blocks: ['bar_chart'], readyKinds: ['bar_chart'], dropped: []}
-    readLogInCharts(alone)
-    assert.deepEqual(alone.blocks, ['bar_chart'], 'with no log on the screen the chart draws what is written for it')
-  }
-  {
-    const h = buildAll(['record_log', 'series_chart'])
-    let st = h.vm.execute('init')
-    const kinds = []; walk(view(h, st), n => kinds.push(n.kind))
-    assert.ok(!kinds.includes('sparkline'), 'no chart of zeros')
-    assert.match(strings(h, st).join('|'), /the bars appear once something is added/)
-    st = h.vm.execute('setAmount1', [st, str('7')]); st = h.vm.execute('addRecord1', [st, num(0)])
-    const after = []; walk(view(h, st), n => after.push(n.kind))
-    assert.ok(after.includes('sparkline'), 'the chart once there is a record')
-  }
-}
-
-function pointsLedger() {
-  function valuesFor(kind, people) {
-    const spec = specOf(kind), m = new Map()
-    spec.slots.forEach(s => m.set(s.token, s.values[0]))
-    spec.contentFields.forEach(c => m.set(c.token, c.token === '__UNIT_IDX__' ? 'stars' : c.fallback))
-    spec.listFields.forEach(l => m.set(l.token, l.token === '__PEOPLE_IDX__' && people !== undefined
-      ? people.map(n => '"' + n + '"').join(', ') : expandListRows(undefined, l).text))
-    return m
-  }
-  const buildAll = (kinds, people) => buildFromMaps(kinds, kinds.map(k => valuesFor(k, people)))
-  const balances = (h, st) => nodes(h, st).filter(n => n.kind === 'numberstat').map(n => [n.label, n.numberValue])
-  const item = (h, st, title) => nodes(h, st).find(n => n.kind === 'listitem' && n.text === title)
-  const shown = (h, st) => texts(h, st).join('|')
-  const button = (h, st, label) => nodes(h, st).find(n => n.kind === 'button' && n.text === label)
-
-  {
-    const h = buildAll(['points_ledger'], ['Mia', 'Leo'])
-    let st = h.vm.execute('init')
-    assert.deepEqual(balances(h, st), [['Mia', 0], ['Leo', 0]])
-    assert.match(shown(h, st), /No points yet/)
-    assert.equal(button(h, st, 'Undo last').enabled, false)
-    assert.equal(item(h, st, 'Make the bed').value, '+1')
-    assert.equal(item(h, st, 'Extra story').enabled, false)
-    assert.equal(item(h, st, 'Extra story').label, 'needs 5 more')
-    st = h.vm.execute('award1', [st, num(2)]); st = h.vm.execute('award1', [st, num(2)])
-    assert.deepEqual(balances(h, st), [['Mia', 6], ['Leo', 0]])
-    assert.equal(item(h, st, 'Extra story').enabled, true)
-    assert.equal(item(h, st, 'Ice cream').label, 'needs 4 more')
-    st = h.vm.execute('redeem1', [st, num(0)])
-    assert.deepEqual(balances(h, st), [['Mia', 1], ['Leo', 0]])
-    const before = JSON.stringify(balances(h, st))
-    st = h.vm.execute('redeem1', [st, num(2)])
-    assert.equal(JSON.stringify(balances(h, st)), before)
-    const history = nodes(h, st).filter(n => n.kind === 'listitem' && / · /.test(n.text)).map(n => [n.text, n.value])
-    assert.deepEqual(history, [['Mia · Extra story', '-5'], ['Mia · Homework done', '+3'], ['Mia · Homework done', '+3']])
-    st = h.vm.execute('setWho1', [st, num(1)])
-    st = h.vm.execute('award1', [st, num(1)])
-    assert.deepEqual(balances(h, st), [['Mia', 1], ['Leo', 2]])
-    assert.equal(item(h, st, 'Extra story').label, 'needs 3 more')
-    st = h.vm.execute('undoLast1', [st, num(0)])
-    assert.deepEqual(balances(h, st), [['Mia', 1], ['Leo', 0]])
-    st = h.vm.execute('setName1', [st, str('Walk the dog')]); st = h.vm.execute('setPoints1', [st, num(4)]); st = h.vm.execute('addTask1', [st, num(0)])
-    assert.equal(item(h, st, 'Walk the dog').value, '+4')
-    st = h.vm.execute('setName1', [st, str('Late bedtime')]); st = h.vm.execute('setPoints1', [st, num(8)]); st = h.vm.execute('addReward1', [st, num(0)])
-    assert.equal(item(h, st, 'Late bedtime').label, 'needs 8 more')
-    const n = nodes(h, st).filter(x => x.kind === 'listitem').length
-    st = h.vm.execute('addTask1', [st, num(0)])
-    assert.equal(nodes(h, st).filter(x => x.kind === 'listitem').length, n)
-    assert.deepEqual(h.vm.execute('points1', [st]).elements.map(v => v.value), [1, 0])
-    assert.equal(h.vm.execute('pointsTotal1', [st]).value, 1)
-  }
-
-  {
-    const h = buildAll(['points_ledger'], ['Sam'])
-    let st = h.vm.execute('init')
-    assert.equal(nodes(h, st).some(n => n.kind === 'select'), false)
-    st = h.vm.execute('award1', [st, num(0)])
-    assert.ok(item(h, st, 'Make the bed'))
-    assert.deepEqual(balances(h, st), [['Sam', 1]])
-  }
-
-  {
-    const spec = specOf('points_ledger')
-    assert.deepEqual(spec.ports.map(p => p.name), ['labels', 'totals', 'total', 'count'])
-    assert.ok(spec.owns.length > 0)
-    const h = buildAll(['points_ledger', 'series_chart'], ['Mia', 'Leo'])
-    let st = h.vm.execute('init')
-    st = h.vm.execute('award1', [st, num(2)])
-    st = h.vm.execute('setWho1', [st, num(1)]); st = h.vm.execute('award1', [st, num(0)])
-    let chart = null
-    walk(decodeVeraUi(h.vm.execute('view', [st]))[0], n => { if (n.kind === 'sparkline') chart = n })
-    assert.ok(chart, 'series_chart draws the points')
-    assert.deepEqual(Array.from(chart.series), [3, 1])
-    assert.deepEqual(Array.from(chart.categories), ['Mia', 'Leo'])
-  }
-}
 
 function trendChart() {
   const spec = specOf('trend_chart')
@@ -1007,13 +600,8 @@ function unreadFields() {
 
 const scenarios = [
   ['due items', dueItems],
-  ['reading status', readingStatus],
-  ['dose schedule', doseSchedule],
-  ['quick log', quickLog],
   ['itinerary', itinerary],
   ['reminders', reminders],
-  ['ledger', ledger],
-  ['points ledger', pointsLedger],
   ['trend chart', trendChart],
   ['timer', timer],
   ['interval timer', intervalTimer],

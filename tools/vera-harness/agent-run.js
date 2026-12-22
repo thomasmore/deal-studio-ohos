@@ -2,7 +2,7 @@
 // with fetch for DeepSeek ($ARKESTR_API_KEY) or opt-in Cortex, Jev ($TYPESAFE_API_KEY) and Exa ($EXA_API_KEY, optional: without it a
 // request whose sections need real data is refused, as on a phone with no search key).
 //
-//   node tools/vera-harness/agent-run.js [-s cloud|local|cortex] [-o OUTDIR] [-p PROMPTS.tsv] [-w] [-r] [-a] [-j JOBS] [-t TEMP] [--refine N [--impossible M] [--chain D]] [--home-widget] [--lookups FILE | --host-lookup DIR] [label ...]
+//   node tools/vera-harness/agent-run.js [-s cloud|local|cortex] [-o OUTDIR] [-p PROMPTS.tsv] [-w] [-r] [-j JOBS] [-t TEMP] [--refine N [--impossible M] [--chain D]] [--home-widget] [--lookups FILE | --host-lookup DIR] [label ...]
 //
 // Each written hole goes to OUTDIR/<label>/holes.jsonl, which tools/vera-harness/hole-report.py groups, and every call of a hole
 // writer, whole, to OUTDIR/<label>/asks.jsonl with the hole and fill events that say which reply was kept. -t sets the DeepSeek
@@ -158,8 +158,6 @@ function providerFailure(message) {
 }
 const widget = flag('-w')
 const wholeRoute = flag('-r')
-// -a: what the plan leaves for the model to write is first offered to the catalogue (agent/AgentAlign.ets, `--ps veraAlign`).
-if (flag('-a')) loadVera('agent/AgentAlign').setAlignEnabled(true)
 const prompts = inputFile ? [['request', JSON.parse(fs.readFileSync(inputFile, 'utf8')).prompt]] : fs.readFileSync(promptFile, 'utf8').split('\n')
   .filter(l => l.trim() && !l.startsWith('#')).map(l => l.split('\t')).filter(([label]) => !args.length || args.includes(label))
 

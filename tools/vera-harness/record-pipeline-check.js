@@ -13,7 +13,7 @@ const numbers = entries(['score','number'],['weight','number'])
 const average = {type:'figure',id:'average',label:'Weighted average',format:'plain',means:'weighted average',
   formula:'entries.productTotal / entries.secondTotal',example:{given:{'entries.productTotal':9200,'entries.secondTotal':100},result:92}}
 const other = what => ({type:'other',what})
-async function probe(needs, {arm='C', layout='computed', role='total', verify='yes', prompt='Show each product and their sum', overrides={}}={}) {
+async function probe(needs, {arm='D', layout='computed', role='total', verify='yes', prompt='Show each product and their sum', overrides={}}={}) {
   setRecordBench(arm)
   const host=new AgentHost(), calls=[]
   let plans=0, writes=0
@@ -52,21 +52,21 @@ async function main(){
   const need=other('Show each product and their sum')
   const covered=await probe([numbers,need])
   const calc=drive(covered)
-  assert.ok(covered.result.composed.answers.includes('record.verified=1,remaining=0'))
-  assert.equal(covered.calls.length,3) // parts, composition including layout, assembled-source check
+  assert.ok(covered.result.composed.answers.includes('functional.verified=1,remaining=0'))
+  assert.equal(covered.calls.length,2) // composition including layout, assembled-source check
   calc.add({score:'3',weight:'4'});calc.add({score:'2',weight:'5'})
   assert.ok(calc.ui.texts().includes('22.00'))
   for (const verify of ['no','missing']) {
     const rejected=await probe([numbers,need],{verify})
-    assert.ok(rejected.calls.some(keys=>keys.includes('need.0')),'alignment preserved')
+    assert.ok(!rejected.calls.some(keys=>keys.includes('need.0')),'no second catalogue lookup')
     assert.ok(rejected.writes>0,'unverified obligation goes to the writer')
     assert.equal(rejected.calls.filter(keys=>keys.includes('does.0')).length,1)
   }
   const edit=await probe([numbers,other('Edit any row')],{layout:'editable',role:'edit',prompt:'Edit any row'})
-  assert.ok(edit.result.composed.answers.includes('record.verified=1,remaining=0'))
+  assert.ok(edit.result.composed.answers.includes('functional.verified=1,remaining=0'))
   drive(edit)
-  const plain=await probe([numbers],{arm:'B'})
-  assert.equal(plain.calls.length,2);assert.ok(!plain.result.source.includes('editRecord'))
+  const plain=await probe([numbers],{arm:'off',layout:'none'})
+  assert.equal(plain.calls.length,1);assert.ok(!plain.result.source.includes('editRecord'))
   const weighted=await probe([numbers,average],{prompt:'Calculate the weighted average of my entries'})
   const g=drive(weighted)
   assert.equal(weighted.calls.length,plain.calls.length)

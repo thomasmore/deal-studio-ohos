@@ -4,8 +4,6 @@
 // for what nothing does yet. No network.
 'use strict'
 const assert = require('node:assert/strict')
-// These fixtures encode the legacy block selector's question and response schema.
-require('./source-loader').loadVera('RecordBench').setRecordBench('B')
 const fs = require('node:fs')
 const path = require('node:path')
 const {loadVera} = require('./source-loader')
@@ -41,21 +39,15 @@ const kindOf = (plan, s) => plan.components[s.by].spec.kind
     }
   }
   assert.ok(cases > 100)
-  // A layout's slot says which kinds may fill it; the blocks' ports are the plan's state.
-  const md = P.planFromBlocks('p', 'master_detail', specsOf(['filter_box', 'master_list', 'detail_view']), globals,
-    ['filter_box', 'master_list', 'detail_view'].map(k => blockDefaults(k)))
-  assert.deepEqual(slot(md, 'master_list.2').accepts, ['master_list'])
-  assert.ok(slot(md, 'master_list.2').writes.length > 0, P.describePlan(md))
-  assert.ok(slot(md, 'detail_view.3').reads.some(n => slot(md, 'master_list.2').writes.includes(n)), P.describePlan(md))
-  assert.ok(md.state.length > 0)
+
 }
 
-// A sketch's composition: every fixture Jev served is a plan with nothing open, assembled to the same program
-// assembleProgram gives, which compiles and runs.
-for (const label of fs.readdirSync(path.join(__dirname, 'compose'))) {
+// These fixtures bind the declared parts and leave only writer obligations open. The preview
+// assembled from the plan matches assembleProgram and compiles and runs.
+for (const label of ['tip', 'egg', 'soft-egg', 'pill-calendar', 'expenses', 'stopwatch', 'bmi']) {
   for (const widget of [false, true]) {
     const comp = compositionOf(label, widget)
-    if (comp.unbound.length > 0) continue
+    assert.deepEqual(comp.unbound, [], `${label}, widget=${widget}`)
     const plan = c.screenPlan(comp)
     assert.equal(plan.origin, P.PLAN_FROM_SKETCH)
     assert.deepEqual(plan.open().map(s => s.id), comp.custom.map((_n, i) => 'custom.' + i), label)
@@ -85,11 +77,18 @@ for (const label of fs.readdirSync(path.join(__dirname, 'compose'))) {
   assert.equal(kindOf(pill, event), 'effects')
   assert.ok(event.when.length > 0 && event.reads.length > 0, P.describePlan(pill))
 
-  const beach = compositionOf('sections-beach')
-  const plan = c.screenPlan(beach)
-  const ready = slot(plan, 'ready.0')
-  assert.equal(ready.fill, P.FILL_BLOCK)
-  assert.equal(kindOf(plan, ready), beach.blocks[0])
+  const beach = c.parseSketch(JSON.stringify({title: 'Beach', ready: ['beach packing checklist']}))
+  const qs = JSON.parse(c.buildComposeRequest('beach packing checklist', beach)).questions
+  const votes = {'functional.need.0': 'checklist', 'functional.data.0': 'written', real_data: 'false'}
+  for (const [k,v] of Object.entries(votes)) assert.ok(qs[k]?.criteria[v], k + '=' + v)
+  const comp = c.readComposition(JSON.stringify({answers:Object.fromEntries(Object.entries(votes)
+    .map(([k,choice]) => [k,{choice,confidence:1}]))}), beach)
+  const plan = c.screenPlan(comp, [blockDefaults('checklist')])
+  const block = slot(plan, 'section.checklist')
+  assert.equal(block.fill, P.FILL_BLOCK)
+  assert.equal(kindOf(plan, block), 'checklist')
+  assert.deepEqual(plan.open(), [])
+  assert.equal(smokeRun(compileVeraSource(P.assemblePlan(plan))), '')
 }
 
 // A need nothing ready does is an open slot until its section is written; the written section fills it.
@@ -116,7 +115,7 @@ for (const label of fs.readdirSync(path.join(__dirname, 'compose'))) {
 }
 
 // What the plan leaves open is settled, not refused: a figure the countdown runs from that no formula works out becomes
-// a number the person sets, starting from the plan's own example; the person's own to-dos become a section they fill.
+// a number the person sets, starting from the plan's own example; a personal to-do list starts empty.
 {
   const c2 = loadVera('VeraCompose')
   const boil = compositionOf('default-boil')
@@ -124,10 +123,18 @@ for (const label of fs.readdirSync(path.join(__dirname, 'compose'))) {
   assert.ok(boil.defaulted.some(d => /set by you, starting at/.test(d)), boil.defaulted.join('; '))
   assert.ok(boil.inputs.some(i => boil.countdownFrom === i.id), boil.countdownFrom)
   assert.equal(smokeRun(compileVeraSource(c2.assembleProgram(boil))), '')
-  const todos = compositionOf('own-todos')
+  const sketch = c.parseSketch(JSON.stringify({title: 'My to-dos',
+    list: {label: 'Tasks', fields: [{id: 'task', label: 'Task', kind: 'text'}]}}))
+  const todos = c.readComposition('{"answers":{}}', sketch)
+  const plan = c.screenPlan(todos)
   assert.deepEqual(todos.unbound, [])
-  assert.ok(todos.custom.some(n => /the person's own: they add, change and remove them; the list starts empty/.test(n)))
-  assert.deepEqual(c2.screenPlan(todos).toWrite().map(s => s.id), ['custom.0'])
+  assert.deepEqual(plan.open(), [])
+  const {UI} = require('./record-ui')
+  const ui = new UI(P.assemblePlan(plan))
+  assert.ok(ui.texts().includes('Nothing added yet'), ui.texts().join(' | '))
+  ui.send(ui.nodes.find(n => n.action === 'set_draft_task'), 'Buy milk')
+  ui.tap(ui.nodes.find(n => n.action === 'addEntry'))
+  assert.ok(ui.texts().includes('Buy milk'))
 }
 
 console.log('plan-check: ok')

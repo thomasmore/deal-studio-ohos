@@ -4,8 +4,6 @@
 // unit filter that keeps a percent operator away from a money operand.
 'use strict'
 const assert = require('node:assert/strict')
-// These fixtures encode the legacy block selector's question and response schema.
-require('./source-loader').loadVera('RecordBench').setRecordBench('B')
 const fs = require('node:fs')
 const path = require('node:path')
 const {loadVera} = require('./source-loader')
@@ -23,6 +21,8 @@ const texts = node => [node.label, node.title, node.text, node.value, node.numbe
 
 function run(label) {
   const sketch = sketchOf(label)
+  // The declared parts are tested here; full-screen prose is verified in agent-check.
+  if (['egg', 'pill-calendar'].includes(label)) sketch.other = []
   const comp = c.readComposition(fixture(label, 'jev-answer.json'), sketch)
   const source = c.assembleProgram(comp)
   const host = new UiHostEnvironment()
@@ -498,15 +498,15 @@ const pick = choice => ({type: 'choice', choice, confidence: 0.95})
     values: [{id: 'progress', label: 'Progress', means: 'steps today over the goal', format: 'fraction',
       formula: 'steps / goal', example: {given: {steps: 4000}, result: 0.4}}],
     other: ['a progress bar toward the goal', 'a slider for the steps', 'a weekly history chart']}))
-  const parts = Object.keys(JSON.parse(c.buildComposeRequest('steps vs goal', sketch)).questions['covers.0'].criteria)
+  const parts = Object.keys(JSON.parse(c.buildComposeRequest('steps vs goal', sketch, true)).questions['covers.0'].criteria)
   assert.ok(parts.includes('bar.progress') && parts.includes('widget.steps.slider') && parts.includes('value.progress'), parts.join(' '))
   // Whether an item of "other" is the person's is asked with the plan's own questions to the person in view.
   {
-    const asked = JSON.parse(c.buildComposeRequest('steps vs goal', sketch)).questions['asked.other.2'].instructions
+    const asked = JSON.parse(c.buildComposeRequest('steps vs goal', sketch, true)).questions['asked.other.2'].instructions
     assert.doesNotMatch(asked, /plan also asked/)
     const withQuestion = c.parseSketch(JSON.stringify({title: 'T', other: ['a weekly history chart'],
       questions: [{id: 'q', ask: 'How should history be shown?', options: ['a chart', 'a list']}]}))
-    assert.match(JSON.parse(c.buildComposeRequest('x', withQuestion)).questions['asked.other.0'].instructions,
+    assert.match(JSON.parse(c.buildComposeRequest('x', withQuestion, true)).questions['asked.other.0'].instructions,
       /plan also asked the person: "How should history be shown\?" \(a chart \/ a list\)/)
   }
   {
@@ -517,21 +517,9 @@ const pick = choice => ({type: 'choice', choice, confidence: 0.95})
     assert.match(qs['asked.n'].instructions, /plan also asked the person/)
     assert.match(qs['asked.value.v'].instructions, /plan also asked the person/)
   }
-  // An action a chosen section does itself is not also kept as a part: the same button would be on the screen twice.
-  {
-    const comp = {events: [{id: 'a', what: 'opens the calendar'}, {id: 'b', what: 'vibrates'}], effects: new Map([['a', 'calendar_open'], ['b', 'vibrate']]),
-      args: new Map([['a', new Map()], ['b', new Map()]]), moments: new Map([['a', 'button'], ['b', 'button']]), dropped: [],
-      customEffects: new Map(), custom: [], phoneNeeds: [], unboundNeeds: []}
-    assert.deepEqual(c.dropProvided(comp, ['calendar_add', 'calendar_open']), ['opens the calendar'])
-    assert.deepEqual(comp.events.map(e => e.id), ['b'])
-    assert.ok(!comp.effects.has('a') && comp.effects.has('b') && !comp.moments.has('a') && !comp.args.has('a'))
-    assert.deepEqual(c.dropProvided(comp, []), [])
-    const spec = loadVera('VeraTemplates').fragments().find(f => f.kind === 'itinerary')
-    assert.deepEqual(spec.slots.find(x => x.token === '__CALENDAR_IDX__').provides, ['calendar_add', 'calendar_open', 'calendar_clear'])
-  }
   const base = {'written.progress': pick('right'), 'show.progress': pick('stat'),
     'widget.steps': pick('typed_number'), 'covers.0': pick('bar.progress'), 'covers.1': pick('widget.steps.slider'), 'covers.2': pick('none')}
-  const read = extra => c.readComposition(JSON.stringify({answers: {...base, ...extra}}), sketch)
+  const read = extra => c.readComposition(JSON.stringify({answers: {...base, ...extra}}), sketch, true)
   c.setCustomSectionsEnabled(true)
   const added = read({'asked.other.2': pick('added')})
   assert.deepEqual(added.unbound, [])
@@ -739,20 +727,6 @@ const pick = choice => ({type: 'choice', choice, confidence: 0.95})
   assert.deepEqual(c.customInputs(comp), ['"Dice": state.dice'])
 }
 console.log('compose-check: ok')
-
-// What a section already holds is said to Jev where it is asked whether a section covers an input or a figure: from the block's own
-// description (`owns`), so no rule for any one kind of request lives in a prompt.
-{
-  const sketch = c.parseSketch(JSON.stringify({title: 'T', inputs: [{id: 'startTime', label: 'Start time', kind: 'count', min: 0, max: 100, value: 1}],
-    ready: ['a day plan'], values: [], events: [], other: []}))
-  const asked = (sections) => JSON.stringify(JSON.parse(c.buildComposeRequest('a day plan', sketch, false, [], sections)))
-  const withSection = asked(new Map([['ready.0', 'itinerary']]))
-  assert.match(withSection, /the section already has: the start time of the day/)
-  assert.doesNotMatch(asked(new Map()), /the section already has/, 'no section chosen: nothing to say of it')
-  assert.doesNotMatch(asked(new Map([['ready.0', 'master_list']])), /the section already has/, 'a block with no `owns` adds nothing')
-  assert.match(asked(new Map([['ready.0', 'checklist']])), /the section already has: its list of items/, 'SECTION_OWNS fills the catalogue\'s own')
-}
-console.log('compose: a chosen section says what it holds')
 
 // An input the plan calls a time is a time of day only when it is minutes after midnight (0 to 1439); a length of time is a number.
 {

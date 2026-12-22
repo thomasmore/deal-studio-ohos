@@ -5,8 +5,6 @@ const fs = require('node:fs')
 const path = require('node:path')
 const {execFile} = require('node:child_process')
 const {promisify} = require('node:util')
-const {loadVera} = require('../vera-harness/source-loader')
-const {installLocalSelector} = require('./host-selector')
 const {withTempDir} = require('../vera-harness/temp')
 const root = path.resolve(__dirname,'../..')
 async function main() {
@@ -31,23 +29,11 @@ async function main() {
   assert.equal(result.transportFailure,'')
   assert.ok(result.served,'fixture calculator renders with standalone local selection')
 
-  const editEvents=[]
-  const adapter=installLocalSelector({loadVera,onEvent:e=>editEvents.push(e)})
-  try {
-    await adapter.prepare()
-    assert.ok(loadVera('SettingsStore').settings.hasSelector())
-    const C=loadVera('VeraComposition'), c=new C.Composition()
-    c.blocks.push(new C.Block('checklist',new Map(),new Map()))
-    c.blocks.push(new C.Block('note',new Map(),new Map()))
-    const edit=await C.selectEdit('Remove the note',c,'')
-    assert.equal(editEvents.length,1)
-    assert.ok(editEvents[0].request.questions['edit.op'])
-    assert.equal(editEvents[0].response.local.productionAllowed,false)
-    const reportFile = keep ? path.join(dir,'report.json') : null
-    if (reportFile) fs.writeFileSync(reportFile,JSON.stringify({passed:true,qualityEvidence:false,
-      artifactRoot:keep?dir:null,generation:result,events,edit,editEvents},null,2))
-    console.log(JSON.stringify({passed:true,report:reportFile}))
-  } finally { adapter.close() }
+  assert.ok(events.every(e=>e.response.local.productionAllowed===false))
+  const reportFile = keep ? path.join(dir,'report.json') : null
+  if (reportFile) fs.writeFileSync(reportFile,JSON.stringify({passed:true,qualityEvidence:false,
+    artifactRoot:dir,generation:result,events},null,2))
+  console.log(JSON.stringify({passed:true,report:reportFile}))
   }, {keep})
 }
 main().catch(error=>{console.error(error);process.exitCode=1})

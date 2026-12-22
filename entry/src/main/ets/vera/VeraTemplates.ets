@@ -1,15 +1,12 @@
 /**
- * The catalogue of blocks and the closed sets Jev answers from.
+ * The catalogue of section adapters for unified composition. FunctionalLayouts.ets uses the catalogue to
+ * match needs to adapters; the live figure and camera have dedicated paths.
  *
- * SlotSpec and VetoSpec are the closed-set questions (VeraSectionCompose.ets asks them in one request): a
- * cosmetic choice per slot, and a yes/no gate on the whole request. ContentFieldSpec holds the title and
- * item/label text instead. These are NOT answered by Jev -- they are filled, best-effort, by
- * VeraTemplateContent.ets's separate narrow generative call, with a literal fallback on any failure. This is
- * the one place in the pipeline that renders text from the user's own request rather than a fixed closed-set
- * identifier.
+ * SlotSpec describes closed-set style or behavior options. VetoSpec describes shared capability questions.
+ * ContentFieldSpec and ListFieldSpec describe text and rows that VeraTemplateContent.ets can fill separately,
+ * with literal fallbacks rather than closed-set answers.
  *
- * FragmentSpec is the one block format: the catalogue's sections (fragments()) and the composer's parts
- * (VeraCompose.ets) are both FragmentSpecs.
+ * The catalogue's adapters, the composer's parts, and written sections all use FragmentSpec.
  *
  * Shape follows docs/examples/shanghai-layover.vera: import, @jsonable state, init(), pure updaters, view().
  * Only `//` comments are legal in this language -- a /* block *\/ will not parse.
@@ -35,37 +32,27 @@ export class SlotSpec {
    * 0.3 to "show the balances instead of the totals" for a request that only mentioned both.
    */
   above: number
-  /**
-   * The phone actions (the composer's effect ids) the block does itself once this slot takes its second value: a screen that
-   * also keeps a part for one of them would show the same button twice.
-   */
-  provides: string[]
-  constructor(token: string, values: string[], kind: string, instructions: string, criteria: Map<string, string>, above: number = -1,
-      provides: string[] = []) {
+  constructor(token: string, values: string[], kind: string, instructions: string, criteria: Map<string, string>, above: number = -1) {
     this.token = token
     this.values = values
     this.kind = kind
     this.instructions = instructions
     this.criteria = criteria
     this.above = above
-    this.provides = provides
   }
 }
 
 /**
- * A shared yes/no gate asked once per request, independent of which template
- * matches -- unlike SlotSpec there is no token to substitute and no `values`
- * list, just a probability that can kill the whole pick. See readPick's veto
- * loop in VeraSectionCompose.ets.
+ * A shared yes/no question about a capability the request needs. It has no token to substitute.
  */
 export class VetoSpec {
-  /** Stable key in the request/response, prefixed "veto." there. */
+  /** Stable key, e.g. "needs_real_data". */
   key: string
   instructions: string
   /** criteria text for 'true'/'false', same shape as a SlotSpec noul's. */
   criteria: Map<string, string>
   /**
-   * Above this probability, this question alone kills the pick. Each veto
+   * Threshold for treating this capability as required. Each question
    * gets its own bar rather than one shared constant: the gold-set sweep in
    * tools/template-select-eval.py found that a single shared threshold
    * cannot separate every question's true-accept distribution from its
@@ -208,7 +195,7 @@ export class ListFieldSpec {
  * a hole the model cannot fill costs nothing but the customisation.
  */
 export class HoleSpec {
-  /** Stable key without the instance number, e.g. "rowMatches"; the model's answer key is key + slot number. */
+  /** Stable key without the instance number, e.g. "whenFinished"; the model's answer key is key + slot number. */
   key: string
   /** Token in the fragment text, containing "IDX". */
   token: string
@@ -251,11 +238,11 @@ export class HoleSpec {
 export class PortSpec {
   /** 'writes' (publishes a field) or 'reads' (consumes a value). */
   dir: string
-  /** Shared key, e.g. "selected". A reads port binds only to a writes port of the same name and type. */
+  /** Shared key, e.g. "start". A reads port binds only to a writes port of the same name and type. */
   name: string
-  /** Vera type of the value, e.g. "number" or "Entry[]". */
+  /** Vera type of the value, e.g. "number". */
   type: string
-  /** writes: the state field published, containing "IDX". reads: the token in the fragment text, e.g. "__PORT_selected__". */
+  /** writes: the state field published, containing "IDX". reads: the token in the fragment text, e.g. "__PORT_start__". */
   ref: string
   /** reads only: a Vera expression of `type` used when nothing publishes this name. */
   fallback: string
@@ -288,7 +275,7 @@ export class PortSpec {
  * indexing but AppState fields and function names do).
  */
 export class FragmentSpec {
-  /** Stable id, e.g. "checklist", "metrics". */
+  /** Stable id, e.g. "checklist" or "timer". */
   kind: string
   /** Shown to Jev as this kind's criteria text for a section slot's `choice` question. */
   criteria: string
@@ -457,58 +444,6 @@ function doneCountIDX(state: AppState): number {
       [['First item', ''], ['Second item', ''], ['Third item', '']])],
     [new PortSpec('writes', 'done', 'number', 'doneCountIDX(state)', '', true),
      new PortSpec('writes', 'total', 'number', 'state.itemsIDX.length()', '', true)]
-  )
-}
-
-function metricsFragment(): FragmentSpec {
-  let metricStyle: Map<string, string> = new Map<string, string>()
-  metricStyle.set('default', 'normal spacing')
-  metricStyle.set('compact', 'tighter spacing')
-  metricStyle.set('spacious', 'looser spacing')
-  let accent: Map<string, string> = new Map<string, string>()
-  accent.set('default', 'no, same tone as the rest')
-  accent.set('accent', 'yes, highlighted')
-  return new FragmentSpec(
-    'metrics',
-    'A small dashboard of a few summary numbers with a couple of actions',
-    '',
-    [new StateFieldSpec('countIDX', 'number'), new StateFieldSpec('totalIDX', 'number')],
-    '',
-    `countIDX: 0, totalIDX: 100`,
-    `function incrementIDX(state: AppState, ignored: number): AppState {
-  return {countIDX: state.countIDX + 1, totalIDX: state.totalIDX__PASSTHROUGH__};
-}
-
-function resetIDX(state: AppState, ignored: number): AppState {
-  return {countIDX: 0, totalIDX: state.totalIDX__PASSTHROUGH__};
-}`,
-    `{
-    let remaining: number = state.totalIDX - state.countIDX;
-    sections.push(ui.Section("summary", "", "", [
-      ui.MetricGroup("__METRIC_STYLE_IDX__", 3, [
-        ui.NumberStat("default", "__STAT1_LABEL_IDX__", state.countIDX, "", "", 1, "", "pin"),
-        ui.NumberStat("__ACCENT_STAT_IDX__", "__STAT2_LABEL_IDX__", state.totalIDX, "", "", 1, "", "check"),
-        ui.NumberStat("default", "__STAT3_LABEL_IDX__", remaining, "", "", 1, "", "clock")
-      ])
-    ]));
-    sections.push(ui.Section("content", "", "", [
-      ui.ActionBar("spread", [
-        ui.Button("primary", "Add one", "incrementIDX", 0, true),
-        ui.Button("secondary", "Reset", "resetIDX", 0, true)
-      ])
-    ]));
-  }`,
-    [
-      new SlotSpec('__METRIC_STYLE_IDX__', ['default', 'compact', 'spacious'], 'choice',
-        'How dense should the summary numbers be?', metricStyle),
-      new SlotSpec('__ACCENT_STAT_IDX__', ['default', 'accent'], 'choice',
-        'Should the middle number stand out with an accent tone?', accent)
-    ],
-    [
-      new ContentFieldSpec('__STAT1_LABEL_IDX__', 'stat1_label', 'Count', 'Label for the first number shown (1-2 words)', 16),
-      new ContentFieldSpec('__STAT2_LABEL_IDX__', 'stat2_label', 'Total', 'Label for the second number shown (1-2 words)', 16),
-      new ContentFieldSpec('__STAT3_LABEL_IDX__', 'stat3_label', 'Remaining', 'Label for the third number shown (1-2 words)', 16)
-    ]
   )
 }
 
@@ -837,8 +772,7 @@ function onOpenedIDX(state: AppState, value: string): AppState {
     if (notes.length() > 0) { sections.push(ui.Section("supporting", "", "", notes)); }
   }`,
     [new SlotSpec('__CALENDAR_IDX__', ['false', 'true'], 'noul',
-      'Should each entry be put into the phone calendar with a reminder, with a button to open the calendar?', calendar, 0.6,
-      ['calendar_add', 'calendar_open'])],
+      'Should each entry be put into the phone calendar with a reminder, with a button to open the calendar?', calendar, 0.6)],
     [
       new ContentFieldSpec('__FORM_TITLE_IDX__', 'form_title', 'Add a reminder', 'Heading of the form (2-4 words)', 24),
       new ContentFieldSpec('__TITLE_LABEL_IDX__', 'title_label', 'Name', 'Label of the title field (1-3 words, such as Medicine or Habit)', 20),
@@ -917,49 +851,7 @@ function onAnswerIDX(state: AppState, value: string): AppState {
   )
 }
 
-/** A quick-actions row: 3 generic buttons, each records itself as "last tapped" -- no counters, just a record of which action was last chosen. */
-function actionsFragment(): FragmentSpec {
-  return new FragmentSpec(
-    'actions',
-    'A row of a few quick buttons that only note which one was last tapped, for a choice made on this screen (a mood, a ' +
-    'category); they make nothing happen on the phone or in another app',
-    '',
-    [new StateFieldSpec('lastActionIDX', 'string')],
-    '',
-    `lastActionIDX: ""`,
-    `function tapAction1IDX(state: AppState, ignored: number): AppState {
-  return {lastActionIDX: "__ACTION1_IDX__"__PASSTHROUGH__};
-}
-
-function tapAction2IDX(state: AppState, ignored: number): AppState {
-  return {lastActionIDX: "__ACTION2_IDX__"__PASSTHROUGH__};
-}
-
-function tapAction3IDX(state: AppState, ignored: number): AppState {
-  return {lastActionIDX: "__ACTION3_IDX__"__PASSTHROUGH__};
-}`,
-    `{
-    let resultText: string = "Nothing tapped yet";
-    if (state.lastActionIDX !== "") { resultText = "Last: " + state.lastActionIDX; }
-    sections.push(ui.Section("content", "", "", [
-      ui.ActionBar("spread", [
-        ui.Button("primary", "__ACTION1_IDX__", "tapAction1IDX", 0, true),
-        ui.Button("secondary", "__ACTION2_IDX__", "tapAction2IDX", 0, true),
-        ui.Button("secondary", "__ACTION3_IDX__", "tapAction3IDX", 0, true)
-      ]),
-      ui.Badge("default", resultText, "")
-    ]));
-  }`,
-    [],
-    [
-      new ContentFieldSpec('__ACTION1_IDX__', 'action1', 'Mark done', 'Label for the first quick action button', 20),
-      new ContentFieldSpec('__ACTION2_IDX__', 'action2', 'Snooze', 'Label for the second quick action button', 20),
-      new ContentFieldSpec('__ACTION3_IDX__', 'action3', 'Skip', 'Label for the third quick action button', 20)
-    ]
-  )
-}
-
-/** Same shape as metrics (a single adjustable count against a target) but as a visual bar -- ui.Progress has no action prop of its own, so add/reset live in their own ActionBar below it. */
+/** A single adjustable count against a target, shown as a ring with Add one and Reset buttons. */
 function progressGoalFragment(): FragmentSpec {
   let progressStyle: Map<string, string> = new Map<string, string>()
   progressStyle.set('default', 'no, same tone as the rest')
@@ -1213,577 +1105,6 @@ function searchListFragment(): FragmentSpec {
   )
 }
 
-/** Shared by master_list and detail_view; the composer dedupes identical support classes. */
-const ENTRY_CLASS: string = `@jsonable
-class Entry {
-  label: string;
-  detail: string;
-}`
-
-/**
- * A list whose rows can be selected, publishing the entries and the selected index for a
- * detail_view elsewhere on the screen. Unlike checklist (private state, rows are toggled) this
- * one exists to drive another block.
- */
-function masterListFragment(): FragmentSpec {
-  return new FragmentSpec(
-    'master_list',
-    'A list of named items where tapping one selects it so its details can be shown in another part of the screen',
-    ENTRY_CLASS,
-    [new StateFieldSpec('itemsIDX', 'Entry[]'), new StateFieldSpec('selectedIDX', 'number')],
-    `  let itemsIDX: Entry[] = [
-    __ITEMS_IDX__
-  ];`,
-    `itemsIDX: itemsIDX, selectedIDX: -1`,
-    `function selectIDX(state: AppState, index: number): AppState {
-  return {itemsIDX: state.itemsIDX, selectedIDX: index__PASSTHROUGH__};
-}
-
-function rowMatchesIDX(query: string, label: string, detail: string): boolean {
-__HOLE_ROWMATCHES_IDX__
-}`,
-    `{
-    let q: string = __PORT_query__;
-    let rows: ui.View[] = [];
-    let j: number = 0;
-    while (j < state.itemsIDX.length()) {
-      let it: Entry = state.itemsIDX[j];
-      if (rowMatchesIDX(q, it.label, it.detail)) {
-        let icon: string = "list";
-        if (j === state.selectedIDX) { icon = "check"; }
-        rows.push(ui.ListItem("default", it.label, "", "", "selectIDX", j, true, icon));
-      }
-      j = j + 1;
-    }
-    sections.push(ui.Section("content", "", "", [
-      ui.When(rows.length() === 0, ui.EmptyState("default", "No matches", "Try a different word.", "", "", "list")),
-      ui.When(rows.length() > 0, ui.ListGroup("default", "", rows))
-    ]));
-  }`,
-    [],
-    [],
-    ['import * as strings from "std/strings"'],
-    [new ListFieldSpec('__ITEMS_IDX__', 'items',
-      'The things to choose from, as many as the request needs (3 to 8); each has a short name and a one or two sentence description shown when it is selected',
-      ['name of the item', 'one or two sentence description of the item'], [28, 90],
-      '{label: "{0}", detail: "{1}"}', ',\n    ', 3, 8,
-      [['First item', 'Tap an item to see its details.'], ['Second item', 'Tap an item to see its details.'], ['Third item', 'Tap an item to see its details.']])],
-    [new PortSpec('writes', 'items', 'Entry[]', 'itemsIDX'), new PortSpec('writes', 'selected', 'number', 'selectedIDX'),
-     new PortSpec('reads', 'query', 'string', '__PORT_query__', '""')],
-    [new HoleSpec('rowMatches', '__HOLE_ROWMATCHES_IDX__',
-      'rowMatches(query: string, label: string, detail: string): boolean',
-      'Decides whether one row of the list stays visible for the text typed into the filter box. query is what the person typed (empty when nothing is typed: every row must stay visible then); label is the row title, detail is its description.',
-      '  return query.length() === 0 || strings.contains(label, query) || strings.contains(detail, query);', 'filter_box')]
-  )
-}
-
-/** A text box whose text a list elsewhere on the screen reads to narrow its rows. */
-function filterBoxFragment(): FragmentSpec {
-  return new FragmentSpec(
-    'filter_box',
-    'A text box the person types into to narrow a list on the same screen; only useful together with such a list',
-    '',
-    [new StateFieldSpec('queryIDX', 'string')],
-    '',
-    `queryIDX: ""`,
-    `function setFilterIDX(state: AppState, value: string): AppState {
-  return {queryIDX: value__PASSTHROUGH__};
-}`,
-    `{
-    sections.push(ui.Section("content", "", "", [
-      ui.TextField("default", "__FILTER_LABEL_IDX__", state.queryIDX, "setFilterIDX")
-    ]));
-  }`,
-    [],
-    [new ContentFieldSpec('__FILTER_LABEL_IDX__', 'filter_label', 'Filter', 'Short label for the filter box (1-2 words)', 16)],
-    [],
-    [],
-    [new PortSpec('writes', 'query', 'string', 'queryIDX')],
-    [],
-    ['needs_search_or_form']
-  )
-}
-
-/** Shows the entry that a list elsewhere on the screen has selected; reads, owns no state. */
-function detailViewFragment(): FragmentSpec {
-  return new FragmentSpec(
-    'detail_view',
-    'The details of whichever item is selected in a list on the same screen; only useful together with such a list',
-    ENTRY_CLASS,
-    [],
-    '',
-    '',
-    '',
-    `{
-    let all: Entry[] = __PORT_items__;
-    let sel: number = __PORT_selected__;
-    let shownTitle: string = "Nothing selected";
-    let shownBody: string = "Tap an item in the list to see its details here.";
-    if (sel >= 0 && sel < all.length()) {
-      let e: Entry = all[sel];
-      shownTitle = e.label;
-      shownBody = e.detail;
-    }
-    sections.push(ui.Section("content", "", "", [
-      ui.KeyValueGroup("default", 1, [ui.KeyValueItem("default", shownTitle, shownBody, "")])
-    ]));
-  }`,
-    [],
-    [],
-    [],
-    [],
-    [new PortSpec('reads', 'items', 'Entry[]', '__PORT_items__', '[]'), new PortSpec('reads', 'selected', 'number', '__PORT_selected__', '-1')]
-  )
-}
-
-/** Read-only numbers about a checklist elsewhere on the screen: how many are done, how many in all, how many left. */
-function listSummaryFragment(): FragmentSpec {
-  return new FragmentSpec(
-    'list_summary',
-    'Summary numbers about a checklist on the same screen: how many items are done, how many there are and how many are left; only useful together with a checklist',
-    '',
-    [],
-    '',
-    '',
-    '',
-    `{
-    let doneN: number = __PORT_done__;
-    let totalN: number = __PORT_total__;
-    sections.push(ui.Section("summary", "", "", [
-      ui.MetricGroup("default", 3, [
-        ui.NumberStat("default", "__DONE_LABEL_IDX__", doneN, "", "", 1, "", "check"),
-        ui.NumberStat("default", "__TOTAL_LABEL_IDX__", totalN, "", "", 1, "", "list"),
-        ui.NumberStat("default", "__LEFT_LABEL_IDX__", totalN - doneN, "", "", 1, "", "clock")
-      ])
-    ]));
-  }`,
-    [],
-    [
-      new ContentFieldSpec('__DONE_LABEL_IDX__', 'done_label', 'Done', 'Label for the number of finished items (1-2 words)', 16),
-      new ContentFieldSpec('__TOTAL_LABEL_IDX__', 'total_label', 'Total', 'Label for the number of all items (1-2 words)', 16),
-      new ContentFieldSpec('__LEFT_LABEL_IDX__', 'left_label', 'Left', 'Label for the number of items still to do (1-2 words)', 16)
-    ],
-    [],
-    [],
-    [new PortSpec('reads', 'done', 'number', '__PORT_done__', '0'), new PortSpec('reads', 'total', 'number', '__PORT_total__', '0')]
-  )
-}
-
-/** Shared by record_log only: one entry of the log, tagged with the index of one of its named labels. */
-const TALLY_CLASS: string = `@jsonable
-class Tally {
-  who: number;
-  amount: number;
-  note: string;
-}`
-
-/**
- * The source of a "records tagged with one of N named things" screen: the person picks who (or which
- * category, player, day...), types an amount with cents and a note, adds it, removes the last one or starts
- * over. It publishes everything other blocks can show or work out from the records, so readers need no state
- * of their own: the labels, the total per label, the overall total, the average per label, how far each label
- * is from that average (signed, sums to zero) and the number of entries. Nothing here says "expenses": the
- * labels, the captions and the currency come from the request.
- */
-function recordLogFragment(): FragmentSpec {
-  let spec = new FragmentSpec(
-    'record_log',
-    'A form where the person adds records one at a time, each tagged with one of several named people or categories ' +
-    'and an amount (with cents), plus a note; the records are listed newest first and can be removed or cleared. ' +
-    'The source of figures worked out per person or category: totals, an average, who is above or below it. ' +
-    'Also fits one plain running list with a single total and no named people or categories (a note and an amount per entry)',
-    TALLY_CLASS,
-    [new StateFieldSpec('labelsIDX', 'string[]'), new StateFieldSpec('recordsIDX', 'Tally[]'),
-     new StateFieldSpec('draftWhoIDX', 'number'), new StateFieldSpec('draftAmountIDX', 'string'),
-     new StateFieldSpec('draftNoteIDX', 'string'), new StateFieldSpec('currencyIDX', 'string')],
-    `  let labelsIDX: string[] = [__LABELS_IDX__];
-  let recordsIDX: Tally[] = [];
-  let currencyIDX: string = "__CURRENCY_IDX__";`,
-    `labelsIDX: labelsIDX, recordsIDX: recordsIDX, draftWhoIDX: 0, draftAmountIDX: "", draftNoteIDX: "", currencyIDX: currencyIDX`,
-    `function setWhoIDX(state: AppState, index: number): AppState {
-  return {labelsIDX: state.labelsIDX, recordsIDX: state.recordsIDX, draftWhoIDX: index, draftAmountIDX: state.draftAmountIDX, draftNoteIDX: state.draftNoteIDX, currencyIDX: state.currencyIDX__PASSTHROUGH__};
-}
-
-function setAmountIDX(state: AppState, value: string): AppState {
-  return {labelsIDX: state.labelsIDX, recordsIDX: state.recordsIDX, draftWhoIDX: state.draftWhoIDX, draftAmountIDX: value, draftNoteIDX: state.draftNoteIDX, currencyIDX: state.currencyIDX__PASSTHROUGH__};
-}
-
-function setNoteIDX(state: AppState, value: string): AppState {
-  return {labelsIDX: state.labelsIDX, recordsIDX: state.recordsIDX, draftWhoIDX: state.draftWhoIDX, draftAmountIDX: state.draftAmountIDX, draftNoteIDX: value, currencyIDX: state.currencyIDX__PASSTHROUGH__};
-}
-
-function addRecordIDX(state: AppState, ignored: number): AppState {
-  let amount: number = math.round(strings.toNumber(state.draftAmountIDX, 0) * 100) / 100;
-  if (amount <= 0) { return state; }
-  let out: Tally[] = [];
-  let i: number = 0;
-  while (i < state.recordsIDX.length()) {
-    out.push(state.recordsIDX[i]);
-    i = i + 1;
-  }
-  out.push({who: state.draftWhoIDX, amount: amount, note: state.draftNoteIDX});
-  return {labelsIDX: state.labelsIDX, recordsIDX: out, draftWhoIDX: state.draftWhoIDX, draftAmountIDX: "", draftNoteIDX: "", currencyIDX: state.currencyIDX__PASSTHROUGH__};
-}
-
-//@form independent
-function removeLastRecordIDX(state: AppState, ignored: number): AppState {
-  let out: Tally[] = [];
-  let i: number = 0;
-  while (i < state.recordsIDX.length() - 1) {
-    out.push(state.recordsIDX[i]);
-    i = i + 1;
-  }
-  return {labelsIDX: state.labelsIDX, recordsIDX: out, draftWhoIDX: state.draftWhoIDX, draftAmountIDX: state.draftAmountIDX, draftNoteIDX: state.draftNoteIDX, currencyIDX: state.currencyIDX__PASSTHROUGH__};
-}
-
-//@form reset
-function clearRecordsIDX(state: AppState, ignored: number): AppState {
-  let out: Tally[] = [];
-  return {labelsIDX: state.labelsIDX, recordsIDX: out, draftWhoIDX: 0, draftAmountIDX: "", draftNoteIDX: "", currencyIDX: state.currencyIDX__PASSTHROUGH__};
-}
-
-function totalsIDX(state: AppState): number[] {
-  let out: number[] = [];
-  let i: number = 0;
-  while (i < state.labelsIDX.length()) {
-    out.push(0);
-    i = i + 1;
-  }
-  for (let r: Tally of state.recordsIDX) {
-    if (r.who >= 0 && r.who < out.length()) { out[r.who] = math.round((out[r.who] + r.amount) * 100) / 100; }
-  }
-  return out;
-}
-
-function totalSumIDX(state: AppState): number {
-  let sum: number = 0;
-  for (let r: Tally of state.recordsIDX) { sum = sum + r.amount; }
-  return math.round(sum * 100) / 100;
-}
-
-function averageIDX(state: AppState): number {
-  let n: number = state.labelsIDX.length();
-  if (n === 0) { return 0; }
-  return math.round(totalSumIDX(state) / n * 100) / 100;
-}
-
-function balancesIDX(state: AppState): number[] {
-  let totals: number[] = totalsIDX(state);
-  let n: number = state.labelsIDX.length();
-  let totalCents: number = math.round(totalSumIDX(state) * 100);
-  let shareCents: number = 0;
-  let extra: number = 0;
-  if (n > 0) {
-    shareCents = math.floor(totalCents / n);
-    extra = totalCents - shareCents * n;
-  }
-  let out: number[] = [];
-  let i: number = 0;
-  while (i < totals.length()) {
-    let owed: number = shareCents;
-    if (i < extra) { owed = owed + 1; }
-    out.push((math.round(totals[i] * 100) - owed) / 100);
-    i = i + 1;
-  }
-  return out;
-}`,
-    `{
-    let n: number = state.recordsIDX.length();
-    let plain: boolean = state.labelsIDX.length() <= 1;
-    let rows: ui.View[] = [];
-    let k: number = n - 1;
-    while (k >= 0) {
-      let r: Tally = state.recordsIDX[k];
-      let who: string = "?";
-      if (r.who >= 0 && r.who < state.labelsIDX.length()) { who = state.labelsIDX[r.who]; }
-      let shown: string = state.currencyIDX + ui.formatNumber(r.amount, 2);
-      if (state.currencyIDX.length() === 0) { shown = ui.numberToString(r.amount); }
-      if (plain) {
-        let title: string = r.note;
-        if (title.length() === 0) { title = "Entry"; }
-        rows.push(ui.ListItem("default", title, "", shown, "", k, false, ""));
-      } else {
-        rows.push(ui.ListItem("default", who, r.note, shown, "", k, false, ""));
-      }
-      k = k - 1;
-    }
-    let typed: number = strings.toNumber(state.draftAmountIDX, 0);
-    if (plain) {
-      let sumText: string = state.currencyIDX + ui.formatNumber(totalSumIDX(state), 2);
-      if (state.currencyIDX.length() === 0) { sumText = ui.numberToString(totalSumIDX(state)); }
-      let avgText: string = "-";
-      if (n > 0) {
-        avgText = state.currencyIDX + ui.formatNumber(totalSumIDX(state) / n, 2);
-        if (state.currencyIDX.length() === 0) { avgText = ui.formatNumber(totalSumIDX(state) / n, 2); }
-      }
-      sections.push(ui.Section("summary", "", "", [
-        ui.TileGrid("default", [
-          ui.Tile("accent", 2, "Total", sumText, "all entries", "chart"),
-          ui.Tile("default", 1, "Entries", ui.numberToString(n), "logged", "list"),
-          ui.Tile("default", 1, "Average", avgText, "per entry", "chart")
-        ])
-      ]));
-    }
-    let compactIDX: boolean = __WIDGET__;
-    let formRows: ui.View[] = [];
-    if (!plain) { formRows.push(ui.Select("default", "__WHO_LABEL_IDX__", state.labelsIDX, state.draftWhoIDX, "setWhoIDX")); }
-    formRows.push(ui.TextField("default", "__AMOUNT_LABEL_IDX__", state.draftAmountIDX, "setAmountIDX", "number"));
-    sections.push(ui.Section("content", "__FORM_TITLE_IDX__", "", [
-      ui.Column("default", formRows),
-      ui.When(!compactIDX, ui.TextField("default", "Note", state.draftNoteIDX, "setNoteIDX")),
-      ui.ActionBar("end", [
-        ui.When(!compactIDX, ui.Button("danger", "Start over", "clearRecordsIDX", 0, n > 0)),
-        ui.Button("secondary", "Remove last", "removeLastRecordIDX", 0, n > 0),
-        ui.Button("primary", "Add", "addRecordIDX", 0, typed > 0)
-      ])
-    ]));
-    sections.push(ui.Section("content", "", "", [
-      ui.When(n === 0, ui.EmptyState("default", "Nothing yet", "Add the first record above.", "", "", "list")),
-      ui.When(n > 0, ui.ListGroup("default", "", rows))
-    ]));
-  }`,
-    [],
-    [
-      new ContentFieldSpec('__FORM_TITLE_IDX__', 'form_title', 'Add a record', 'Heading of the form (2-4 words)', 24),
-      new ContentFieldSpec('__WHO_LABEL_IDX__', 'who_label', 'Who', 'Label of the choice of person or category (1-2 words, e.g. Paid by)', 16),
-      new ContentFieldSpec('__AMOUNT_LABEL_IDX__', 'amount_label', 'Amount', 'Label of the amount field (1-3 words)', 20),
-      new ContentFieldSpec('__CURRENCY_IDX__', 'currency', '', 'Currency symbol shown before amounts, only when the amounts are money; leave it blank for counts, minutes, quantities or scores', 3)
-    ],
-    ['import * as strings from "std/strings"'],
-    [new ListFieldSpec('__LABELS_IDX__', 'labels',
-      'The named people or categories a record can be tagged with, taken from the request (2 to 8); exactly one entry when the ' +
-      'records are one plain running list not tied to people or categories. When the request has people share or settle costs ' +
-      '(roommates, friends, a team, players), they are the people: the names the request gives, else numbered stand-ins such as ' +
-      'Roommate 1, Roommate 2 -- never the kinds of cost or points that are being shared. When it asks for a breakdown by ' +
-      'category (a budget, exercises, expense types), they are those categories',
-      ['name of the person or category (1-2 words)'], [16], '"{0}"', ', ', 1, 8,
-      [['Person 1'], ['Person 2'], ['Person 3']])],
-    [new PortSpec('writes', 'labels', 'string[]', 'labelsIDX'),
-     new PortSpec('writes', 'totals', 'number[]', 'totalsIDX(state)', '', true),
-     new PortSpec('writes', 'balances', 'number[]', 'balancesIDX(state)', '', true),
-     new PortSpec('writes', 'total', 'number', 'totalSumIDX(state)', '', true),
-     new PortSpec('writes', 'average', 'number', 'averageIDX(state)', '', true),
-     new PortSpec('writes', 'count', 'number', 'state.recordsIDX.length()', '', true),
-     new PortSpec('writes', 'currency', 'string', 'currencyIDX')],
-    [],
-    ['needs_search_or_form', 'needs_multiple_counters', 'needs_logic']
-  )
-  return spec
-}
-
-/** Headline numbers worked out from a record_log elsewhere on the screen: the total, the average per person or category, the count. */
-function numberStripFragment(): FragmentSpec {
-  let count: Map<string, string> = new Map<string, string>()
-  count.set('true', 'yes, also show how many records there are')
-  count.set('false', 'no, the total and the average are enough')
-  return new FragmentSpec(
-    'number_strip',
-    'A strip of headline numbers worked out from records entered on the same screen: the total, the average (equal share) per person or category and optionally how many records; only useful together with such records',
-    '',
-    [],
-    '',
-    '',
-    '',
-    `{
-    let showCount: boolean = __SHOW_COUNT_IDX__;
-    let cur: string = __PORT_currency__;
-    let stats: ui.View[] = [];
-    stats.push(ui.NumberStat("accent", "__TOTAL_LABEL_IDX__", __PORT_total__, cur, "", 1, "", "chart", 2));
-    stats.push(ui.NumberStat("default", "__AVERAGE_LABEL_IDX__", __PORT_average__, cur, "", 1, "", "user", 2));
-    if (showCount) {
-      stats.push(ui.NumberStat("default", "__COUNT_LABEL_IDX__", __PORT_count__, "", "", 1, "", "list"));
-    }
-    sections.push(ui.Section("summary", "", "", [ui.MetricGroup("default", stats.length(), stats)]));
-  }`,
-    [new SlotSpec('__SHOW_COUNT_IDX__', ['false', 'true'], 'noul', 'Should the strip also show how many records there are?', count, 0.6)],
-    [
-      new ContentFieldSpec('__TOTAL_LABEL_IDX__', 'total_label', 'Total', 'Label for the total of all records (1-3 words)', 20),
-      new ContentFieldSpec('__AVERAGE_LABEL_IDX__', 'average_label', 'Average', 'Label for the average per person or category, such as Each share (1-3 words)', 20),
-      new ContentFieldSpec('__COUNT_LABEL_IDX__', 'count_label', 'Records', 'Label for the number of records (1-2 words)', 16)
-    ],
-    [],
-    [],
-    [new PortSpec('reads', 'total', 'number', '__PORT_total__', '0'), new PortSpec('reads', 'average', 'number', '__PORT_average__', '0'),
-     new PortSpec('reads', 'count', 'number', '__PORT_count__', '0'), new PortSpec('reads', 'currency', 'string', '__PORT_currency__', '""')],
-    [],
-    ['needs_logic']
-  )
-}
-
-/** One row per person or category with the total and how far from the average, from a record_log elsewhere on the screen. */
-function breakdownTableFragment(): FragmentSpec {
-  return new FragmentSpec(
-    'breakdown_table',
-    'A table with one row per person or category showing figures worked out from records entered on the same screen: the total of each and how far each is above or below the average; only useful together with such records',
-    '',
-    [],
-    '',
-    '',
-    '',
-    `{
-    let names: string[] = __PORT_labels__;
-    let totals: number[] = __PORT_totals__;
-    let bals: number[] = __PORT_balances__;
-    let cur: string = __PORT_currency__;
-    let rows: ui.View[] = [];
-    let i: number = 0;
-    while (i < names.length()) {
-      let totalText: string = "-";
-      if (i < totals.length()) { totalText = cur + ui.formatNumber(totals[i], 2); }
-      let balText: string = "-";
-      let tone: string = "default";
-      if (i < bals.length()) {
-        let b: number = bals[i];
-        if (b > 0.004) {
-          balText = "+" + cur + ui.formatNumber(b, 2);
-          tone = "success";
-        } else {
-          if (b < -0.004) {
-            balText = "-" + cur + ui.formatNumber(0 - b, 2);
-            tone = "danger";
-          } else {
-            balText = cur + "0.00";
-          }
-        }
-      }
-      rows.push(ui.TableRow(tone, [names[i], totalText, balText]));
-      i = i + 1;
-    }
-    sections.push(ui.Section("content", "", "", [
-      ui.Table("default", ["__H1_IDX__", "__H2_IDX__", "__H3_IDX__"], 3, rows)
-    ]));
-  }`,
-    [],
-    [
-      new ContentFieldSpec('__H1_IDX__', 'h1', 'Name', 'Header of the first column: the person or category (1-2 words)', 14),
-      new ContentFieldSpec('__H2_IDX__', 'h2', 'Total', 'Header of the second column: what each has recorded in all (1-2 words)', 14),
-      new ContentFieldSpec('__H3_IDX__', 'h3', 'Balance', 'Header of the third column: how far above or below the average, such as Balance (1-2 words)', 14)
-    ],
-    [],
-    [],
-    [new PortSpec('reads', 'labels', 'string[]', '__PORT_labels__', '[]'), new PortSpec('reads', 'totals', 'number[]', '__PORT_totals__', '[]'),
-     new PortSpec('reads', 'balances', 'number[]', '__PORT_balances__', '[]'), new PortSpec('reads', 'currency', 'string', '__PORT_currency__', '""')],
-    [],
-    ['needs_logic']
-  )
-}
-
-/**
- * A bar chart with one bar per person or category, from a record_log elsewhere on the screen: the totals, or the balances.
- * Before anything is recorded it is one line, not a chart of zeros: on Shared costs that was a tall empty card at the top.
- */
-function seriesChartFragment(): FragmentSpec {
-  let useBalances: Map<string, string> = new Map<string, string>()
-  useBalances.set('true', 'yes, show how far each is above or below the average')
-  useBalances.set('false', 'no, show the total of each')
-  return new FragmentSpec(
-    'series_chart',
-    'A bar chart with one bar per person or category, drawn from records entered on the same screen (the total of each, or how far each is from the average); only useful together with such records',
-    '',
-    [],
-    '',
-    '',
-    '',
-    `{
-    let names: string[] = __PORT_labels__;
-    let totals: number[] = __PORT_totals__;
-    let bals: number[] = __PORT_balances__;
-    let useBalances: boolean = __USE_BALANCES_IDX__;
-    let vals: number[] = totals;
-    if (useBalances) { vals = bals; }
-    let top: number = 1;
-    let low: number = 0;
-    for (let v: number of vals) {
-      if (v > top) { top = v; }
-      if (v < low) { low = v; }
-    }
-    let none: number[] = [];
-    let any: boolean = false;
-    for (let v: number of vals) {
-      if (v !== 0) { any = true; }
-    }
-    sections.push(ui.Section("content", "", "", [
-      ui.When(any, ui.Sparkline("default", vals, top, "__CHART_LABEL_IDX__", true, none, "accent", "", "", names, low)),
-      ui.When(!any, ui.Text("caption", "__CHART_LABEL_IDX__: the bars appear once something is added"))
-    ]));
-  }`,
-    [new SlotSpec('__USE_BALANCES_IDX__', ['false', 'true'], 'noul', 'Should the bars show how far each is above or below the average instead of each total?', useBalances, 0.6)],
-    [new ContentFieldSpec('__CHART_LABEL_IDX__', 'chart_label', 'Per person', 'Short caption for the chart (2-5 words)', 32)],
-    [],
-    [],
-    [new PortSpec('reads', 'labels', 'string[]', '__PORT_labels__', '[]'), new PortSpec('reads', 'totals', 'number[]', '__PORT_totals__', '[]'),
-     new PortSpec('reads', 'balances', 'number[]', '__PORT_balances__', '[]')]
-  )
-}
-
-/**
- * Nets signed balances (positive: is owed, negative: owes; they sum to zero) into the few transfers that
- * settle them. Greedy: the largest creditor is paid by the largest debtor until nobody owes anything, so at
- * most n-1 transfers; that is the minimum in the common cases but not always (the true minimum is NP-hard).
- * Written once here on purpose: a loop the model writes for this is where a runaway loop came from.
- */
-function settleUpFragment(): FragmentSpec {
-  return new FragmentSpec(
-    'settle_up',
-    'Works out from the balances of records entered on the same screen who should pay whom so that everyone ends up even, in few payments; only useful together with such records',
-    '',
-    [],
-    '',
-    '',
-    '',
-    `{
-    let names: string[] = __PORT_labels__;
-    let bals: number[] = __PORT_balances__;
-    let cur: string = __PORT_currency__;
-    let work: number[] = [];
-    for (let b: number of bals) { work.push(b); }
-    let rows: ui.View[] = [];
-    let guard: number = 0;
-    let finished: boolean = false;
-    while (!finished && guard < 16) {
-      guard = guard + 1;
-      let hi: number = -1;
-      let lo: number = -1;
-      let k: number = 0;
-      while (k < work.length()) {
-        if (work[k] > 0.004 && (hi === -1 || work[k] > work[hi])) { hi = k; }
-        if (work[k] < -0.004 && (lo === -1 || work[k] < work[lo])) { lo = k; }
-        k = k + 1;
-      }
-      if (hi === -1 || lo === -1 || hi >= names.length() || lo >= names.length()) {
-        finished = true;
-      } else {
-        let amt: number = work[hi];
-        if (0 - work[lo] < amt) { amt = 0 - work[lo]; }
-        amt = math.round(amt * 100) / 100;
-        if (amt <= 0) {
-          finished = true;
-        } else {
-          rows.push(ui.ListItem("default", names[lo] + " __PAYS_IDX__ " + names[hi], "", cur + ui.formatNumber(amt, 2), "", 0, false, "navigate"));
-          work[hi] = math.round((work[hi] - amt) * 100) / 100;
-          work[lo] = math.round((work[lo] + amt) * 100) / 100;
-        }
-      }
-    }
-    sections.push(ui.Section("content", "__SETTLE_TITLE_IDX__", "", [
-      ui.When(rows.length() === 0, ui.EmptyState("default", "All settled up", "Nobody owes anyone.", "", "", "check")),
-      ui.When(rows.length() > 0, ui.ListGroup("default", "", rows))
-    ]));
-  }`,
-    [],
-    [
-      new ContentFieldSpec('__SETTLE_TITLE_IDX__', 'settle_title', 'Settle up', 'Heading of the list of payments that even everyone out (2-3 words)', 20),
-      new ContentFieldSpec('__PAYS_IDX__', 'pays_word', 'pays', 'The word between who pays and who is paid, as in "Ben pays Anna" (1 word)', 10)
-    ],
-    [],
-    [],
-    [new PortSpec('reads', 'labels', 'string[]', '__PORT_labels__', '[]'), new PortSpec('reads', 'balances', 'number[]', '__PORT_balances__', '[]'),
-     new PortSpec('reads', 'currency', 'string', '__PORT_currency__', '""')],
-    [],
-    ['needs_logic']
-  )
-}
-
 /** One stop of an itinerary. Coordinates are text on purpose: they go to the maps intent as strings and an empty one means "by name only". */
 const STOP_CLASS: string = `@jsonable
 class Stop {
@@ -1805,7 +1126,7 @@ class Stop {
  * Petal Maps accepts srcLocation, answers 0 and routes from where the phone is (VeraIntentCatalog.ets); the origin is sent
  * anyway, so every leg after the first is right as soon as the person stands where it starts.
  * Calendar events are today, in the phone's own time zone (hour and minute, no epoch): CalendarKit's flat fields.
- * Publishes done and total, the names checklist publishes, so list_summary and progress_line read either.
+ * Publishes done and total under the same port names as checklist.
  *
  * When the day ends and how long it takes are shown under the stops, worked out from the stops themselves: a figure of the plan's
  * own beside the list worked the same out another way and said 11:30 under a last stop that ends at 17:15 (West Lake). The start
@@ -2120,10 +1441,8 @@ function onOpenedIDX(state: AppState, value: string): AppState {
     }
     if (notes.length() > 0) { sections.push(ui.Section("supporting", "", "", notes)); }
   }`,
-    [new SlotSpec('__NAVIGATE_IDX__', ['false', 'true'], 'noul', 'Are the stops separate places on a map that the person travels between, so that each can be opened in the maps app for directions?', navigate, 0.6,
-      ['navigate']),
-     new SlotSpec('__CALENDAR_IDX__', ['false', 'true'], 'noul', 'Should each stop be addable to the phone calendar, with buttons to open the calendar and to remove the events this app added?', calendar, 0.6,
-      ['calendar_add', 'calendar_open', 'calendar_clear'])],
+    [new SlotSpec('__NAVIGATE_IDX__', ['false', 'true'], 'noul', 'Are the stops separate places on a map that the person travels between, so that each can be opened in the maps app for directions?', navigate, 0.6),
+     new SlotSpec('__CALENDAR_IDX__', ['false', 'true'], 'noul', 'Should each stop be addable to the phone calendar, with buttons to open the calendar and to remove the events this app added?', calendar, 0.6)],
     [
       new ContentFieldSpec('__START_TIME_IDX__', 'start_time', '540', 'When the first stop starts, as minutes after midnight (09:00 is 540)', 6, true),
       new ContentFieldSpec('__GAP_IDX__', 'gap_minutes', '15', 'Minutes of travel or slack between two stops (0 to 180)', 4, true),
@@ -2153,34 +1472,6 @@ function onOpenedIDX(state: AppState, value: string): AppState {
     'how long each stop takes, the time the day ends after the last stop (when they are back) and how long the whole day takes'
   spec.tab = 'Itinerary'
   return spec
-}
-
-/** "N of M" with a bar, from the done and total of a checklist, itinerary or any block that publishes them. */
-function progressLineFragment(): FragmentSpec {
-  return new FragmentSpec(
-    'progress_line',
-    'A single progress line, such as "3 of 9 reached", with a bar, for the items marked done in a list on the same screen; only useful together with such a list',
-    '',
-    [],
-    '',
-    '',
-    '',
-    `{
-    let doneN: number = __PORT_done__;
-    let totalN: number = __PORT_total__;
-    let maxN: number = totalN;
-    if (maxN < 1) { maxN = 1; }
-    sections.push(ui.Section("summary", "", "", [
-      ui.SectionHeader("default", "__PROGRESS_LABEL_IDX__", "", ui.numberToString(doneN) + " of " + ui.numberToString(totalN)),
-      ui.Progress("default", "", doneN, maxN)
-    ]));
-  }`,
-    [],
-    [new ContentFieldSpec('__PROGRESS_LABEL_IDX__', 'progress_label', 'Progress', 'What is being counted, such as Stops reached (1-3 words)', 24)],
-    [],
-    [],
-    [new PortSpec('reads', 'done', 'number', '__PORT_done__', '0'), new PortSpec('reads', 'total', 'number', '__PORT_total__', '0')]
-  )
 }
 
 /** Three columns, three rows of sample records, display-only. Same no-state shape as key_facts. */
@@ -2256,487 +1547,6 @@ function timelineFragment(): FragmentSpec {
  * itself. Numbers are the model's answer for the request; they are sample figures unless the request
  * gave real ones.
  */
-/**
- * Something logged with one tap -- a glass of water, a feed, a nappy, a coffee: one big button adds the amount set for a tap,
- * stamped with the day and the minute. Today's total against a goal (a ring), today's count and how long since the last one;
- * today's entries newest first, an Undo of the last. Earlier days are kept but not counted as today. The amount per tap and the
- * goal are settings at the foot of the section. Water reminder had a form with an Amount field and an Add button for "one tap".
- */
-function quickLogFragment(): FragmentSpec {
-  let spec = new FragmentSpec(
-    'quick_log',
-    'One big button that logs the same thing with a single tap (a glass of water, a feed, a nappy change, a coffee, a cigarette), ' +
-    'with today\'s total toward a daily goal, today\'s count, how long since the last one, and today\'s entries with an undo. ' +
-    'Not for records where the person types an amount and a note each time, or tags each with a person or category: that is record_log',
-    `@jsonable
-class Tap {
-  amount: number;
-  day: number;
-  minute: number;
-}
-
-@jsonable
-class TapPreset {
-  label: string;
-  amount: number;
-}`,
-    [new StateFieldSpec('tapsIDX', 'Tap[]'), new StateFieldSpec('presetsIDX', 'TapPreset[]'),
-     new StateFieldSpec('amountTextIDX', 'string'), new StateFieldSpec('goalTextIDX', 'string')],
-    `  let presetsIDX: TapPreset[] = [
-    __PRESETS_IDX__
-  ];
-  let firstAmountIDX: number = __AMOUNT_IDX__;
-  if (firstAmountIDX <= 0) { firstAmountIDX = 1; }
-  let firstGoalIDX: number = __GOAL_IDX__;
-  if (firstGoalIDX < 0) { firstGoalIDX = 0; }
-  let noTapsIDX: Tap[] = [];`,
-    `tapsIDX: noTapsIDX, presetsIDX: presetsIDX, amountTextIDX: ui.numberToString(firstAmountIDX), goalTextIDX: ui.numberToString(firstGoalIDX)`,
-    `function tapAmountIDX(state: AppState): number {
-  let n: number = strings.toNumber(state.amountTextIDX, 1);
-  if (n <= 0) { n = 1; }
-  return n;
-}
-
-function tapGoalIDX(state: AppState): number {
-  let n: number = strings.toNumber(state.goalTextIDX, 0);
-  if (n < 0) { n = 0; }
-  return n;
-}
-
-function logTapIDX(state: AppState, amount: number): AppState {
-  let out: Tap[] = [];
-  for (let t: Tap of state.tapsIDX) { out.push(t); }
-  out.push({amount: amount, day: time.daysSinceEpoch(), minute: time.hourOfDay() * 60 + time.minuteOfHour()});
-  return {tapsIDX: out__PASSTHROUGH__};
-}
-
-function addTapIDX(state: AppState, ignored: number): AppState {
-  return logTapIDX(state, tapAmountIDX(state));
-}
-
-function addPresetIDX(state: AppState, index: number): AppState {
-  if (index < 0 || index >= state.presetsIDX.length()) { return state; }
-  return logTapIDX(state, state.presetsIDX[index].amount);
-}
-
-function removeTapIDX(state: AppState, index: number): AppState {
-  if (index < 0 || index >= state.tapsIDX.length()) { return state; }
-  let out: Tap[] = [];
-  let i: number = 0;
-  while (i < state.tapsIDX.length()) {
-    if (i !== index) { out.push(state.tapsIDX[i]); }
-    i = i + 1;
-  }
-  return {tapsIDX: out__PASSTHROUGH__};
-}
-
-function undoTapIDX(state: AppState, ignored: number): AppState {
-  let today: number = time.daysSinceEpoch();
-  let last: number = -1;
-  let i: number = 0;
-  while (i < state.tapsIDX.length()) {
-    if (state.tapsIDX[i].day === today) { last = i; }
-    i = i + 1;
-  }
-  return removeTapIDX(state, last);
-}
-
-function setTapAmountIDX(state: AppState, value: string): AppState {
-  return {amountTextIDX: value__PASSTHROUGH__};
-}
-
-function setTapGoalIDX(state: AppState, value: string): AppState {
-  return {goalTextIDX: value__PASSTHROUGH__};
-}
-
-function totalOnIDX(state: AppState, day: number): number {
-  let n: number = 0;
-  for (let t: Tap of state.tapsIDX) { if (t.day === day) { n = n + t.amount; } }
-  return n;
-}
-
-function countOnIDX(state: AppState, day: number): number {
-  let n: number = 0;
-  for (let t: Tap of state.tapsIDX) { if (t.day === day) { n = n + 1; } }
-  return n;
-}
-
-function todayTotalIDX(state: AppState): number { return totalOnIDX(state, time.daysSinceEpoch()); }
-
-function todayCountIDX(state: AppState): number { return countOnIDX(state, time.daysSinceEpoch()); }
-
-function tapAgoIDX(minutes: number): string {
-  if (minutes < 1) { return "just now"; }
-  let hours: number = math.floor(minutes / 60);
-  let rest: number = minutes - hours * 60;
-  if (hours === 0) { return ui.numberToString(rest) + " min ago"; }
-  if (rest === 0) { return ui.numberToString(hours) + " h ago"; }
-  return ui.numberToString(hours) + " h " + ui.numberToString(rest) + " min ago";
-}`,
-    `{
-    let today: number = time.daysSinceEpoch();
-    let nowMinute: number = time.hourOfDay() * 60 + time.minuteOfHour();
-    let unit: string = "__UNIT_IDX__";
-    let unitText: string = "";
-    if (unit !== "") { unitText = " " + unit; }
-    let goal: number = tapGoalIDX(state);
-    let total: number = totalOnIDX(state, today);
-    let count: number = countOnIDX(state, today);
-    let lastMinute: number = -1;
-    for (let t: Tap of state.tapsIDX) { if (t.day === today) { lastMinute = t.minute; } }
-    let lastText: string = "nothing yet today";
-    if (lastMinute >= 0) { lastText = tapAgoIDX(nowMinute - lastMinute); }
-    let summary: ui.View[] = [];
-    if (goal > 0) {
-      let ringStyle: string = "accent";
-      if (total >= goal) { ringStyle = "success"; }
-      summary.push(ui.ProgressRing(ringStyle, "__TODAY_LABEL_IDX__", total, goal, ui.formatNumber(total, 0) + " of " + ui.formatNumber(goal, 0) + unitText));
-    }
-    let countText: string = ui.numberToString(count);
-    summary.push(ui.MetricGroup("default", 2, [
-      ui.Stat("default", "__COUNT_LABEL_IDX__", countText, "today", "chart"),
-      ui.Stat("default", "Last", lastText, "", "clock")
-    ]));
-    sections.push(ui.Section("summary", "__SECTION_TITLE_IDX__", "", summary));
-    let buttons: ui.View[] = [ui.Button("primary", "__BUTTON_IDX__", "addTapIDX", 0, true)];
-    let p: number = 0;
-    while (p < state.presetsIDX.length()) {
-      buttons.push(ui.Button("secondary", state.presetsIDX[p].label, "addPresetIDX", p, true));
-      p = p + 1;
-    }
-    sections.push(ui.Section("content", "", "", [ui.ActionBar("center", buttons)]));
-    let rows: ui.View[] = [];
-    let i: number = state.tapsIDX.length() - 1;
-    while (i >= 0) {
-      let t: Tap = state.tapsIDX[i];
-      if (t.day === today) {
-        let what: string = "__ENTRY_WORD_IDX__";
-        if (unit !== "") { what = ui.formatNumber(t.amount, 0) + unitText; }
-        rows.push(ui.ListItem("default", what, ui.clockToString(t.minute), "", "", 0, true, "check"));
-        rows.push(ui.ActionBar("end", [ui.IconButton("quiet", "trash", "Remove", "removeTapIDX", i, true)]));
-      }
-      i = i - 1;
-    }
-    let yesterday: number = countOnIDX(state, today - 1);
-    let notes: ui.View[] = [];
-    if (count > 0) {
-      notes.push(ui.ListGroup("default", "Today", rows));
-      notes.push(ui.ActionBar("end", [ui.Button("secondary", "Undo", "undoTapIDX", 0, true)]));
-    }
-    if (yesterday > 0) {
-      let yText: string = "Yesterday: " + ui.numberToString(yesterday);
-      if (unit !== "") { yText = yText + ", " + ui.formatNumber(totalOnIDX(state, today - 1), 0) + unitText; }
-      notes.push(ui.Text("muted", yText));
-    }
-    if (notes.length() > 0) { sections.push(ui.Section("content", "", "", notes)); }
-    let settings: ui.View[] = [];
-    if (unit !== "") { settings.push(ui.TextField("default", "Amount per tap (" + unit + ")", state.amountTextIDX, "setTapAmountIDX", "number")); }
-    let goalLabel: string = "Daily goal (0 for none)";
-    if (unit !== "") { goalLabel = "Daily goal (" + unit + ", 0 for none)"; }
-    settings.push(ui.TextField("default", goalLabel, state.goalTextIDX, "setTapGoalIDX", "number"));
-    sections.push(ui.Section("supporting", "", "", settings));
-  }`,
-    [],
-    [
-      new ContentFieldSpec('__SECTION_TITLE_IDX__', 'section_title', 'Today', 'Heading of the section (1-3 words, such as Water today)', 24),
-      new ContentFieldSpec('__BUTTON_IDX__', 'button', 'Add one', 'Label of the one-tap button (2-3 words, such as Add a glass, Log a feed)', 20),
-      new ContentFieldSpec('__AMOUNT_IDX__', 'amount', '1', 'How much one tap adds, a whole number in the unit (250 for a glass of water in ml); 1 when each tap is simply one more', 6, true),
-      new ContentFieldSpec('__UNIT_IDX__', 'unit', '', 'The unit of the amount, such as ml or g; an empty string when each tap is simply one more (a nappy, a coffee)', 8),
-      new ContentFieldSpec('__GOAL_IDX__', 'goal', '0', 'The daily goal in the same unit as a whole number (2000 for water in ml), or 0 for no goal', 6, true),
-      new ContentFieldSpec('__TODAY_LABEL_IDX__', 'today_label', 'Today', 'Label of the ring toward the goal (1-2 words)', 16),
-      new ContentFieldSpec('__COUNT_LABEL_IDX__', 'count_label', 'Count', 'Label of today\'s count, the thing counted (1-2 words, such as Glasses or Feeds)', 16),
-      new ContentFieldSpec('__ENTRY_WORD_IDX__', 'entry_word', 'One logged', 'What one entry is called on its row when there is no unit (1-3 words, such as Nappy change)', 20)
-    ],
-    ['import * as strings from "std/strings"', 'import * as time from "std/time"'],
-    [new ListFieldSpec('__PRESETS_IDX__', 'presets',
-      'Other amounts as extra buttons, only when the request names different sizes (a small and a large glass); usually none',
-      ['button label (1-3 words)', 'the amount it adds, a whole number in the unit'], [16, 6],
-      '{label: "{0}", amount: {1}}', ',\n    ', 0, 3, [], [1])],
-    [new PortSpec('writes', 'today_total', 'number', 'todayTotalIDX(state)', '', true),
-     new PortSpec('writes', 'today_count', 'number', 'todayCountIDX(state)', '', true),
-     new PortSpec('writes', 'goal', 'number', 'tapGoalIDX(state)', '', true)],
-    [],
-    ['needs_search_or_form']
-  )
-  spec.owns = 'the one-tap button that logs an entry (with any preset amounts), today\'s total toward the daily goal as a ring, today\'s count, ' +
-    'how long since the last one, today\'s entries with Remove on each and an Undo button, yesterday\'s count, and the amount per tap and ' +
-    'the daily goal as settings at its foot'
-  return spec
-}
-
-/**
- * Doses to take at set times each day, each ticked off when taken: the doses the request names, a form to add one, a Take button
- * per dose that becomes an Undo, "2 of 3 taken today" and a streak of days on which every dose was taken. The marks are per day
- * (the day number a dose was last taken), so a new day starts untaken without anything running at midnight. A dose past its time
- * and not taken says it is late. Optionally each dose goes into the phone calendar with a daily reminder, as `reminders` does.
- * Medicine card had only a list of reminders and nowhere to say a pill was taken.
- */
-function doseScheduleFragment(): FragmentSpec {
-  let calendar: Map<string, string> = new Map<string, string>()
-  calendar.set('true', 'yes, each dose goes into the phone calendar with a daily reminder')
-  calendar.set('false', 'no, the doses are only ticked off in the app')
-  let spec = new FragmentSpec(
-    'dose_schedule',
-    'Medicines, vitamins or other doses to take at set times every day, each ticked off when taken today, with how many are taken ' +
-    'today, which are late, and a streak of days with every dose taken; the person can add and remove doses, and each can go into the ' +
-    'phone calendar with a daily reminder. Not for one-off reminders or appointments (that is reminders), nor a log of amounts (record_log)',
-    `@jsonable
-class Dose {
-  name: string;
-  minute: number;
-  note: string;
-  takenDay: number;
-  takenAt: number;
-  eventId: string;
-  status: string;
-}
-
-@jsonable
-class DoseSeed {
-  name: string;
-  time: string;
-  note: string;
-}`,
-    [new StateFieldSpec('dosesIDX', 'Dose[]'), new StateFieldSpec('streakIDX', 'number'), new StateFieldSpec('streakDayIDX', 'number'),
-     new StateFieldSpec('draftNameIDX', 'string'), new StateFieldSpec('draftMinuteIDX', 'number'),
-     new StateFieldSpec('pendingIDX', 'number'), new StateFieldSpec('doseNoteIDX', 'string')],
-    `  let seedsIDX: DoseSeed[] = [
-    __DOSES_IDX__
-  ];
-  let dosesIDX: Dose[] = [];
-  for (let s: DoseSeed of seedsIDX) {
-    let parts: string[] = strings.split(strings.trim(s.time), ":");
-    let hour: number = 8;
-    let minute: number = 0;
-    if (parts.length() >= 1) { hour = strings.toNumber(parts[0], 8); }
-    if (parts.length() >= 2) { minute = strings.toNumber(parts[1], 0); }
-    if (hour < 0 || hour > 23) { hour = 8; }
-    if (minute < 0 || minute > 59) { minute = 0; }
-    dosesIDX.push({name: s.name, minute: hour * 60 + minute, note: s.note, takenDay: -1, takenAt: -1, eventId: "", status: ""});
-  }`,
-    `dosesIDX: dosesIDX, streakIDX: 0, streakDayIDX: -1, draftNameIDX: "", draftMinuteIDX: 480, pendingIDX: -1, doseNoteIDX: ""`,
-    `function failedIDX(value: string): boolean {
-  return strings.startsWith(value, "declined") || strings.startsWith(value, "error");
-}
-
-function takenOnIDX(state: AppState, day: number): number {
-  let n: number = 0;
-  for (let d: Dose of state.dosesIDX) { if (d.takenDay === day) { n = n + 1; } }
-  return n;
-}
-
-function takenTodayIDX(state: AppState): number { return takenOnIDX(state, time.daysSinceEpoch()); }
-
-function shownStreakIDX(state: AppState): number {
-  if (state.streakDayIDX < time.daysSinceEpoch() - 1) { return 0; }
-  return state.streakIDX;
-}
-
-function withDoseIDX(list: Dose[], index: number, changed: Dose): Dose[] {
-  let out: Dose[] = [];
-  let i: number = 0;
-  while (i < list.length()) {
-    if (i === index) { out.push(changed); } else { out.push(list[i]); }
-    i = i + 1;
-  }
-  return out;
-}
-
-function takeDoseIDX(state: AppState, index: number): AppState {
-  if (index < 0 || index >= state.dosesIDX.length()) { return state; }
-  let today: number = time.daysSinceEpoch();
-  let d: Dose = state.dosesIDX[index];
-  let allBefore: boolean = state.dosesIDX.length() > 0 && takenOnIDX(state, today) === state.dosesIDX.length();
-  let takenDay: number = today;
-  let takenAt: number = time.hourOfDay() * 60 + time.minuteOfHour();
-  if (d.takenDay === today) { takenDay = -1; takenAt = -1; }
-  let out: Dose[] = withDoseIDX(state.dosesIDX, index, {name: d.name, minute: d.minute, note: d.note, takenDay: takenDay, takenAt: takenAt, eventId: d.eventId, status: d.status});
-  let allNow: boolean = true;
-  for (let x: Dose of out) { if (x.takenDay !== today) { allNow = false; } }
-  let streak: number = shownStreakIDX(state);
-  let streakDay: number = state.streakDayIDX;
-  if (allNow && !allBefore) {
-    if (streakDay === today - 1) { streak = streak + 1; } else if (streakDay !== today) { streak = 1; }
-    streakDay = today;
-  }
-  if (!allNow && allBefore && streakDay === today) {
-    streak = streak - 1;
-    streakDay = today - 1;
-    if (streak <= 0) { streak = 0; streakDay = -1; }
-  }
-  return {dosesIDX: out, streakIDX: streak, streakDayIDX: streakDay__PASSTHROUGH__};
-}
-
-function setDoseNameIDX(state: AppState, value: string): AppState {
-  return {draftNameIDX: value__PASSTHROUGH__};
-}
-
-function setDoseTimeIDX(state: AppState, value: number): AppState {
-  let minute: number = value;
-  if (minute < 0 || minute > 1439) { minute = 480; }
-  return {draftMinuteIDX: minute__PASSTHROUGH__};
-}
-
-function calendarCallIDX(name: string, minute: number): number {
-  let m: number = minute % 60;
-  let h: number = (minute - m) / 60;
-  sdk.call("CalendarKit.Calendar.addEvent",
-    ["title", "__EVENT_PREFIX_IDX__" + name, "hour", ui.numberToString(h), "minute", ui.numberToString(m),
-     "durationMinutes", "15", "remindBefore", "0", "repeat", "daily", "description", "__EVENT_NOTE_IDX__"], "onDoseAddedIDX");
-  return 0;
-}
-
-function addDoseIDX(state: AppState, ignored: number): AppState {
-  let name: string = strings.trim(state.draftNameIDX);
-  if (name.length() === 0) { return state; }
-  let useCalendar: boolean = __CALENDAR_IDX__;
-  let status: string = "";
-  let pending: number = state.pendingIDX;
-  if (useCalendar && pending < 0) {
-    status = "pending";
-    pending = state.dosesIDX.length();
-    calendarCallIDX(name, state.draftMinuteIDX);
-  }
-  let out: Dose[] = [];
-  for (let d: Dose of state.dosesIDX) { out.push(d); }
-  out.push({name: name, minute: state.draftMinuteIDX, note: "", takenDay: -1, takenAt: -1, eventId: "", status: status});
-  return {dosesIDX: out, draftNameIDX: "", pendingIDX: pending, doseNoteIDX: ""__PASSTHROUGH__};
-}
-
-function calendarDoseIDX(state: AppState, index: number): AppState {
-  if (index < 0 || index >= state.dosesIDX.length() || state.pendingIDX >= 0) { return state; }
-  let d: Dose = state.dosesIDX[index];
-  if (d.eventId !== "") { return state; }
-  calendarCallIDX(d.name, d.minute);
-  let out: Dose[] = withDoseIDX(state.dosesIDX, index, {name: d.name, minute: d.minute, note: d.note, takenDay: d.takenDay, takenAt: d.takenAt, eventId: "", status: "pending"});
-  return {dosesIDX: out, pendingIDX: index__PASSTHROUGH__};
-}
-
-function onDoseAddedIDX(state: AppState, value: string): AppState {
-  let at: number = state.pendingIDX;
-  if (at < 0 || at >= state.dosesIDX.length()) { return state; }
-  let d: Dose = state.dosesIDX[at];
-  let changed: Dose = {name: d.name, minute: d.minute, note: d.note, takenDay: d.takenDay, takenAt: d.takenAt, eventId: value, status: "ok"};
-  let note: string = "";
-  if (failedIDX(value)) {
-    changed = {name: d.name, minute: d.minute, note: d.note, takenDay: d.takenDay, takenAt: d.takenAt, eventId: "", status: value};
-    note = value;
-  }
-  return {dosesIDX: withDoseIDX(state.dosesIDX, at, changed), pendingIDX: -1, doseNoteIDX: note__PASSTHROUGH__};
-}
-
-function removeDoseIDX(state: AppState, index: number): AppState {
-  if (index < 0 || index >= state.dosesIDX.length()) { return state; }
-  let gone: Dose = state.dosesIDX[index];
-  let out: Dose[] = [];
-  let i: number = 0;
-  while (i < state.dosesIDX.length()) {
-    if (i !== index) { out.push(state.dosesIDX[i]); }
-    i = i + 1;
-  }
-  let pending: number = state.pendingIDX;
-  if (pending === index) { pending = -1; }
-  if (pending > index) { pending = pending - 1; }
-  if (gone.eventId !== "") { sdk.call("CalendarKit.Calendar.deleteEvents", ["ids", gone.eventId], "onDoseRemovedIDX"); }
-  return {dosesIDX: out, pendingIDX: pending__PASSTHROUGH__};
-}
-
-function onDoseRemovedIDX(state: AppState, value: string): AppState {
-  if (failedIDX(value)) { return {doseNoteIDX: value__PASSTHROUGH__}; }
-  return state;
-}`,
-    `{
-    let useCalendar: boolean = __CALENDAR_IDX__;
-    let today: number = time.daysSinceEpoch();
-    let nowMinute: number = time.hourOfDay() * 60 + time.minuteOfHour();
-    let count: number = state.dosesIDX.length();
-    let taken: number = takenOnIDX(state, today);
-    let streak: number = shownStreakIDX(state);
-    let progressStyle: string = "accent";
-    if (count > 0 && taken === count) { progressStyle = "success"; }
-    let streakText: string = ui.numberToString(streak) + " days";
-    if (streak === 1) { streakText = "1 day"; }
-    sections.push(ui.Section("summary", "__SECTION_TITLE_IDX__", "", [
-      ui.Progress(progressStyle, ui.numberToString(taken) + " of " + ui.numberToString(count) + " taken today", taken, math.max(count, 1)),
-      ui.MetricGroup("default", 2, [
-        ui.Stat("default", "Taken today", ui.numberToString(taken) + " of " + ui.numberToString(count), "", "check"),
-        ui.Stat("default", "Streak", streakText, "every dose taken", "star")
-      ])
-    ]));
-    let rows: ui.View[] = [];
-    let j: number = 0;
-    while (j < count) {
-      let d: Dose = state.dosesIDX[j];
-      let isTaken: boolean = d.takenDay === today;
-      let rowStyle: string = "default";
-      let icon: string = "clock";
-      let when: string = ui.clockToString(d.minute);
-      if (d.note !== "") { when = when + " - " + d.note; }
-      let trailing: string = "";
-      if (isTaken) {
-        rowStyle = "success"; icon = "check";
-        trailing = "Taken " + ui.clockToString(d.takenAt);
-      } else if (nowMinute > d.minute) {
-        rowStyle = "warning"; icon = "warning";
-        when = "Due " + ui.clockToString(d.minute) + " - late";
-      }
-      if (useCalendar) {
-        if (d.status === "pending") { when = when + " - sending to calendar"; }
-        else if (d.status === "ok") { when = when + " - in calendar"; }
-        else if (d.status !== "") { when = when + " - not in calendar"; }
-      }
-      rows.push(ui.ListItem(rowStyle, d.name, when, trailing, "", 0, true, icon));
-      let takeText: string = "Take";
-      let takeStyle: string = "primary";
-      if (isTaken) { takeText = "Undo"; takeStyle = "secondary"; }
-      let buttons: ui.View[] = [ui.Button(takeStyle, takeText, "takeDoseIDX", j, true)];
-      if (useCalendar && d.eventId === "" && d.status !== "pending") {
-        buttons.push(ui.IconButton("secondary", "calendar", "Add to calendar", "calendarDoseIDX", j, state.pendingIDX < 0));
-      }
-      buttons.push(ui.IconButton("quiet", "trash", "Remove", "removeDoseIDX", j, true));
-      rows.push(ui.ActionBar("end", buttons));
-      j = j + 1;
-    }
-    sections.push(ui.Section("content", "", "", [
-      ui.When(count === 0, ui.Text("muted", "No doses yet: add one below.")),
-      ui.When(count > 0, ui.ListGroup("default", "", rows))
-    ]));
-    let notes: ui.View[] = [];
-    if (state.doseNoteIDX !== "") { notes.push(ui.InsetBanner("warning", "The calendar said no", state.doseNoteIDX, "", "", "info")); }
-    notes.push(ui.TextField("default", "__NAME_LABEL_IDX__", state.draftNameIDX, "setDoseNameIDX"));
-    notes.push(ui.TimeField("default", "Time", state.draftMinuteIDX, "setDoseTimeIDX"));
-    notes.push(ui.ActionBar("end", [ui.Button("secondary", "Add dose", "addDoseIDX", 0, strings.trim(state.draftNameIDX).length() > 0)]));
-    sections.push(ui.Section("supporting", "__FORM_TITLE_IDX__", "", notes));
-  }`,
-    [new SlotSpec('__CALENDAR_IDX__', ['false', 'true'], 'noul',
-      'Should each dose be put into the phone calendar with a daily reminder?', calendar, 0.6, ['calendar_add'])],
-    [
-      new ContentFieldSpec('__SECTION_TITLE_IDX__', 'section_title', 'Today\'s doses', 'Heading of the section (1-3 words, such as Today\'s pills)', 24),
-      new ContentFieldSpec('__FORM_TITLE_IDX__', 'form_title', 'Add a dose', 'Heading of the form that adds one (2-4 words)', 24),
-      new ContentFieldSpec('__NAME_LABEL_IDX__', 'name_label', 'Name', 'Label of the name field (1-2 words, such as Medicine)', 20),
-      new ContentFieldSpec('__EVENT_PREFIX_IDX__', 'event_prefix', 'Take ', 'Words put before the name in the calendar event, such as "Take ", or an empty string', 12),
-      new ContentFieldSpec('__EVENT_NOTE_IDX__', 'event_note', 'Daily dose', 'A short note for the calendar event (2-6 words, no quotes)', 40)
-    ],
-    ['import * as sdk from "std/sdk"', 'import * as strings from "std/strings"', 'import * as time from "std/time"'],
-    [new ListFieldSpec('__DOSES_IDX__', 'doses',
-      'The doses of medicines the request names by name, one per time of day it is taken (a pill taken morning and evening is two rows). ' +
-      '"My pills" or "my medicine" names none: then an empty list, and the person adds their own. Never a made-up medicine',
-      ['name exactly as the request gives it (1-4 words)', 'time of day as HH:MM in 24 hours, such as 08:00', 'a short note such as with food, or an empty string'],
-      [28, 5, 24],
-      '{name: "{0}", time: "{1}", note: "{2}"}', ',\n    ', 0, 8, []).owned()],
-    [new PortSpec('writes', 'taken_today', 'number', 'takenTodayIDX(state)', '', true),
-     new PortSpec('writes', 'doses', 'number', 'state.dosesIDX.length()', '', true),
-     new PortSpec('writes', 'streak', 'number', 'shownStreakIDX(state)', '', true)],
-    [],
-    ['needs_search_or_form'],
-    ['needs_integration=__CALENDAR_IDX__']
-  )
-  spec.owns = 'the doses with their times, a Take button on each that becomes Undo once taken, which doses are late, how many are taken ' +
-    'today as a bar, the streak of days with every dose taken, a form to add a dose with its time, Remove on each, and each dose put into ' +
-    'the phone calendar with a daily reminder'
-  return spec
-}
-
 function barChartFragment(): FragmentSpec {
   let barStyle: Map<string, string> = new Map<string, string>()
   barStyle.set('default', 'no, same tone as the rest')
@@ -2774,13 +1584,7 @@ function barChartFragment(): FragmentSpec {
   )
 }
 
-/**
- * A form that adds entries one at a time -- a short note and a whole-number amount -- and lists them
- * newest first under a running total. The one fragment with a growing list the person fills in, so
- * it covers expense logs, habit and score logs, anything shaped "add a line, see the total".
- * Amounts are whole units on purpose: money with cents is a request for the model to write the
- * program (needs_logic), not something a fixed fragment can promise.
- */
+/** A saved due item and its initial seed, whose date is relative to the day the app starts. */
 const DUE_CLASS: string = `@jsonable
 class DueItem {
   name: string;
@@ -3022,248 +1826,6 @@ function daysWordIDX(n: number): string {
   return spec
 }
 
-const POINTS_CLASS: string = `@jsonable
-class PointsTask {
-  name: string;
-  points: number;
-}
-
-@jsonable
-class PointsEntry {
-  who: number;
-  what: string;
-  points: number;
-  day: number;
-  minute: number;
-}`
-
-/**
- * Points a few people earn for tasks and spend on rewards: a chore chart for two kids, stars for practice. Each task and each reward
- * is one tap for the person picked; a reward that costs more than the balance is dimmed and says what it still needs. Not money:
- * shared costs are record_log. Publishes the people and each one's balance under the names record_log uses (labels, totals), so a
- * bar chart that reads them (series_chart) shows the points.
- */
-function pointsLedgerFragment(): FragmentSpec {
-  let spec = new FragmentSpec(
-    'points_ledger',
-    'Points or stars that one to four named people (kids, a team, players) earn by doing tasks and spend on rewards: each task and ' +
-    'each reward is one tap, each person\'s balance is shown big, a reward costing more than the balance says what it still needs, ' +
-    'and the history of points earned and spent can be undone. A chore chart, a reward chart, a habit score for kids. Not money ' +
-    'shared between people (that is record_log), not a single goal bar (that is progress_goal)',
-    POINTS_CLASS,
-    [new StateFieldSpec('peopleIDX', 'string[]'), new StateFieldSpec('tasksIDX', 'PointsTask[]'), new StateFieldSpec('rewardsIDX', 'PointsTask[]'),
-     new StateFieldSpec('historyIDX', 'PointsEntry[]'), new StateFieldSpec('whoIDX', 'number'),
-     new StateFieldSpec('draftNameIDX', 'string'), new StateFieldSpec('draftPointsIDX', 'number')],
-    `  let peopleIDX: string[] = [__PEOPLE_IDX__];
-  let tasksIDX: PointsTask[] = [
-    __TASKS_IDX__
-  ];
-  let rewardsIDX: PointsTask[] = [
-    __REWARDS_IDX__
-  ];
-  let historyIDX: PointsEntry[] = [];`,
-    `peopleIDX: peopleIDX, tasksIDX: tasksIDX, rewardsIDX: rewardsIDX, historyIDX: historyIDX, whoIDX: 0, draftNameIDX: "", draftPointsIDX: 5`,
-    `function withHistoryIDX(state: AppState, history: PointsEntry[]): AppState {
-  return {peopleIDX: state.peopleIDX, tasksIDX: state.tasksIDX, rewardsIDX: state.rewardsIDX, historyIDX: history, whoIDX: state.whoIDX, draftNameIDX: state.draftNameIDX, draftPointsIDX: state.draftPointsIDX__PASSTHROUGH__};
-}
-
-function balanceOfIDX(state: AppState, who: number): number {
-  let sum: number = 0;
-  for (let e: PointsEntry of state.historyIDX) { if (e.who === who) { sum = sum + e.points; } }
-  return sum;
-}
-
-function pointsIDX(state: AppState): number[] {
-  let out: number[] = [];
-  let i: number = 0;
-  while (i < state.peopleIDX.length()) {
-    out.push(balanceOfIDX(state, i));
-    i = i + 1;
-  }
-  return out;
-}
-
-function pointsTotalIDX(state: AppState): number {
-  let sum: number = 0;
-  for (let e: PointsEntry of state.historyIDX) { sum = sum + e.points; }
-  return sum;
-}
-
-function addEntryIDX(state: AppState, what: string, points: number): AppState {
-  let out: PointsEntry[] = [];
-  for (let e: PointsEntry of state.historyIDX) { out.push(e); }
-  out.push({who: state.whoIDX, what: what, points: points, day: time.daysSinceEpoch(), minute: time.hourOfDay() * 60 + time.minuteOfHour()});
-  return withHistoryIDX(state, out);
-}
-
-function setWhoIDX(state: AppState, index: number): AppState {
-  return {peopleIDX: state.peopleIDX, tasksIDX: state.tasksIDX, rewardsIDX: state.rewardsIDX, historyIDX: state.historyIDX, whoIDX: index, draftNameIDX: state.draftNameIDX, draftPointsIDX: state.draftPointsIDX__PASSTHROUGH__};
-}
-
-function awardIDX(state: AppState, index: number): AppState {
-  if (index < 0 || index >= state.tasksIDX.length()) { return state; }
-  let t: PointsTask = state.tasksIDX[index];
-  return addEntryIDX(state, t.name, t.points);
-}
-
-function redeemIDX(state: AppState, index: number): AppState {
-  if (index < 0 || index >= state.rewardsIDX.length()) { return state; }
-  let r: PointsTask = state.rewardsIDX[index];
-  if (balanceOfIDX(state, state.whoIDX) < r.points) { return state; }
-  return addEntryIDX(state, r.name, 0 - r.points);
-}
-
-function undoLastIDX(state: AppState, ignored: number): AppState {
-  let out: PointsEntry[] = [];
-  let i: number = 0;
-  while (i < state.historyIDX.length() - 1) {
-    out.push(state.historyIDX[i]);
-    i = i + 1;
-  }
-  return withHistoryIDX(state, out);
-}
-
-function setNameIDX(state: AppState, value: string): AppState {
-  return {peopleIDX: state.peopleIDX, tasksIDX: state.tasksIDX, rewardsIDX: state.rewardsIDX, historyIDX: state.historyIDX, whoIDX: state.whoIDX, draftNameIDX: value, draftPointsIDX: state.draftPointsIDX__PASSTHROUGH__};
-}
-
-function setPointsIDX(state: AppState, value: number): AppState {
-  return {peopleIDX: state.peopleIDX, tasksIDX: state.tasksIDX, rewardsIDX: state.rewardsIDX, historyIDX: state.historyIDX, whoIDX: state.whoIDX, draftNameIDX: state.draftNameIDX, draftPointsIDX: value__PASSTHROUGH__};
-}
-
-function withAddedIDX(list: PointsTask[], name: string, points: number): PointsTask[] {
-  let out: PointsTask[] = [];
-  for (let t: PointsTask of list) { out.push(t); }
-  out.push({name: name, points: points});
-  return out;
-}
-
-function addTaskIDX(state: AppState, ignored: number): AppState {
-  let name: string = strings.trim(state.draftNameIDX);
-  if (name === "" || state.draftPointsIDX <= 0) { return state; }
-  return {peopleIDX: state.peopleIDX, tasksIDX: withAddedIDX(state.tasksIDX, name, state.draftPointsIDX), rewardsIDX: state.rewardsIDX, historyIDX: state.historyIDX, whoIDX: state.whoIDX, draftNameIDX: "", draftPointsIDX: state.draftPointsIDX__PASSTHROUGH__};
-}
-
-function addRewardIDX(state: AppState, ignored: number): AppState {
-  let name: string = strings.trim(state.draftNameIDX);
-  if (name === "" || state.draftPointsIDX <= 0) { return state; }
-  return {peopleIDX: state.peopleIDX, tasksIDX: state.tasksIDX, rewardsIDX: withAddedIDX(state.rewardsIDX, name, state.draftPointsIDX), historyIDX: state.historyIDX, whoIDX: state.whoIDX, draftNameIDX: "", draftPointsIDX: state.draftPointsIDX__PASSTHROUGH__};
-}
-
-function signedIDX(points: number): string {
-  if (points > 0) { return "+" + ui.numberToString(points); }
-  return ui.numberToString(points);
-}`,
-    `{
-    let people: number = state.peopleIDX.length();
-    let who: number = state.whoIDX;
-    if (who < 0 || who >= people) { who = 0; }
-    let whoName: string = "";
-    if (people > 0) { whoName = state.peopleIDX[who]; }
-    let balance: number = balanceOfIDX(state, who);
-    let stats: ui.View[] = [];
-    let i: number = 0;
-    while (i < people && i < 4) {
-      let tone: string = "default";
-      if (i === who && people > 1) { tone = "accent"; }
-      stats.push(ui.NumberStat(tone, state.peopleIDX[i], balanceOfIDX(state, i), "", " __UNIT_IDX__", 1, "", "star", 0));
-      i = i + 1;
-    }
-    sections.push(ui.Section("summary", "", "", [ui.MetricGroup("default", 2, stats)]));
-    let earn: ui.View[] = [];
-    let t: number = 0;
-    while (t < state.tasksIDX.length()) {
-      let task: PointsTask = state.tasksIDX[t];
-      earn.push(ui.ListItem("default", task.name, "", signedIDX(task.points), "awardIDX", t, true, "plus"));
-      t = t + 1;
-    }
-    let spend: ui.View[] = [];
-    let r: number = 0;
-    while (r < state.rewardsIDX.length()) {
-      let reward: PointsTask = state.rewardsIDX[r];
-      let enough: boolean = balance >= reward.points;
-      let note: string = "";
-      if (!enough) { note = "needs " + ui.numberToString(reward.points - balance) + " more"; }
-      let tone: string = "default";
-      if (enough) { tone = "success"; }
-      spend.push(ui.ListItem(tone, reward.name, note, ui.numberToString(reward.points), "redeemIDX", r, enough, "star"));
-      r = r + 1;
-    }
-    let pickWho: boolean = people > 1;
-    sections.push(ui.Section("content", "", "", [
-      ui.When(pickWho, ui.Select("default", "Who", state.peopleIDX, who, "setWhoIDX")),
-      ui.ListGroup("default", "__EARN_TITLE_IDX__", earn),
-      ui.When(state.rewardsIDX.length() > 0, ui.ListGroup("default", "__SPEND_TITLE_IDX__", spend))
-    ]));
-    let n: number = state.historyIDX.length();
-    let rows: ui.View[] = [];
-    let k: number = n - 1;
-    let shown: number = 0;
-    while (k >= 0 && shown < 20) {
-      let e: PointsEntry = state.historyIDX[k];
-      let name: string = "?";
-      if (e.who >= 0 && e.who < people) { name = state.peopleIDX[e.who]; }
-      let tone: string = "default";
-      if (e.points > 0) { tone = "success"; }
-      let title: string = e.what;
-      if (people > 1) { title = name + " · " + e.what; }
-      rows.push(ui.ListItem(tone, title, ui.dateToString(e.day) + " " + ui.clockToString(e.minute), signedIDX(e.points), "", k, true, ""));
-      k = k - 1;
-      shown = shown + 1;
-    }
-    sections.push(ui.Section("content", "History", "", [
-      ui.When(n === 0, ui.EmptyState("default", "No points yet", "Tap a task above when it is done.", "", "", "star")),
-      ui.When(n > 0, ui.ListGroup("default", "", rows)),
-      ui.ActionBar("end", [ui.Button("secondary", "Undo last", "undoLastIDX", 0, n > 0)])
-    ]));
-    let compactIDX: boolean = __WIDGET__;
-    let typed: boolean = strings.trim(state.draftNameIDX) !== "";
-    sections.push(ui.Section("supporting", "", "", [
-      ui.When(!compactIDX, ui.TextField("default", "New task or reward", state.draftNameIDX, "setNameIDX")),
-      ui.When(!compactIDX, ui.NumberField("default", "Points", state.draftPointsIDX, 1, 100, "setPointsIDX")),
-      ui.When(!compactIDX, ui.ActionBar("end", [
-        ui.Button("secondary", "Add reward", "addRewardIDX", 0, typed),
-        ui.Button("primary", "Add task", "addTaskIDX", 0, typed)
-      ]))
-    ]));
-  }`,
-    [],
-    [
-      new ContentFieldSpec('__UNIT_IDX__', 'unit', 'pts', 'What the points are called, short and plural (stars, pts, coins)', 8),
-      new ContentFieldSpec('__EARN_TITLE_IDX__', 'earn_title', 'Earn', 'Heading over the tasks that earn points (1-3 words)', 20),
-      new ContentFieldSpec('__SPEND_TITLE_IDX__', 'spend_title', 'Spend', 'Heading over the rewards that cost points (1-3 words)', 20)
-    ],
-    ['import * as strings from "std/strings"', 'import * as time from "std/time"'],
-    [new ListFieldSpec('__PEOPLE_IDX__', 'people',
-      'The people who earn points, by the names the request gives, else numbered stand-ins such as Kid 1, Kid 2 (1 to 4)',
-      ['name (1-2 words)'], [16], '"{0}"', ', ', 1, 4, [['Kid 1'], ['Kid 2']]),
-     new ListFieldSpec('__TASKS_IDX__', 'tasks',
-      'Tasks that earn points, from the request or the usual ones for it (3 to 8), each with the points it earns',
-      ['task (1-4 words)', 'points it earns, a whole number (1 to 20)'], [28, 3], '{name: "{0}", points: {1}}', ',\n    ', 1, 8,
-      [['Make the bed', '1'], ['Tidy up toys', '2'], ['Homework done', '3']], [1]),
-     new ListFieldSpec('__REWARDS_IDX__', 'rewards',
-      'Rewards the points are spent on, from the request or the usual ones for it (2 to 6), each with what it costs; none when ' +
-      'the request says the family agrees on them later',
-      ['reward (1-4 words)', 'points it costs, a whole number (2 to 100)'], [28, 3], '{name: "{0}", points: {1}}', ',\n    ', 0, 6,
-      [['Extra story', '5'], ['Ice cream', '10'], ['Movie night', '20']], [1])],
-    [new PortSpec('writes', 'labels', 'string[]', 'peopleIDX'),
-     new PortSpec('writes', 'totals', 'number[]', 'pointsIDX(state)', '', true),
-     new PortSpec('writes', 'total', 'number', 'pointsTotalIDX(state)', '', true),
-     new PortSpec('writes', 'count', 'number', 'state.historyIDX.length()', '', true)],
-    [],
-    ['needs_search_or_form', 'needs_multiple_counters', 'needs_logic']
-  )
-  spec.tab = 'Points'
-  return spec
-}
-
-/**
- * The palette VeraSectionCompose.ets picks from, one per section slot. `checklist`/`metrics`
- * reproduce today's two flat templates exactly (as single-fragment compositions); `timer` and
- * `calendar_event` are the first capability-bound kinds, see the plan's rationale for why these
- * two specifically are safe to hardcode and navigation is not. `actions`/`progress_goal`/
- * `key_facts`/`note`/`rating`/`spotlight` round out the generic, SDK-free side of the palette.
- */
 /**
  * Ideas to pick one from right now: one featured at a time with Another and Done, filtered by how long it takes and by its level,
  * the rest of the matching ideas under it. Written for the request, like a checklist's items, but nothing is ticked off a list:
@@ -3635,227 +2197,11 @@ function focusSecondsIDX(state: AppState): number {
   return spec
 }
 
-/**
- * Readings taken now and again, each read against bands written for the request: the latest is shown large with what it means and
- * what to do, the readings make a line, and the list keeps them newest first. A reading the request itself gives ("a fever of
- * 37.5") is the first one, so the status shows at once (Baby fever: "No reading yet" under a request that gave it).
- */
-function readingStatusFragment(): FragmentSpec {
-  let spec = new FragmentSpec(
-    'reading_status',
-    'A measurement the person takes now and again -- a baby\'s temperature, blood pressure, blood sugar, weight, a pulse -- each ' +
-    'added with its time, the latest shown large with what it means (normal, watch, see a doctor) and what to do, from bands written ' +
-    'for the request, and a line of the readings over time. Not money or expenses (record_log), not counting taps or glasses, not a ' +
-    'reminder list',
-    `@jsonable
-class Reading {
-  value: number;
-  minute: number;
-  day: number;
-  note: string;
-}
-
-@jsonable
-class Band {
-  upTo: number;
-  label: string;
-  tone: string;
-  advice: string;
-}`,
-    [new StateFieldSpec('readingsIDX', 'Reading[]'), new StateFieldSpec('bandsIDX', 'Band[]'),
-     new StateFieldSpec('draftIDX', 'string'), new StateFieldSpec('draftNoteIDX', 'string')],
-    `  let bandsIDX: Band[] = [
-    __BANDS_IDX__
-  ];
-  let readingsIDX: Reading[] = [];
-  let firstIDX: number = strings.toNumber("__FIRST_READING_IDX__", -999999);
-  if (firstIDX > -999999) {
-    readingsIDX.push({value: firstIDX, minute: time.hourOfDay() * 60 + time.minuteOfHour(), day: time.daysSinceEpoch(), note: ""});
-  }`,
-    `readingsIDX: readingsIDX, bandsIDX: bandsIDX, draftIDX: "", draftNoteIDX: ""`,
-    `function setReadingDraftIDX(state: AppState, value: string): AppState {
-  return {draftIDX: value__PASSTHROUGH__};
-}
-
-function setReadingNoteIDX(state: AppState, value: string): AppState {
-  return {draftNoteIDX: value__PASSTHROUGH__};
-}
-
-function addReadingIDX(state: AppState, ignored: number): AppState {
-  let value: number = strings.toNumber(strings.trim(state.draftIDX), -999999);
-  if (value <= -999999) { return state; }
-  let out: Reading[] = [];
-  for (let r: Reading of state.readingsIDX) { out.push(r); }
-  out.push({value: value, minute: time.hourOfDay() * 60 + time.minuteOfHour(), day: time.daysSinceEpoch(), note: strings.trim(state.draftNoteIDX)});
-  return {readingsIDX: out, draftIDX: "", draftNoteIDX: ""__PASSTHROUGH__};
-}
-
-function removeReadingIDX(state: AppState, index: number): AppState {
-  let out: Reading[] = [];
-  let i: number = 0;
-  while (i < state.readingsIDX.length()) {
-    if (i !== index) { out.push(state.readingsIDX[i]); }
-    i = i + 1;
-  }
-  return {readingsIDX: out__PASSTHROUGH__};
-}
-
-function bandAtIDX(state: AppState, value: number): number {
-  let n: number = state.bandsIDX.length();
-  if (n === 0) { return -1; }
-  let i: number = 0;
-  while (i < n - 1) {
-    if (value < state.bandsIDX[i].upTo) { return i; }
-    i = i + 1;
-  }
-  return n - 1;
-}
-
-function toneOfIDX(tone: string): string {
-  if (tone === "success" || tone === "warning" || tone === "danger") { return tone; }
-  return "default";
-}
-
-function latestIDX(state: AppState): number {
-  let n: number = state.readingsIDX.length();
-  if (n === 0) { return 0; }
-  return state.readingsIDX[n - 1].value;
-}
-
-function statusLevelIDX(state: AppState): number {
-  let n: number = state.readingsIDX.length();
-  if (n === 0) { return 0; }
-  let b: number = bandAtIDX(state, state.readingsIDX[n - 1].value);
-  if (b < 0) { return 0; }
-  let tone: string = state.bandsIDX[b].tone;
-  if (tone === "danger") { return 2; }
-  if (tone === "warning") { return 1; }
-  return 0;
-}
-
-function readingTextIDX(value: number): string {
-  return ui.formatNumber(value, __DECIMALS_IDX__) + "__UNIT_SUFFIX_IDX__";
-}`,
-    `{
-    let n: number = state.readingsIDX.length();
-    let today: number = time.daysSinceEpoch();
-    if (n > 0) {
-      let last: Reading = state.readingsIDX[n - 1];
-      let b: number = bandAtIDX(state, last.value);
-      let card: ui.View[] = [ui.Text("caption", "__READING_LABEL_IDX__ at " + ui.clockToString(last.minute))];
-      card.push(ui.Text("display", readingTextIDX(last.value)));
-      let cardTone: string = "surface";
-      if (b >= 0) {
-        let band: Band = state.bandsIDX[b];
-        let tone: string = toneOfIDX(band.tone);
-        if (tone !== "default") { cardTone = tone; }
-        card.push(ui.Badge(tone, band.label, ""));
-        if (band.advice.length() > 0) { card.push(ui.Text("body", band.advice)); }
-      }
-      sections.push(ui.Section("hero", "", "", [ui.Card(cardTone, card)]));
-    }
-    let typed: number = strings.toNumber(strings.trim(state.draftIDX), -999999);
-    sections.push(ui.Section("content", "Add a reading", "", [
-      ui.TextField("default", "__READING_LABEL_IDX__ (__UNIT_IDX__)", state.draftIDX, "setReadingDraftIDX", "number"),
-      ui.TextField("default", "Note", state.draftNoteIDX, "setReadingNoteIDX"),
-      ui.ActionBar("end", [ui.Button("primary", "Add", "addReadingIDX", 0, typed > -999999)])
-    ]));
-    if (n >= 2) {
-      let series: number[] = [];
-      let times: string[] = [];
-      let start: number = 0;
-      if (n > 24) { start = n - 24; }
-      let i: number = start;
-      let top: number = state.readingsIDX[start].value;
-      let bottom: number = top;
-      while (i < n) {
-        let r: Reading = state.readingsIDX[i];
-        series.push(r.value);
-        times.push(ui.clockToString(r.minute));
-        if (r.value > top) { top = r.value; }
-        if (r.value < bottom) { bottom = r.value; }
-        i = i + 1;
-      }
-      let span: number = top - bottom;
-      if (span < 1) { span = 1; }
-      sections.push(ui.Section("content", "", "", [
-        ui.Sparkline("accent", series, top + span / 4, "__READING_LABEL_IDX__", false, [], "default", "", "", times, bottom - span / 4)
-      ]));
-    }
-    let rows: ui.View[] = [];
-    let k: number = n - 1;
-    while (k >= 0) {
-      let r2: Reading = state.readingsIDX[k];
-      let b2: number = bandAtIDX(state, r2.value);
-      let label: string = "";
-      let tone2: string = "default";
-      if (b2 >= 0) { label = state.bandsIDX[b2].label; tone2 = toneOfIDX(state.bandsIDX[b2].tone); }
-      let when: string = ui.clockToString(r2.minute);
-      if (r2.day !== today) { when = ui.dateToString(r2.day) + " " + when; }
-      if (r2.note.length() > 0) { when = when + " · " + r2.note; }
-      rows.push(ui.ListItem(tone2, readingTextIDX(r2.value), when, label, "", k, true, ""));
-      rows.push(ui.ActionBar("end", [ui.IconButton("quiet", "trash", "Remove this reading", "removeReadingIDX", k, true)]));
-      k = k - 1;
-    }
-    let guide: ui.View[] = [];
-    let j: number = 0;
-    let nb: number = state.bandsIDX.length();
-    while (j < nb) {
-      let band2: Band = state.bandsIDX[j];
-      let range: string = "Under " + readingTextIDX(band2.upTo);
-      if (j === nb - 1) {
-        range = "Any";
-        if (j > 0) { range = readingTextIDX(state.bandsIDX[j - 1].upTo) + " or more"; }
-      } else {
-        if (j > 0) { range = readingTextIDX(state.bandsIDX[j - 1].upTo) + " to " + readingTextIDX(band2.upTo); }
-      }
-      guide.push(ui.ListItem(toneOfIDX(band2.tone), band2.label, band2.advice, range, "", j, true, ""));
-      j = j + 1;
-    }
-    if (n > 0) {
-      sections.push(ui.Section("content", "Readings", "Newest first", [ui.ListGroup("default", "", rows)]));
-    } else {
-      sections.push(ui.Section("content", "", "", [ui.Text("muted", "Add a reading to see what it means.")]));
-    }
-    if (nb > 0) { sections.push(ui.Section("supporting", "What the numbers mean", "", [ui.ListGroup("compact", "", guide)])); }
-  }`,
-    [],
-    [new ContentFieldSpec('__READING_LABEL_IDX__', 'reading_label', 'Reading', 'What is measured (1-2 words, such as Temperature or Weight)', 20),
-     new ContentFieldSpec('__UNIT_IDX__', 'unit', 'units', 'Its unit as the request writes it (such as °C, kg, mmol/L, bpm)', 10),
-     new ContentFieldSpec('__UNIT_SUFFIX_IDX__', 'unit_suffix', '', 'The same unit as it follows a number, starting with a space (" °C", " kg", " bpm")', 10),
-     new ContentFieldSpec('__DECIMALS_IDX__', 'decimals', '1', 'Digits after the point a reading is shown with, 0 to 2 (a temperature 1, a weight 1, a pulse 0)', 1, true),
-     new ContentFieldSpec('__FIRST_READING_IDX__', 'first_reading', '', 'The reading the request itself states (such as 37.5), as a plain number, or an empty string when it states none', 10)],
-    ['import * as strings from "std/strings"', 'import * as time from "std/time"'],
-    [new ListFieldSpec('__BANDS_IDX__', 'bands',
-      'What a reading means, as 2 to 4 bands from low to high: for each, the number it stays under (the last band has no upper bound: give 0), ' +
-      'a short label, a tone (success for fine, warning for watch it, danger for act now) and one line on what to do. Use the thresholds ' +
-      'a doctor or the request would give; include a band for low values only when low values matter',
-      ['upper bound, a plain number (0 for the last band)', 'label (1-3 words)', 'tone: success, warning or danger', 'what to do, one short line'],
-      [8, 24, 8, 90],
-      '{upTo: {0}, label: "{1}", tone: "{2}", advice: "{3}"}', ',\n    ', 2, 4,
-      [['38', 'Normal', 'success', 'Keep an eye on it.'], ['39', 'Fever', 'warning', 'Fluids, light clothes, check again in an hour.'],
-       ['0', 'High fever', 'danger', 'Call a doctor.']],
-      [], ['number', '', '', ''])],
-    [new PortSpec('writes', 'latest', 'number', 'latestIDX(state)', '', true),
-     new PortSpec('writes', 'status_level', 'number', 'statusLevelIDX(state)', '', true),
-     new PortSpec('writes', 'count', 'number', 'state.readingsIDX.length()', '', true)]
-  )
-  spec.tab = 'Readings'
-  return spec
-}
-
-/**
- * What each section already shows and the buttons it already has, for a section the model writes beside it (VeraCompose.ets's
- * partsContract) and for the question whether something left to write is already on the screen. Without it a written section
- * drew a second "Start over" and "Remove last" under record_log's, a second list of the same ideas under a checklist, and a
- * second "paid so far" beside the breakdown table (Shared costs, Wind down).
- */
+/** What a section already supplies, so the writer does not duplicate its fields, readouts, or actions. */
 const SECTION_OWNS: Map<string, string> = new Map<string, string>([
   ['checklist', 'its list of items with how many are done, each ticked by a tap'],
-  ['metrics', 'a few summary numbers and its two buttons'],
   ['timer', 'the countdown or stopwatch with its time left, its Start/Pause and Reset buttons, its presets and what happens when it ends'],
   ['calendar_event', 'one event with its Add to calendar button and the calendar\'s answer'],
-  ['actions', 'its row of quick buttons and which was tapped last'],
   ['progress_goal', 'the progress bar toward the goal, the goal itself, its Add progress and Reset buttons'],
   ['key_facts', 'its labelled facts'],
   ['trend_chart', 'the line chart of the series'],
@@ -3863,30 +2209,16 @@ const SECTION_OWNS: Map<string, string> = new Map<string, string>([
   ['rating', 'the 1 to 10 slider and its readout'],
   ['spotlight', 'its highlighted callout'],
   ['search_list', 'its list of items and the box that narrows it'],
-  ['record_log', 'the form that adds a record (who or what category, the amount, a note) with its Add button, the list of records newest ' +
-    'first with Remove on each, a Remove last button and a Start over button that clears them all, and an empty state while there are none'],
-  ['number_strip', 'the total of the records, the average or equal share and how many records there are'],
-  ['breakdown_table', 'one row per person or category with the total each has put in and how far each is above or below the average (the balance)'],
-  ['series_chart', 'the bar chart of each person\'s or category\'s total'],
-  ['settle_up', 'who pays whom how much to settle up, or that everyone is even'],
-  ['progress_line', 'how many of the list\'s items are done, as a line and a bar'],
-  ['list_summary', 'how many items are done, how many there are and how many are left'],
   ['data_table', 'its table of rows and three columns'],
   ['timeline', 'its steps in time order, each with its time'],
   ['bar_chart', 'its bar chart of the categories'],
-  ['quick_log', 'the one-tap button, today\'s total toward the goal, today\'s count, how long since the last one, today\'s entries with an Undo'],
-  ['dose_schedule', 'the doses with a Take button on each, how many are taken today, which are late and the streak of days with every dose taken'],
   ['due_items', 'its things each with the day it is due, soonest first, each saying how many days are left or how long ago it expired, ' +
     'how many are expired and how many are due soon, its form to add one (name, date, how often it comes round), a Done button on ' +
     'those that come round again, Remove on each, and the setting for how many days count as soon'],
-  ['points_ledger', 'each person\'s points balance, the tasks that earn points and the rewards that cost them (each a tap), what a ' +
-    'reward still needs, the history of points earned and spent with an Undo last button, and its form to add a task or a reward'],
   ['idea_deck', 'one idea featured at a time with its Another and Done buttons, filters by time and level, the other matching ideas ' +
     'and how many were done today'],
   ['interval_timer', 'the time left in the focus block or break, which block it is, the round of how many, its Start/Pause, Skip and ' +
-    'Reset buttons, the lengths and number of rounds as settings, and the focus time when all rounds are done'],
-  ['reading_status', 'the form that adds a reading with its Add button, the latest reading large with what it means and what to do, a ' +
-    'line chart of the readings, the readings newest first with a remove button on each, and what each range of numbers means']
+    'Reset buttons, the lengths and number of rounds as settings, and the focus time when all rounds are done']
 ])
 
 /** The section that fetches figures of the real world as they are now (liveFigureFragment). */
@@ -3895,20 +2227,6 @@ export const LIVE_KIND: string = 'live_figure'
 /** The live section's figure number `k` (1 to 3) as a number, for a formula or another section: 0 until it has an answer. */
 export function liveFigureNumber(k: number): string { return 'liveNumber(state.liveFigure' + k.toString() + ')' }
 
-/**
- * Up to three figures of the real world as they are now (a price, a rate, the weather), with where and when they were read. The
- * call is written by the host, never the model (LiveBlock.ets): a public JSON API found and fetched at generation
- * (Vera.Source.fetch, one GET, which the home-screen card can make too), or, with none, a web search read on each refresh
- * (Vera.Live.fetch). Both answer the same lines, so one handler reads either:
- *
- *   ok / error: <reason>, <figure 1>, <figure 2>, <figure 3>, source<TAB>domain<TAB>address, asof<TAB>time
- *
- * It starts empty (a placeholder box) and fetches a second after the screen opens: no figure on it was written by a model. The
- * first figure is the screen's own, a tile across the whole width, with how it moved since the last answer; the others are tiles
- * in pairs below it. Where it is from and when is behind the info button, not on the screen. A failure keeps the figures shown and
- * says why. One per screen, so its names are its own (not indexed): the plan's formulas read its figures through its
- * ports by the same names wherever it is on the screen.
- */
 /** A fixed section for a camera need: the live preview and its shutter, with the photos it captured under it. */
 export function cameraCaptureFragment(): FragmentSpec {
   return new FragmentSpec(
@@ -3941,6 +2259,20 @@ export function cameraCaptureFragment(): FragmentSpec {
     [], [])
 }
 
+/**
+ * Up to three figures of the real world as they are now (a price, a rate, the weather), with where and when they were read. The
+ * call is written by the host, never the model (LiveBlock.ets): a public JSON API found and fetched at generation
+ * (Vera.Source.fetch, one GET, which the home-screen card can make too), or, with none, a web search read on each refresh
+ * (Vera.Live.fetch). Both answer the same lines, so one handler reads either:
+ *
+ *   ok / error: <reason>, <figure 1>, <figure 2>, <figure 3>, source<TAB>domain<TAB>address, asof<TAB>time
+ *
+ * It starts empty (a placeholder box) and fetches a second after the screen opens: no figure on it was written by a model. The
+ * first figure is the screen's own, a tile across the whole width, with how it moved since the last answer; the others are tiles
+ * in pairs below it. Where it is from and when is behind the info button, not on the screen. A failure keeps the figures shown and
+ * says why. One per screen, so its names are its own (not indexed): the plan's formulas read its figures through its
+ * ports by the same names wherever it is on the screen.
+ */
 function liveFigureFragment(): FragmentSpec {
   let spec = new FragmentSpec(
     LIVE_KIND,
@@ -4322,37 +2654,21 @@ __LIVE_ROWS__
   return spec
 }
 
+/** The unified route's catalogue. Camera capture is supplied separately by the section filler. */
 export function fragments(): FragmentSpec[] {
   let all: FragmentSpec[] = [
-    checklistFragment(), metricsFragment(), timerFragment(), calendarEventFragment(),
-    actionsFragment(), progressGoalFragment(), keyFactsFragment(), trendChartFragment(),
+    checklistFragment(), timerFragment(), calendarEventFragment(),
+    progressGoalFragment(), keyFactsFragment(), trendChartFragment(),
     noteFragment(), ratingFragment(), spotlightFragment(),
-    searchListFragment(), dataTableFragment(), timelineFragment(),
-    barChartFragment(),
-    masterListFragment(), detailViewFragment(), listSummaryFragment(), filterBoxFragment(),
-    recordLogFragment(), numberStripFragment(), breakdownTableFragment(), seriesChartFragment(), settleUpFragment(),
-    itineraryFragment(), progressLineFragment(), remindersFragment(),
-    quickLogFragment(), doseScheduleFragment(),
-    dueItemsFragment(), pointsLedgerFragment(),
-    ideaDeckFragment(), intervalTimerFragment(), readingStatusFragment(), liveFigureFragment()
+    searchListFragment(), dataTableFragment(), timelineFragment(), barChartFragment(),
+    itineraryFragment(), remindersFragment(), dueItemsFragment(),
+    ideaDeckFragment(), intervalTimerFragment(), liveFigureFragment()
   ]
   for (let f of all) { if (f.owns.length === 0 && SECTION_OWNS.has(f.kind)) { f.owns = SECTION_OWNS.get(f.kind)! } }
   return all
 }
 
-/**
- * Both templates are generic, SDK-free placeholders: they cannot call a
- * phone API, cannot show real/named data, and cannot do anything beyond a
- * short fixed list or a couple of numbers. Jev's top-level `template` choice
- * is a shape match against a one-line description, which does not by itself
- * check for any of that -- a request can look "list-shaped" or "number-
- * shaped" while also demanding capability neither template has (confirmed
- * live: a detailed itinerary brief asking for real navigation/calendar SDK
- * calls still matched `list_detail` at 0.95 confidence). These questions are
- * asked once, regardless of which template matched, and clearing its own
- * `above` bar on any one of them vetoes the pick outright -- see readPick in
- * VeraSectionCompose.ets.
- */
+/** Shared capability questions. The unified selector uses needs_real_data to distinguish real content from placeholders. */
 export function vetoes(): VetoSpec[] {
   let yn = (yes: string, no: string): Map<string, string> => {
     let m: Map<string, string> = new Map<string, string>()

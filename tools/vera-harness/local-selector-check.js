@@ -1,4 +1,4 @@
-// App-boundary tests: generation and structural edits, no keys, no real model/network.
+// App-boundary tests for selector routing, readiness and cancellation. No real model or network.
 'use strict'
 const assert = require('node:assert/strict')
 const {loadVera, loadSource, sourceRoot} = require('./source-loader')
@@ -9,7 +9,6 @@ assert.equal(trust.startedByApp({parameters:{localJev:'1','ohos.aafwk.param.call
 const {settings} = loadVera('SettingsStore')
 const {localJev} = loadVera('harness/model/decision/LocalJev')
 const {OperationController} = loadVera('OperationCancellation')
-const C = loadVera('VeraComposition')
 const {askSelector} = loadVera('harness/model/DecisionModel')
 const {installLocalSelector} = require('../local-jev/host-selector')
 const seen = []
@@ -23,8 +22,7 @@ const stream = {
     const request = JSON.parse(body)
     const answers = {}
     for (const [id,q] of Object.entries(request.questions)) {
-      const choice = id === 'edit.op' ? C.OP_REMOVE : id === 'edit.target' ? 'note' :
-        id === 'edit.kind' ? 'none' : Object.keys(q.criteria || {}).sort()[0]
+      const choice = Object.keys(q.criteria || {}).sort()[0]
       answers[id] = q.type === 'noul' ? {noul:0.03} : {choice,probabilities:{[choice]:1}}
     }
     return {response:{answers,local:{status:'diagnostic',diagnostic:true,productionAllowed:false,calibrated:false}},
@@ -50,22 +48,13 @@ const body = JSON.stringify({state:'A checklist',questions:{part:{type:'choice',
   const host = appAgentHost(() => {}, () => {}, () => false, '', '', undefined, new ModelGateway(new ModelSettings(settings)))
   assert.equal(JSON.parse(await host.askJev(body)).answers.part.choice,'a')
   assert.equal(network,0)
-  const composition = new C.Composition()
-  composition.blocks.push(new C.Block('checklist',new Map(),new Map()))
-  composition.blocks.push(new C.Block('note',new Map(),new Map()))
-  const edit = await C.selectEdit('Remove the note',composition,'')
-  assert.equal(edit.op,C.OP_REMOVE)
-  assert.equal(edit.target,'note')
-  assert.equal(seen.length,2)
-  assert.ok(seen[1].request.questions['edit.op'])
-  assert.equal(network,0)
+  assert.equal(seen.length,1)
+  assert.deepEqual(seen[0].request,JSON.parse(body))
 
   fail=true
   const uncertain = JSON.parse(await askSelector(body,'even-with-cloud-key'))
   assert.deepEqual(uncertain.answers,{})
   assert.equal(uncertain.local.status,'uncertain')
-  const declined = await C.selectEdit('Remove the note',composition,'')
-  assert.equal(declined.op,C.OP_NONE)
   assert.equal(network,0,'failure must not use proxy or TypeSafe')
   fail=false
 
@@ -99,5 +88,5 @@ const body = JSON.stringify({state:'A checklist',questions:{part:{type:'choice',
   assert.equal(JSON.parse(await unavailable.ask(body)).local.reason,'archive_not_linked')
   assert.equal(calledUnavailable,false)
   delete globalThis.__veraLocalJev
-  console.log('local-selector-check ok: generation, structural edit, readiness, uncertainty, cancellation, cloud defaults')
+  console.log('local-selector-check ok: selector routing, readiness, uncertainty, cancellation, cloud defaults')
 })().catch(error=>{adapter.close();console.error(error);process.exitCode=1})

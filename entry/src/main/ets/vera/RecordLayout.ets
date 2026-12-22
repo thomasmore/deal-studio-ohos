@@ -16,7 +16,6 @@ export class RecordLayout {
   // A selector vote is not proof. Only the assembled program can confirm a prose claim.
   covered: string[] = []
   claims: string[] = []
-  checkedSource: string = ''
   rowLabel: string = ''
   decimals: number = 2
 }
@@ -71,42 +70,6 @@ function pick(answers: Record<string, Object>, key: string, minimum: number = 0.
   let confidence = a['confidence'] as number
   if (!isFinite(confidence) || confidence < minimum || confidence > 1) { return '' }
   return typeof a['choice'] === 'string' ? a['choice'] as string : ''
-}
-
-export function readRecordLayout(reply: string, numeric: number, residual: number, suffix: boolean,
-    chronological: boolean = false): RecordLayout | null {
-  try {
-    let envelope = JSON.parse(reply) as Record<string, Object>
-    let answers = envelope['answers'] as Record<string, Object>
-    let layout = pick(answers, 'record.layout')
-    let result = new RecordLayout()
-    if (layout === 'computed' && numeric === 2) {
-      let op = pick(answers, 'row.operation')
-      let total = pick(answers, 'row.total')
-      if (OPERATIONS.indexOf(op) < 0 || op === 'none' || (total !== 'sum' && total !== 'omit')) { return null }
-      result.reverse = op === 'reverse'
-      result.operation = result.reverse ? 'subtract' : op
-      result.total = total === 'sum'
-      if (suffix) {
-        let unit = pick(answers, 'row.suffix')
-        if (unit !== 'use' && unit !== 'omit') { return null }
-        result.suffix = unit === 'use'
-      }
-    } else if (chronological && (layout === 'earliest' || layout === 'latest') && pick(answers, 'record.layout', 0.7) === layout) {
-      result.order = layout
-    } else if (layout !== 'editable') { return null }
-    let confident = pick(answers, 'record.layout', 0.7) === layout
-    let calculation = confident && layout === 'computed' && pick(answers, 'row.operation', 0.7).length > 0 &&
-      (!suffix || pick(answers, 'row.suffix', 0.7).length > 0)
-    for (let i = 0; i < residual; i++) {
-      let need = pick(answers, 'record.need.' + i.toString(), 0.7)
-      let valid = (confident && need === 'edit') || (result.order.length > 0 && need === 'order') ||
-        (calculation && (need === 'result' ||
-        (need === 'total' && pick(answers, 'row.total', 0.7) === 'sum')))
-      result.covered.push(valid ? need : '')
-    }
-    return result
-  } catch (_e) { return null }
 }
 
 // Both the question and its decoder use the original, ordered schema. Choice keys are

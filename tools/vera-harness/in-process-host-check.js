@@ -3861,6 +3861,23 @@ test('recovery discards queued promotion and replacement targets behind the init
   }
 })
 
+test('layout versions preserve the state protection flag and refuse stale or lost snapshots', async () => {
+  const project = store.createProject('Layout version', '')
+  const {vbc2, stamp} = programs.basic
+  const payload = encoded(17)
+  const v = await finish(store.createVersion(project.id, fixture(), vbc2, 'renamed', '', '', '', '', '', null,
+    payload, stamp, true))
+  const load = wanted => finish(store.loadState(project.id, v.id, wanted, 0, true))
+  assert.equal(store.getVersion(project.id, v.id).preserveLayoutState, true)
+  assert.equal(await load(stamp), payload)
+  await assert.rejects(load(programs.refreshed.stamp), /PROJECT_STATE_INCOMPATIBLE/)
+  assert.equal(await load(stamp), payload)
+  const file = stateFile(project.id + '/' + v.id)
+  disk.set(file, '{broken-main')
+  disk.set(file + '.bak', '{broken-backup')
+  await assert.rejects(load(stamp), /PROJECT_STATE_INCOMPATIBLE/)
+})
+
 for (const removal of ['clearState', 'deleteVersion']) {
   test('real actor pending initial LOST load drains cancellation during ' + removal, async () => {
     assert.equal(store.constructor.name, 'ProjectStore')

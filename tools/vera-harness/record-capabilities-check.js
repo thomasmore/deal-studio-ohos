@@ -115,9 +115,11 @@ function check() {
   restore(764);many.u.reload();many.has('Summary unavailable');many.has('name763');many.tap('removeEntry');many.has('name762')
   many.tap('undoRemove');many.has('name763');many.tap('recordPage');many.has('name753')
 
-  const split = run(bind({person:'text', paid:'number'}, {'record.group':'split_f0_f1', 'record.need.0':'split'}))
+  const split = run(bind({person:'text', paid:'number'}, {'record.group':'split_f0_f1', 'record.need.0':'split',
+    'record.search':'f0'}))
   split.add('A','6'); split.add('A','4'); split.add('B','0'); split.add('C','0')
   split.has('B pays A 3.33'); split.has('C pays A 3.33'); split.has('A · share 3.34 · balance 6.66')
+  split.type('Search person','B'); split.has('Matches: 1'); split.has('C pays A 3.33')
   split.type('person','D'); split.type('paid','1.001'); assert.equal(split.nodes('addEntry').length, 0)
   console.log('PASS D record schema, confidence, adjustments, details, filter, paging, grouped bars, ranked ratios and equal settlement')
 }

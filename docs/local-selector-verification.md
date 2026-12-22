@@ -31,8 +31,8 @@ These are functional checks, not human quality or calibration evidence.
 - Actual public-model playground check: two requests, shared-plan verification,
   real worker reused, compiler/VM preview path; cloud replies are fixtures.
 - Standalone host integration check: local generation uses the app adapter rather
-  than comparison IPC, with TypeSafe credentials absent; actual structural-edit
-  selection through `VeraComposition.selectEdit` selects removal of the note.
+  than comparison IPC, with TypeSafe credentials absent. The historical note removal
+  test exercised the retired block editor. Current layout edits require cloud TypeSafe.
   Cloud writer replies are fixtures, not live calls.
 - Host embedded C ABI smoke check: guarded normal prediction, two finite diagnostic
   calls, model readiness, experimental decisions retaining scores and warnings.

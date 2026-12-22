@@ -2,8 +2,7 @@
  * An on-device Jev proxy: answers the composer's selector questions with the
  * configured cloud chat-completions model instead of TypeSafe System One.
  *
- * The composer's selector call sites (`host.askJev` from AgentAppHost.ets,
- * `selectEdit` in VeraComposition.ets) POST a body of the shape
+ * Selector callers send a body of the shape
  *
  *   {"model": "jev-latest", "state": "<context>", "questions": {
  *     "<key>": {"type": "choice", "instructions": "...",
