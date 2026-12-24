@@ -158,7 +158,7 @@ itself); `apiModel` is the `model` field. Both default to DeepSeek's, both
 persist across restarts, and the DeepSeek-only `thinking` / `reasoning_effort`
 request fields are sent only when the configured endpoint or model is DeepSeek's
 (`SettingsStore.isDeepSeek`). `--ps jevProxy 1` is a flag, not a URL: it routes
-the composer's selector calls through the in-process proxy (`JevProxy.ets`) so
+the composer's selector calls through the in-process proxy (`harness/model/decision/JevProxy.ets`) so
 they are answered by the configured cloud model instead of TypeSafe, reusing the
 same `apiBase` / `apiModel` / `cloudKey`.
 
@@ -174,19 +174,21 @@ template, `nCtx`, `requestsV2` with the `requestIndex` it was trained with, `for
 download. `LocalModelConfig.ets` reads it and refuses it whole, naming the field, for a template or adapter the code does
 not know or any value missing or malformed; the phone then has no on-device model and says why. Three in four
 of Qwen3.5's layers are recurrent, so a shared prompt beginning is kept only up to a checkpoint of their state, taken
-every 512 tokens (`llama_chat.h`, at most 12 of ~19 MB). The plan of needs stays with the cloud model. The pipeline does not change, only the transport: `LocalModel.ets` takes the
-chat-completions payload DeepSeekEngine, VeraChat, VeraAsk and VeraLive already build, renders it in the model's chat
-template (`QwenTemplate.ets`: Qwen2.5's and Qwen3.5's) and hands back SSE lines or a response body. A new screen still needs the cloud key for its plan;
-JevProxy still asks the cloud (it reads logprobs), Jev and Exa are not model calls. `VERA-LOCAL` in hilog.
+every 512 tokens (`llama_chat.h`, at most 12 of ~19 MB). The plan of needs stays with the cloud model. The pipeline does not change, only the transport: `LocalInferenceServer`
+renders the logical messages in the model's chat template (`QwenTemplate.ets`: Qwen2.5's and Qwen3.5's), runs
+`harness/model/local/LocalModel.ets` and streams pieces to the request observer. `ChatCompletionsTransport` is the one cloud/SSE executor
+and `ModelGateway` is the task-agnostic request entry; each operation returns its `ModelCallSpend`, and callers accumulate it (no global ledger). A new screen still needs
+the cloud key for its plan; JevProxy still asks the cloud (it reads logprobs), Jev and Exa are not model calls.
+`VERA-LOCAL` in hilog.
 
 What the local model is sent differs from the cloud's on the way out, and only there (the cloud's requests do not change):
 for a model with `formOnly` (which needs `requestsV2`; a model without it gets the cloud's system prompt, rules kept), a
-system prompt of the answer's form alone (`LocalPrompt.ets`: `LOCAL_SECTION_SYSTEM`, the app's form, `LOCAL_WIDGET_SYSTEM`; the
+system prompt of the answer's form alone (`codewriter/local/LocalPrompt.ets`: `LOCAL_SECTION_SYSTEM`, the app's form, `LOCAL_WIDGET_SYSTEM`; the
 rules are learned from the cloud's answers, and a widget's card constructors go in its request);
-the signatures it may need, by past requests like this one (`LocalSignatures.ets`, `rawfile/local-requests.json`, the same
+the signatures it may need, by past requests like this one (`codewriter/local/LocalSignatures.ets`, `rawfile/local-requests.json`, the same
 index as vera-tuning's `data/v4/request-index.json`); programs to edit or repair collapsed, with `__PASSTHROUGH__` for the fields a handler keeps
 (`LocalPassthrough.ets`, filled out before they are checked or kept). vera-tuning's examples are rendered by this same code,
-for the model trained on `data/v4`: they apply only to a model with `requestsV2` (`LocalRequest.ets`), which VERA v2, v3 and v4
+for the model trained on `data/v4`: they apply only to a model with `requestsV2` (`codewriter/local/LocalPrompt.ets`), which VERA v2, v3 and v4
 have and the earlier epoch2, trained on the requests without them, did not; `local-model-check.js` holds its `requestIndex` to
 `local-requests.json`'s version. LoRA adapters are still read for a model whose `files` name them (`adapterFor`): `refine`
 answers a change, `repair` a quoted failure, the model alone the rest; `adapter=` in the `VERA-LOCAL` line says which.
@@ -272,6 +274,7 @@ minute-long generations does not converge — that mistake has been made here.
 
 | file | what it is |
 |---|---|
+| `entry/src/main/ets/vera/harness/` | the task/harness layer: `ChatHarness.ets` (chat reply harness), `CodeGenHarness.ets` (application generation), `ToolLoop.ets` (shared generic tool loop), `ToolContract.ets` (tool/request interfaces), `Tools.ets` (SDK, intent, UI and web-search tool implementations), `Discovery.ets` (capability discovery tool results), `model/DecisionModel.ets` + `model/decision/` (selector decision models: TypeSafe, local Jev and the Jev-to-cloud proxy over `ModelGateway`); `model/` holds the task-agnostic model request path: `Inference.ets` contract (`InferencePrompt`/`InferenceOptions`/`InferenceSuffix`, `TokenUsage`), `ModelGateway.ets` (injected settings, preferred/cloud routing, returned spend), `ModelCallSpend` (per-operation spending summary); `model/cloud/` holds `ChatEndpoint.ets` + `ChatCompletionsTransport.ets` (one always-streamed HTTP/SSE wire); `model/local/` holds `LocalInferenceServer.ets` (streamed llama.cpp), `LocalModel.ets` (`LocalModelRuntime`), `LocalModelConfig.ets`, `QwenTemplate.ets`. `vera/codewriter/local/` holds `LocalPrompt.ets` and `LocalSignatures.ets` (task prompt/signature adaptation for local trained requests); `vera/codewriter/routing/CodeWriter.ets` composes the codewriter over `ModelGateway`. `vera/LlamaEngine.ets` is the shared `libllama.so` native bridge and `vera/RawfileText.ets` decodes bundled rawfiles. Host checks `deepseek-guard-check.js`, `local-model-check.js` |
 | `entry/src/main/ets/vera/VeraUiCatalog.ets` | the one description of `std/ui`: components, styles, icons, composition rules. The compiler interface, the validator and the model's prompt are all generated from it |
 | `entry/src/main/ets/vera/VeraTheme.ets` | six presets, light and dark, and every colour and size the renderer uses |
 | `entry/src/main/ets/vera/VeraGfx.ets` | `std/gfx`, what a `ui.Surface` draws frame by frame: the function table the compiler and the prompt are generated from, the shapes, colours through the theme, fitting, and `paintGfx`, the one painter both the phone's `Canvas` and the host SVG proofs (`tools/vera-harness/gfx-run.js`, `gfx-check.js`) use |

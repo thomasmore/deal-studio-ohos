@@ -87,7 +87,7 @@ export async function prepareSectionEdit(c: Composition, change: string, prompt:
   out.prompt = prompt
   if (writtenSectionAt(c) >= 0 && host.handleCodeRequest !== null && host.language.length > 0) {
     // Asked again just under the cutoff when nothing is near: a change is looked up once and the writer never asks
-    // again, so an empty answer here is the whole answer (SEARCH_MIN_SCORE_AGAIN, DeepSeekEngine.ets).
+    // again, so an empty answer here is the whole answer (SEARCH_MIN_SCORE_AGAIN, harness/Discovery.ets).
     out.phone = await host.lookup(change, true)
     checkAgent(host)
   }

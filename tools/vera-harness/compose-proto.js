@@ -4,7 +4,7 @@
 //
 //   node tools/vera-harness/compose-proto.js [-o OUTDIR] [-p PROMPTS.tsv] [-w] [label ...]
 //
-// -w assembles each screen as a chat widget (Composition.widget), the way buildMiniApp does.
+// -w assembles each screen as a chat widget (Composition.widget), the way generateChatWidget does.
 //
 // Prompts come from tools/vera-bench/prompts.tsv unless -p names another label<TAB>prompt file. Each run writes sketch.json, jev-request.json,
 // jev-answer.json, program.vera and result.json into OUTDIR/<label>/ and prints one summary line.

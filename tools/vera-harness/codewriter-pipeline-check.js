@@ -1,10 +1,10 @@
 'use strict'
 const assert = require('node:assert/strict')
 const {loadVera} = require('./source-loader')
-const {CodeResponse} = loadVera('codewriter/routing/CodeRequestRouter');const {ConversationTurnRequest} = loadVera('codewriter/routing/CodeRequestRouter');const {SectionInitialRequest, SectionInitialResponse} = loadVera('codewriter/routing/CodeRequestRouter');const {SectionEditRequest} = loadVera('codewriter/routing/CodeRequestRouter');const {SectionRewriteRequest} = loadVera('codewriter/routing/CodeRequestRouter');const {SectionRequest} = loadVera('codewriter/routing/CodeRequestRouter')
+const {CodeResponse} = loadVera('codewriter/routing/CodeRequestRouter');const {SectionInitialRequest, SectionInitialResponse} = loadVera('codewriter/routing/CodeRequestRouter');const {SectionEditRequest} = loadVera('codewriter/routing/CodeRequestRouter');const {SectionRewriteRequest} = loadVera('codewriter/routing/CodeRequestRouter');const {SectionRequest} = loadVera('codewriter/routing/CodeRequestRouter')
 const {SectionWriterRequest} = loadVera('codewriter/routing/CodeRequestRouter')
-const {InferenceOptions, InferenceSuffix, inferencePrompt: chatPrefix} = loadVera('codewriter/inference/InferenceServer')
-const {HttpInferenceServer} = loadVera('codewriter/inference/implementations/HttpInferenceServer')
+const {InferenceOptions, InferenceSuffix, InferencePrompt: InferencePromptClass} = loadVera('harness/model/Inference')
+const {FakeInferenceServer: HttpInferenceServer} = require('./source-loader')
 const {CodeRequestPipelines} = loadVera('codewriter/routing/CodeRequestRouter')
 const {CodeRequestRouter} = loadVera('codewriter/routing/CodeRequestRouter')
 const {createCodeRequestHandler, createApplicationCodeRequestHandler} = loadVera('codewriter/CodeRequestHandlers')
@@ -16,7 +16,7 @@ const {OperationController} = loadVera('OperationCancellation')
   const calls = []
   const server = new HttpInferenceServer(async (prefix, options, cancellation) => {
     calls.push({prefix: structuredClone(prefix), options: structuredClone(options), cancellation})
-    return Object.assign(new InferenceSuffix(), {text: 'suffix-' + calls.length, finishReason: 'stop', inputTokens: 7})
+    const suffix = new InferenceSuffix(); suffix.text = 'suffix-' + calls.length; suffix.finishReason = 'stop'; suffix.invocation.usage.inputTokens = 7; return suffix
   })
   const request = Object.assign(new SectionInitialRequest(6000), {
     section: Object.assign(new SectionWriterRequest(), {language: 'language', prompt: 'task', program: 'integration'})
@@ -24,7 +24,7 @@ const {OperationController} = loadVera('OperationCancellation')
   // Existing one-call pipelines preserve rendered input, output budgets, thinking and metadata.
   for (const [index,Request] of [SectionInitialRequest, SectionEditRequest, SectionRewriteRequest].entries()) {
     const request = Object.assign(new Request(6000), {section: new SectionWriterRequest()})
-    const result = await createCodeRequestHandler('production', server)(request)
+    const result = await createCodeRequestHandler(server)(request)
     const prefix=calls.at(-1).prefix
     assert.equal(prefix.messages[0].content,request.section.language+SECTION_CONTRACT+phoneRule('')+ASK_RULE)
     const base='Request: '+request.section.prompt+'\n\nThe section must do:\n- '+request.section.needs.join('\n- ')+'\n\nThe program so far, which the section joins (do not repeat it):\n'+request.section.program
@@ -37,12 +37,12 @@ const {OperationController} = loadVera('OperationCancellation')
     assert.equal(calls.at(-1).options.thinking, false)
     assert.equal(result.metadata.template, 'production-section-prompts-v1')
     assert.equal(result.metadata.outputContract, index===1?'section-edits-or-section-v1':'production-section-v1')
-    assert.equal(result.metadata.inputTokens, 7)
+    assert.equal(result.metadata.invocations[0].usage.inputTokens, 7)
   }
   // Same route can use another server; same server can execute different pipelines.
   const pipeline = async (task, inference, cancellation) => {
-    const a = await inference.complete(chatPrefix('derive', task.section.prompt), new InferenceOptions(100), cancellation)
-    const b = await inference.complete(chatPrefix('implement', a.text), new InferenceOptions(200), cancellation)
+    const a = await inference.complete(InferencePromptClass.withSystemUser('derive', task.section.prompt), new InferenceOptions(100,false), cancellation)
+    const b = await inference.complete(InferencePromptClass.withSystemUser('implement', a.text), new InferenceOptions(200,false), cancellation)
     return Object.assign(new SectionInitialResponse(), {text: a.text + ' / ' + b.text, finishReason: b.finishReason})
   }
   const bindings = Object.assign(new CodeRequestPipelines(), {sectionInitial: {handle: pipeline}})
@@ -63,14 +63,14 @@ const {OperationController} = loadVera('OperationCancellation')
   assert.equal((await new CodeRequestRouter(otherServer, bindings).handleCodeRequest(request)).text, 'other / other')
   assert.equal(otherCalls, 2)
   // Universal prompt preserves continuation and options across the HTTP executor boundary.
-  const continuation = chatPrefix('instructions', 'task', 'function answer(')
+  const continuation = InferencePromptClass.withSystemUser('instructions', 'task', 'function answer(')
   const http = new HttpInferenceServer(async (prompt, options) => {
     assert.strictEqual(prompt, continuation); assert.equal(options.topP, .7)
-    return Object.assign(new InferenceSuffix(), {text: ') {}'})
+    const suffix = new InferenceSuffix(); suffix.text = ') {}'; return suffix
   })
-  assert.equal((await http.complete(continuation, Object.assign(new InferenceOptions(20), {topP: .7}))).text, ') {}')
-  await assert.rejects(server.complete({kind:'text',text:'old',messages:[]}, new InferenceOptions(20)), /ordered messages/)
-  await assert.rejects(server.complete(chatPrefix('s', 'u'), new InferenceOptions(0)), /allowance/)
+  assert.equal((await http.complete(continuation, Object.assign(new InferenceOptions(20,false), {topP: .7}))).text, ') {}')
+  await assert.rejects(server.complete({kind:'text',text:'old',messages:[]}, new InferenceOptions(20,false)), /ordered messages/)
+  await assert.rejects(server.complete(InferencePromptClass.withSystemUser('s', 'u'), new InferenceOptions(0,false)), /allowance/)
   await assert.rejects(new CodeRequestRouter(server, new CodeRequestPipelines()).handleCodeRequest(request), /Unsupported/)
   // Scenario labels are diagnostics, not a way to select another route.
   request.scenario = 'widget'
@@ -85,29 +85,9 @@ const {OperationController} = loadVera('OperationCancellation')
   await assert.rejects(ask(request), /cancelled/)
   assert.equal(calls.length, previous)
   const failed = new HttpInferenceServer(async () => { throw Error('HTTP failure') })
-  await assert.rejects(createCodeRequestHandler('failed', failed)(request), /HTTP failure/)
-  // Ordered conversation/tool/reasoning data and controls are not flattened into a system/user pair.
-  const conversation = Object.assign(new ConversationTurnRequest(1234, true), {
-    conversation: {language: '', messages: [{role: 'assistant', content: '', reasoning_content: 'r', tool_calls: [{id: 't'}]},
-      {role: 'tool', tool_call_id: 't', content: 'tool result'}], temperature: .7, tools: 'none', uiTool: true, searchTool: true, round: 3}
-  })
-  await createCodeRequestHandler('conversation', server)(conversation)
-  assert.deepEqual(calls.at(-1).prefix.messages, conversation.conversation.messages)
-  assert.ok(calls.at(-1).options.tools.length > 0)
-  assert.equal(calls.at(-1).options.toolChoice, 'none')
-  assert.equal(calls.at(-1).options.observation.index, 3)
-  assert.equal(calls.at(-1).options.temperature, .7)
-  assert.equal(calls.at(-1).options.thinking, true)
+  await assert.rejects(createCodeRequestHandler(failed)(request), /HTTP failure/)
   const fenced = new HttpInferenceServer(async () => ({text: '```vera\ncode\n```', finishReason: 'length'}))
   assert.equal((await createApplicationCodeRequestHandler(fenced)(request)).text, 'code')
-  const {writerPipelines}=loadVera('benchmarks/BenchmarkWriters')
-  const mixed='Before\n```vera\ncode\n```\nAfter'
-  const mixedServer={complete:async()=>Object.assign(new (loadVera('codewriter/inference/InferenceServer').InferenceSuffix)(),{text:mixed})}
-  for(const composition of ['default','trained-model']){
-    const writer=createCodeRequestHandler('benchmark',mixedServer,undefined,true,writerPipelines(composition))
-    assert.equal((await writer(conversation)).text,mixed,'conversation output must remain raw')
-  }
-
-  assert.equal((await createCodeRequestHandler('raw', fenced)(request)).text, '```vera\ncode\n```')
-  console.log('PASS reusable inference/pipeline contracts, sequential specialization, explicit dispatch/capabilities, cancellation, failure, production rendering and conversation preservation; no inference')
+  assert.equal((await createCodeRequestHandler(fenced)(request)).text, '```vera\ncode\n```')
+  console.log('PASS reusable inference/pipeline contracts, sequential specialization, explicit dispatch/capabilities, cancellation, failure and production rendering; no inference')
 })().catch(error => { console.error(error); process.exitCode = 1 })

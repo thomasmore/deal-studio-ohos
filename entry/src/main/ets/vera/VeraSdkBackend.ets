@@ -5467,7 +5467,7 @@ export async function runSdkAdapter(target: string, params: Map<string, string>)
 /**
  * Whether `target` has a real adapter: a row in ADAPTERS or one of the CalendarKit
  * targets VeraCalendarSdk handles. find_sdk_function, as the model
- * reaches it (DeepSeekEngine), returns only such targets: a program that picks a
+ * reaches it (harness/Discovery), returns only such targets: a program that picks a
  * stub compiles and runs and then answers "sdk.call is not implemented yet" on
  * every tap -- a Morse widget did exactly that while setTorchMode sat first in
  * its results. The ranking itself does not use it, and the eval, probe and

@@ -1,5 +1,5 @@
 /**
- * Exa-backed web search, as a tool both VeraChat.ets and DeepSeekEngine.ets can offer a model.
+ * Exa-backed web search, as a tool both VeraChat.ets and ToolLoop.ets can offer a model.
  * Extracted from VeraChat.ets (where it was the only caller) so normal generation
  * (GeneratePage.ets) can offer the same tool Chat already has -- a real-data
  * request that falls through VeraSectionCompose.ets's needs_real_data veto used to land on a
@@ -12,6 +12,7 @@ import { settings } from './SettingsStore'
 import { noteService, httpFailure, SERVICE_EXA } from './ServiceHealth'
 import { noteTool } from './ToolLog'
 import { OperationCancellation, isCancelled, throwIfCancelled, cancellationError } from './OperationCancellation'
+import { functionTool, stringProperty, toolParameters } from './harness/tools/ToolSchema'
 
 export function requestWithCancellation(url: string, options: http.HttpRequestOptions,
     cancellation?: OperationCancellation): Promise<http.HttpResponse> {
@@ -49,6 +50,7 @@ export function requestWithCancellation(url: string, options: http.HttpRequestOp
   })
 }
 
+
 export const SEARCH_TOOL_NAME = 'web_search'
 export const SEARCH_RESULTS = 4
 export const SEARCH_CHARS = 400
@@ -57,23 +59,11 @@ export const SEARCH_CHARS_DATA = 2400
 export const EXA_URL = 'https://api.exa.ai/search'
 
 export function searchToolSchema(): Record<string, Object>[] {
-  let queryProp: Record<string, Object> = {}
-  queryProp['type'] = 'string'
-  queryProp['description'] = 'What to look up, as a short web search query.'
-  let props: Record<string, Object> = {}
-  props['query'] = queryProp
-  let params: Record<string, Object> = {}
-  params['type'] = 'object'
-  params['properties'] = props
-  params['required'] = ['query']
-  let fn: Record<string, Object> = {}
-  fn['name'] = SEARCH_TOOL_NAME
-  fn['description'] = 'Searches the web and returns a few results with a snippet each. Use only for facts that may have changed or that you do not reliably know.'
-  fn['parameters'] = params
-  let tool: Record<string, Object> = {}
-  tool['type'] = 'function'
-  tool['function'] = fn
-  return [tool]
+  let properties: Record<string, Object> = {}
+  properties['query'] = stringProperty('What to look up, as a short web search query.')
+  return [functionTool(SEARCH_TOOL_NAME,
+    'Searches the web and returns a few results with a snippet each. Use only for facts that may have changed or that you do not reliably know.',
+    toolParameters(properties, ['query']))]
 }
 
 /** True for an https address that looks like a picture rather than a page, an icon or a vector. */

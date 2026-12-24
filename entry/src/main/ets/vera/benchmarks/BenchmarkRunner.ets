@@ -1,7 +1,7 @@
 /** Platform-independent invocation and continuation semantics. */
 import { CodeRequest, CodeResponse, CodeRequestPipelines, CodeRequestHandler, CodeRequestRouter,
   codeRequestKind } from '../codewriter/routing/CodeRequestRouter'
-import { InferenceServer, InferencePrompt, InferenceOptions, InferenceSuffix } from '../codewriter/inference/InferenceServer'
+import { InferenceServer, InferencePrompt, InferenceOptions, InferenceSuffix } from '../harness/model/Inference'
 import { OperationCancellation, OperationController, throwIfCancelled } from '../OperationCancellation'
 import { CodewriterBenchmarkEnvironment } from './BenchmarkEnvironment'
 import { PlanningCheckpoint, resumeWriterCheckpoint } from './PlanningCheckpoint'

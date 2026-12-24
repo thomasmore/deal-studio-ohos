@@ -431,7 +431,6 @@ const request = (prompt, widget = false) => Object.assign(new AgentRequest(), {p
     assert.match(asks[1], /The last answer could not be used/)
   }
   {
-    const {deepseek} = loadVera('DeepSeekEngine')
     const {settings} = loadVera('SettingsStore')
     settings.getSelectorKey = () => 'test-key'
     settings.hasExaKey = () => false

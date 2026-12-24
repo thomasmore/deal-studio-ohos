@@ -1,9 +1,8 @@
 import { settings, SELECTOR_TYPESAFE, SELECTOR_LLM, SELECTOR_LOCAL } from '../vera/SettingsStore'
-import { localJev } from '../vera/LocalJev'
-import { resetLogprobsProbe } from '../vera/JevProxy'
+import { localJev } from '../vera/harness/model/decision/LocalJev'
 import { modelSupportNote } from '../vera/VeraEmbeddings'
-import { localModelPresent, localModelStatus, downloadLocalModel, releaseLocalModel, localModelSize } from '../vera/LocalModel'
-import { LOCAL_MODEL, localModelConfigError } from '../vera/LocalModelConfig'
+import { localModelRuntime } from '../vera/harness/model/local/LocalModel'
+import { localModelConfig } from '../vera/harness/model/local/LocalModelConfig'
 import { startUsbNet, stopUsbNet, readUsbNetStatus, usbNetIsOn } from '../vera/UsbNet'
 import { AppRouteParams } from '../vera/AppNavigation'
 import { app, TonalButton, QuietButton } from '../components/AppStyle'
@@ -54,7 +53,7 @@ export struct SettingsPage {
     this.localSelectorNote = settings.useLocalSelector() ? localJev.statusNote() : ''
     this.usbNetStatus = readUsbNetStatus(this.filesDir)
     this.localOn = settings.useLocalModel()
-    this.localStatus = localModelStatus()
+    this.localStatus = localModelRuntime.status()
   }
 
   /** The VPN's state is read once a second while the page is in view: it changes in another process. */
@@ -64,7 +63,7 @@ export struct SettingsPage {
     this.usbNetTimer = setInterval(() => {
       this.usbNetStatus = readUsbNetStatus(this.filesDir)
       this.localSelectorNote = settings.useLocalSelector() ? localJev.statusNote() : ''
-      this.localStatus = localModelStatus()
+      this.localStatus = localModelRuntime.status()
     }, 1000)
   }
 
@@ -76,8 +75,6 @@ export struct SettingsPage {
 
   private pickModel(index: number): void {
     settings.applyModelCandidate(index)
-    // Whether the proxy can use logprobs is per model, so a switch drops any cached rejection.
-    resetLogprobsProbe()
     this.model = settings.getCloudModel()
   }
 
@@ -105,7 +102,7 @@ export struct SettingsPage {
 
   /** 'Cloud · DeepSeek', for any option the cloud model answers. */
   private cloudLine(): string {
-    return 'Cloud \u00B7 ' + settings.cloudProviderLabel() + (settings.hasCloudKey() ? '' : ' \u00B7 needs the cloud key')
+    return 'Cloud \u00B7 ' + settings.providerLabel(false) + (settings.hasCloudKey() ? '' : ' \u00B7 needs the cloud key')
   }
 
   /** The chosen picker cannot answer: its key is missing. */
@@ -118,11 +115,11 @@ export struct SettingsPage {
   private toggleLocalModel(): void {
     settings.setLocalModel(!this.localOn)
     this.reload()
-    if (!this.localOn) { releaseLocalModel() }
-    if (this.localOn && !localModelPresent()) {
+    if (!this.localOn) { localModelRuntime.release((): boolean => settings.useLocalModel()) }
+    if (this.localOn && !localModelRuntime.present()) {
       let context = this.getUIContext().getHostContext()
       if (context !== undefined) {
-        downloadLocalModel(context, (status: string): void => { this.localStatus = status })
+        localModelRuntime.download(context, (status: string): void => { this.localStatus = status })
       }
     }
   }
@@ -132,9 +129,9 @@ export struct SettingsPage {
    * then the download or the load.
    */
   private localLine(): string {
-    if (LOCAL_MODEL.name.length === 0) { return 'No local model: ' + localModelConfigError() }
-    let present = localModelPresent()
-    if (!this.localOn) { return 'On the phone' + (present ? '' : ' \u00B7 ' + localModelSize() + ' download') }
+    if (localModelConfig.release.name.length === 0) { return 'No local model: ' + localModelConfig.error() }
+    let present = localModelRuntime.present()
+    if (!this.localOn) { return 'On the phone' + (present ? '' : ' \u00B7 ' + localModelRuntime.size() + ' download') }
     let status = this.localStatus.length > 0 ? this.localStatus : (present ? '' : 'Not downloaded yet')
     return 'On the phone' + (status.length > 0 ? ' \u00B7 ' + status : '')
   }
@@ -258,7 +255,7 @@ export struct SettingsPage {
   private stepBlocked(n: number): boolean {
     if (n === 1) { return !settings.hasCloudKey() }
     if (n === 2) { return this.selectorBlocked(this.selector) }
-    return this.localOn ? LOCAL_MODEL.name.length === 0 : !settings.hasCloudKey()
+    return this.localOn ? localModelConfig.release.name.length === 0 : !settings.hasCloudKey()
   }
 
   /** A fixed dot: its colour never changes while it is shown. */
@@ -309,7 +306,7 @@ export struct SettingsPage {
   }
 
   private keyTitle(which: string): string {
-    if (which === KEY_CLOUD) { return settings.cloudProviderLabel() }
+    if (which === KEY_CLOUD) { return settings.providerLabel(false) }
     return which === KEY_TYPESAFE ? 'TypeSafe' : 'Exa'
   }
 
@@ -448,7 +445,7 @@ export struct SettingsPage {
 
   private choiceTitle(id: string): string {
     if (id === WRITER_CLOUD || id === PLAN_CLOUD) { return this.model }
-    if (id === WRITER_LOCAL) { return LOCAL_MODEL.name.length > 0 ? LOCAL_MODEL.label : 'Local model' }
+    if (id === WRITER_LOCAL) { return localModelConfig.release.name.length > 0 ? localModelConfig.release.label : 'Local model' }
     return this.selectorTitle(id)
   }
 
@@ -460,7 +457,7 @@ export struct SettingsPage {
 
   private choiceBlocked(id: string): boolean {
     if (id === WRITER_CLOUD || id === PLAN_CLOUD) { return !settings.hasCloudKey() }
-    if (id === WRITER_LOCAL) { return LOCAL_MODEL.name.length === 0 }
+    if (id === WRITER_LOCAL) { return localModelConfig.release.name.length === 0 }
     return this.selectorBlocked(id)
   }
 
@@ -468,7 +465,7 @@ export struct SettingsPage {
     if (id === PLAN_CLOUD) { return }
     if (id === WRITER_CLOUD || id === WRITER_LOCAL) {
       // With no model to run (local-model.json refused), the phone cannot be made the writer; it can still be left.
-      if (id === WRITER_LOCAL && LOCAL_MODEL.name.length === 0) { return }
+      if (id === WRITER_LOCAL && localModelConfig.release.name.length === 0) { return }
       if ((id === WRITER_LOCAL) !== this.localOn) { this.toggleLocalModel() }
       return
     }

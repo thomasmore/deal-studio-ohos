@@ -32,16 +32,26 @@ globalThis.__sdkTargetHook = () => false
 
 // ---- the host function end to end, with a canned search and a canned model ---------------------------------------------------------
 ;(async () => {
-  settings.hasExaKey = () => true; settings.hasApiKey = () => true; settings.getApiKey = () => 'k'; settings.getBaseUrl = () => 'https://m'; settings.getModel = () => 'm'; settings.getCloudModel = () => 'm'
+  settings.hasExaKey = () => true; settings.getApiKey = () => 'k'; settings.getBaseUrl = () => 'https://m'; settings.getModel = () => 'm'; settings.getCloudModel = () => 'm'
   let searches = []
   search.webSearchHits = async q => { searches.push(q); return {hits: HITS, error: ''} }
   let request
   let modelCalls = 0
-  const model = (reply, ...failures) => { globalThis.__veraHttp = () => ({on() {}, destroy() {}, request: async (_url, options) => {
-    modelCalls++
-    request = options
-    return failures.shift() || {responseCode: 200, result: JSON.stringify({choices: [{message: {content: reply}}]})}
-  }}) }
+  const model = (reply, ...failures) => { globalThis.__veraHttp = () => {
+    let receive = () => {}
+    return {on(_event, callback) { if (_event === 'dataReceive') receive = callback }, off() {}, destroy() {},
+      requestInStream: async (_url, options) => {
+        modelCalls++
+        request = options
+        const failure = failures.shift()
+        if (failure) return failure
+        const data = 'data: ' + JSON.stringify({choices: [{delta: {content: reply}, finish_reason: 'stop'}],
+          usage: {prompt_tokens: 3, completion_tokens: 2}}) + '\n\ndata: [DONE]\n\n'
+        const bytes = Buffer.from(data)
+        receive(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length))
+        return 200
+      }}
+  }}
   const params = (query, labels = 'USD/RUB||') => new Map([['query', query], ['labels', labels]])
   model('1|1|92,45\n2|1|100,10')
   const answer = await live.liveFetch(params('usd rub today', 'USD/RUB|EUR/RUB'))
@@ -50,8 +60,8 @@ globalThis.__sdkTargetHook = () => false
   assert.match(lines.at(-1), /^asof\t\d\d:\d\d:\d\d$/)
   assert.deepEqual(searches, ['usd rub today'])
   const liveBody = JSON.parse(request.extraData)
-  assert.deepEqual([request.connectTimeout, request.readTimeout, liveBody.stream, liveBody.temperature, liveBody.max_tokens, liveBody.thinking],
-    [5000, 15000, false, 0, 200, {type: 'disabled'}])
+  assert.deepEqual([request.connectTimeout, request.readTimeout, liveBody.stream, liveBody.temperature, liveBody.max_tokens, liveBody.thinking, liveBody.enable_thinking],
+    [5000, 15000, true, 0, 200, undefined, undefined])
 
   // Compare only against the named result, while preserving the original value and the real source address.
   for (const [query, reply, labels, values, domain, hit] of [
@@ -77,7 +87,7 @@ globalThis.__sdkTargetHook = () => false
     model(reply)
     assert.equal(await live.liveFetch(params(query, 'A|B|C')), error, query)
   }
-  globalThis.__veraHttp = () => ({on() {}, destroy() {}, request: async () => ({responseCode: 500, result: ''})})
+  globalThis.__veraHttp = () => ({on() {}, off() {}, destroy() {}, requestInStream: async () => 500})
   assert.equal(await live.liveFetch(params('http failure')), 'error: the model did not answer')
   search.webSearchHits = async () => ({hits: [], error: 'no results'})
   assert.equal(await live.liveFetch(params('no results')), 'error: no results')
@@ -87,10 +97,10 @@ globalThis.__sdkTargetHook = () => false
   assert.equal(await live.liveFetch(params('no labels', '||')), 'error: nothing to look up')
   settings.hasExaKey = () => false
   assert.match(await live.liveFetch(params('missing search key')), /^error: no search key/)
-  settings.hasExaKey = () => true; settings.hasApiKey = () => false
+  settings.hasExaKey = () => true; settings.getApiKey = () => ''
   assert.match(await live.liveFetch(params('missing model key')), /^error: no model key/)
   // Repeating the same query and labels uses the cached answer without searching or asking the model again.
-  settings.hasApiKey = () => true
+  settings.getApiKey = () => 'k'
   searches = []; modelCalls = 0
   search.webSearchHits = async q => { searches.push(q); return {hits: HITS, error: ''} }
   model('1|1|92,45')

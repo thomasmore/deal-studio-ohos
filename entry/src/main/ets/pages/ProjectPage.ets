@@ -1,5 +1,6 @@
 import { copyText } from '../components/Clipboard'
-import { Project, Version, VersionMetrics, store } from '../vera/ProjectStore'
+import { Project, Version, store } from '../vera/ProjectStore'
+import { VersionMetrics } from '../vera/VersionMetrics'
 import { refreshProjectListForms } from '../vera/FormUpdater'
 import { projectIconResource } from '../vera/ProjectIcons'
 import { IconPicker } from '../components/IconPicker'

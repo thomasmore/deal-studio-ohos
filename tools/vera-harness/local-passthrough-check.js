@@ -16,7 +16,7 @@ const {CodeRequestRouter}=loadVera('codewriter/routing/CodeRequestRouter')
 const {trainedModelPipelines}=loadVera('codewriter/routing/implementations/TrainedModelRouter')
 const {promptCodeRequestPipelines}=loadVera('codewriter/routing/implementations/DefaultCodeRequestRouter')
 const {ProgramEditContext}=loadVera('codewriter/routing/CodeRequestRouter')
-const {InferenceSuffix}=loadVera('codewriter/inference/InferenceServer')
+const {InferenceSuffix}=loadVera('harness/model/Inference')
 const handler=(collapse,reply)=>new CodeRequestRouter({complete:async (prefix,options)=>Object.assign(new InferenceSuffix(),{text:await reply(prefix.messages[0].content,prefix.messages[1].content,options)})},
   collapse?trainedModelPipelines(true,['refine','repair']):promptCodeRequestPipelines()).handleCodeRequest
 let checks = 0

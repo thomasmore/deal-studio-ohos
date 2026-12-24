@@ -11,7 +11,7 @@ const {AgentHost} = loadVera('agent/AgentHost')
 const {AgentRequest, runAgent} = loadVera('agent/VeraAgent')
 const {BlockCalls, fillSections} = loadVera('SectionFill')
 const rec = loadVera('VeraComposition')
-const selector = loadVera('VeraSelector')
+const selector = loadVera('harness/model/DecisionModel')
 const {compileVeraSource} = loadVera('VeraCompiler')
 const {smokeRun} = loadVera('VeraSmoke')
 
@@ -34,7 +34,9 @@ let selectorReply = ''
 let selectorBody = ''
 selector.askSelector = async body => { selectorBody = body; return selectorReply }
 const select = (...choice) => { selectorReply = answer(...choice); return (request, record, cancellation) => rec.selectEdit(request, record, '', cancellation) }
-const change = (request, record, ...choice) => rec.editComposition(request, record, select(...choice))
+const {InferenceSuffix}=loadVera('harness/model/Inference')
+const offlineGateway = { complete: async () => { const suffix=new InferenceSuffix(); suffix.text=null; const r={ok:false,error:'offline',suffix}; return r } }
+const change = (request, record, ...choice) => rec.editComposition(request, record, select(...choice), undefined, offlineGateway)
 
 ;(async () => {
   // Every plan the agent serves has a record that rebuilds exactly its program: parts only, parts and a section, a widget.

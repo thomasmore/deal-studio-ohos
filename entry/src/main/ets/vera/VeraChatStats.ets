@@ -4,9 +4,12 @@
  * time on the phone, input / cached / fresh / output tokens, and for each build
  * attempt the wait, think, write and compile phases.
  *
- * Kept here, apart from ChatPage, so the store can save them and the rates sit
- * in one place. The Generate screen keeps its own copy of the same formulas.
+ * Kept here, apart from ChatPage, so the store can save them; tariffs come
+ * from harness/model/Pricing.ets.
  */
+
+import { TokenUsage } from './harness/model/Inference'
+import { deepSeekFlashRates } from './harness/model/Pricing'
 
 /** One attempt at building a widget, from the first request to the compiler's verdict. */
 export class AttemptStat {
@@ -37,26 +40,12 @@ export class ReplyStats {
   searchMs: number = 0
 }
 
-/**
- * DeepSeek's published rates for deepseek-flash, per million tokens. Peak is
- * 01:00-04:00 and 06:00-10:00 UTC on weekdays and costs twice as much. The
- * price list lives on their side, so every figure is an estimate.
- */
-function ratePerMillion(kind: string): number {
-  let now = new Date()
-  let day = now.getUTCDay()
-  let hour = now.getUTCHours()
-  let peak = day >= 1 && day <= 5 && ((hour >= 1 && hour < 4) || (hour >= 6 && hour < 10))
-  if (kind === 'cache') { return peak ? 0.006 : 0.003 }
-  if (kind === 'fresh') { return peak ? 0.30 : 0.15 }
-  return peak ? 1.20 : 0.60
-}
-
 export function costOf(input: number, cached: number, output: number): number {
-  let fresh = input - cached
-  if (fresh < 0) { fresh = 0 }
-  return (cached * ratePerMillion('cache') + fresh * ratePerMillion('fresh') +
-    output * ratePerMillion('output')) / 1000000
+  let usage = new TokenUsage()
+  usage.inputTokens = Math.max(0, input)
+  usage.cachedTokens = Math.max(0, cached)
+  usage.outputTokens = Math.max(0, output)
+  return deepSeekFlashRates(Date.now()).cost(usage)
 }
 
 export function formatUsd(value: number): string {

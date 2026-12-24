@@ -17,10 +17,8 @@ export class WidgetBuildContext {
   currentRequest: string = ''
   originalRequest: string = ''
   brief: string = ''
-  /** The marker's plain request, what the widget is for; the composer sketches from it. '' when the marker gave none. */
+  /** The proposal's plain request, what the widget is for; the composer sketches from it. '' when it gave none. */
   request: string = ''
-  /** The route (agent/VeraBuildRoute.ets) already ran the agent for this widget, so the builder does not again. */
-  composeTried: boolean = false
   recentConversation: WidgetConversationTurn[] = []
   verifiedSearchResults: string[] = []
   source: string = ''

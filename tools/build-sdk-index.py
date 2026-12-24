@@ -480,7 +480,7 @@ def main():
     out_path = Path(args.out)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     # ensure_ascii=True (the default): the on-device loader
-    # (loadRawfileText, LlamaEngine.ets) decodes rawfile bytes one-to-one into
+    # (loadRawfileText, RawfileText.ets) decodes rawfile bytes one-to-one into
     # char codes, not as UTF-8, so a raw non-ASCII byte would come out
     # mangled. \uXXXX escapes sidestep that instead of writing a second
     # decoder just for this file -- interface_sdk-js is overwhelmingly ASCII

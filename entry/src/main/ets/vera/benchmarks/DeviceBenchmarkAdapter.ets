@@ -2,14 +2,14 @@
 import { http } from '@kit.NetworkKit'
 import { resourceManager } from '@kit.LocalizationKit'
 import { hilog } from '@kit.PerformanceAnalysisKit'
-import { loadRawfileText } from '../LlamaEngine'
+import { loadRawfileText } from '../RawfileText'
 import { BENCHMARK_CHECKPOINT_SCHEMA } from './BenchmarkProtocol'
 import { CodewriterBenchmarkEnvironment } from './BenchmarkEnvironment'
-import { InferenceServer, InferencePrompt, InferenceOptions, InferenceSuffix, InferenceExecutionError, InferenceUnsupportedError } from '../codewriter/inference/InferenceServer'
-import { LlamaChatInferenceServer } from '../codewriter/inference/implementations/LlamaChatInferenceServer'
-import { LOCAL_MODEL } from '../LocalModelConfig'
-import { localModelPresent } from '../LocalModel'
-import { setRequestIndexText } from '../LocalSignatures'
+import { InferenceServer, InferencePrompt, InferenceOptions, InferenceSuffix, InferenceExecutionError, InferenceUnsupportedError } from '../harness/model/Inference'
+import { LocalInferenceServer } from '../harness/model/local/LocalInferenceServer'
+import { localModelConfig } from '../harness/model/local/LocalModelConfig'
+import { localModelRuntime } from '../harness/model/local/LocalModel'
+import { localSignatures } from '../codewriter/local/LocalSignatures'
 import { writerPipelines } from './BenchmarkWriters'
 import { BenchmarkPipelineRunner, runBenchmarkCheckpoint } from './BenchmarkRunner'
 import { describeCatalogForPrompt } from '../VeraUiCatalog'
@@ -65,11 +65,8 @@ class RelayInferenceServer implements InferenceServer {
     suffix.finishReason = wire.finishReason
     suffix.reasoning = wire.reasoning
     suffix.toolCalls = wire.toolCalls
-    suffix.inputTokens = wire.inputTokens
-    suffix.outputTokens = wire.outputTokens
-    suffix.cacheHitTokens = wire.cacheHitTokens
-    suffix.prefillMs = wire.prefillMs
-    suffix.thinkMs = wire.thinkMs
+    suffix.invocation.copyFrom(wire.invocation)
+    suffix.logprobs = wire.logprobs
     return suffix
   }
 }
@@ -85,8 +82,8 @@ export async function runCodewriterBenchmarksDevice(base: string, mgr: resourceM
     if (job.prepared.schema !== BENCHMARK_CHECKPOINT_SCHEMA) { throw new Error('Unsupported request checkpoint') }
     let identity = (await loadRawfileText(mgr, 'codewriter-benchmarks-identity.txt')).trim()
     if (identity.length === 0 || identity !== job.sourceIdentity) { throw new Error('Device workflow identity differs; build the suite implementation first') }
-    if (job.nativeInference && (job.model !== LOCAL_MODEL.name || !localModelPresent())) { throw new Error('Selected local release is not installed') }
-    if (job.pipelines === 'trained-model' && LOCAL_MODEL.requestsV2) { setRequestIndexText(await loadRawfileText(mgr, 'local-requests.json')) }
+    if (job.nativeInference && (job.model !== localModelConfig.release.name || !localModelRuntime.present())) { throw new Error('Selected local release is not installed') }
+    if (job.pipelines === 'trained-model' && localModelConfig.release.requestsV2) { localSignatures.setRequestIndexText(await loadRawfileText(mgr, 'local-requests.json')) }
     let pipelines = writerPipelines(job.pipelines)
     let environment = new CodewriterBenchmarkEnvironment()
     environment.language = (await loadRawfileText(mgr, 'vera-skill.txt')).replace('{{UI_CATALOG}}', describeCatalogForPrompt()).replace('{{UI_TOOL_NOTE}}\n', '')
@@ -98,7 +95,7 @@ export async function runCodewriterBenchmarksDevice(base: string, mgr: resourceM
       let answer = JSON.parse(await relay(base, '/dependency', body, controller)) as Record<string, Object>
       return answer['value'] as string | number | null
     }
-    let runner = new BenchmarkPipelineRunner(pipelines, (at: number): InferenceServer => job.nativeInference ? new LlamaChatInferenceServer() : new RelayInferenceServer(base, at),
+    let runner = new BenchmarkPipelineRunner(pipelines, (at: number): InferenceServer => job.nativeInference ? new LocalInferenceServer() : new RelayInferenceServer(base, at),
       async (event: Record<string, Object>): Promise<void> => {
         let kind = event['event'] as string
         if (kind === 'code-request') {

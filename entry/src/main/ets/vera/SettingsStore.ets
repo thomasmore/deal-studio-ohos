@@ -16,18 +16,20 @@
  * `apiBase` and `apiModel` override the DeepSeek defaults and persist like the
  * key, so a provider switch survives restarts without a rebuild. The engine is
  * OpenAI-compatible chat-completions: it POSTs {apiBase}/chat/completions with a
- * Bearer key, so any endpoint that speaks that shape works. DeepSeek-specific
- * request fields (thinking, reasoning_effort) are sent only when isDeepSeek()
- * says the configured base URL is DeepSeek's -- otherwise they are omitted, so a
- * standard OpenAI-compatible provider does not receive fields it does not know.
+ * Bearer key, so any endpoint that speaks that shape works. Request fields are
+ * chosen by provider dialect (cloudDialect()): DeepSeek gets its `thinking` block
+ * and `reasoning_effort`, DashScope/Alibaba/GLM get `enable_thinking`, and plain
+ * OpenAI-compatible endpoints get only the standard `reasoning_effort` when
+ * thinking is enabled -- never `enable_thinking`.
  *
  * It lives in the app sandbox ({filesDir}/vera/settings.json), not in the HAP
  * and not in this repository. Only maskedKey() is ever shown or logged.
  */
 
 import { fileIo as fs } from '@kit.CoreFileKit'
-import { localJev } from './LocalJev'
-import { LOCAL_MODEL } from './LocalModelConfig'
+import type { ThinkingDialect } from './harness/model/cloud/ChatEndpoint'
+import { localJev } from './harness/model/decision/LocalJev'
+import { localModelConfig } from './harness/model/local/LocalModelConfig'
 
 export const DEFAULT_DEEPSEEK_BASE_URL: string = 'https://api.deepseek.com'
 export const DEFAULT_DEEPSEEK_MODEL: string = 'deepseek-flash'
@@ -193,7 +195,7 @@ export class SettingsStore {
   /** Whether the cloud can be asked: a new screen's plan always is, whatever answers the rest. */
   hasCloudKey(): boolean { return this.getApiKey().length > 0 }
 
-  /** Every model request but a new screen's plan (DeepSeekEngine's CLOUD_ONLY) goes to the model on the phone (LocalModel.ets). */
+  /** Every model request but a new screen's plan (the cloud-only plan) goes to the model on the phone (LocalModel.ets). */
   useLocalModel(): boolean {
     if (!this.loaded) { this.load() }
     return this.localModel === '1'
@@ -294,7 +296,7 @@ export class SettingsStore {
   getModel(): string {
     if (!this.loaded) { this.load() }
     // The model on the phone (rawfile/local-model.json): its name stands in for the cloud model's wherever one is shown or recorded.
-    if (this.localModel === '1') { return LOCAL_MODEL.name }
+    if (this.localModel === '1') { return localModelConfig.release.name }
     return this.model.length > 0 ? this.model : DEFAULT_DEEPSEEK_MODEL
   }
 
@@ -374,20 +376,27 @@ export class SettingsStore {
   }
 
   /**
-   * A short, human-friendly name for the configured cloud provider, derived from
-   * the base URL host so the Generate UI's provider chip shows what is actually
-   * configured (e.g. "DashScope", "OpenAI") rather than the hardcoded
-   * "DeepSeek" the cloud path used to say. Falls back to the bare host when no
-   * known host matches, so a self-hosted or uncommon endpoint still reads as
-   * itself rather than as someone else.
+   * The request dialect for the configured cloud endpoint. DeepSeek (its own
+   * endpoint or a DeepSeek model served elsewhere) keeps its native `thinking`
+   * block. DashScope, Alibaba and GLM endpoints get their `enable_thinking`
+   * switch. Everything else, including plain OpenAI endpoints, uses the standard
+   * OpenAI dialect, which never sends `enable_thinking`.
    */
-  providerLabel(): string {
-    if (this.useLocalModel()) { return 'On-device' }
-    return this.cloudProviderLabel()
+  cloudDialect(): ThinkingDialect {
+    if (this.cloudIsDeepSeek()) { return 'deepseek' }
+    let url = this.getBaseUrl().toLowerCase()
+    if (url.indexOf('dashscope') >= 0) { return 'dashscope' }
+    if (url.indexOf('aliyuncs.com') >= 0 || url.indexOf('alibaba') >= 0) { return 'alibaba' }
+    if (url.indexOf('bigmodel.cn') >= 0) { return 'glm' }
+    return 'openai'
   }
 
-  /** providerLabel() for the cloud model, whether or not the model on the phone stands in for it (a new screen's plan is the cloud's). */
-  cloudProviderLabel(): string {
+  /**
+   * A short, human-friendly name for the provider: "On-device" when `local` is true, otherwise the configured cloud
+   * provider derived from the base URL host (e.g. "DashScope", "OpenAI"), or the bare host / "Cloud" fallback.
+   */
+  providerLabel(local: boolean): string {
+    if (local) { return 'On-device' }
     let url = this.getBaseUrl()
     if (url.indexOf('deepseek.com') >= 0) { return 'DeepSeek' }
     if (url.indexOf('dashscope.aliyuncs.com') >= 0 || url.indexOf('aliyuncs.com') >= 0) { return 'DashScope' }

@@ -5,7 +5,7 @@ const {observedCodewriter} = require('./observed-codewriter')
 const {CodeResponse} = loadVera('codewriter/routing/CodeRequestRouter');const {SectionInitialRequest, SectionInitialResponse} = loadVera('codewriter/routing/CodeRequestRouter')
 const {SectionWriterRequest} = loadVera('codewriter/routing/CodeRequestRouter')
 const {CodeRequestPipelines} = loadVera('codewriter/routing/CodeRequestRouter')
-const {inferencePrompt: chatPrefix, InferenceOptions} = loadVera('codewriter/inference/InferenceServer')
+const {InferencePrompt: InferencePromptClass, InferenceOptions, InferenceSuffix} = loadVera('harness/model/Inference')
 const {OperationController} = loadVera('OperationCancellation')
 const {unpackPrepared} = loadVera('PreparedData')
 
@@ -15,12 +15,19 @@ const {unpackPrepared} = loadVera('PreparedData')
     assert.equal('request' in options, false)
     seen.push({prefix, options})
     await new Promise(resolve => setImmediate(resolve))
-    return {text: prefix.messages[1].content + ' suffix', finishReason: 'stop', inputTokens: 7}
+    const suffix = new InferenceSuffix()
+    suffix.text = prefix.messages[1].content + ' suffix'
+    suffix.finishReason = 'stop'
+    suffix.invocation.model = 'test-model'
+    suffix.invocation.usage.inputTokens = 7
+    suffix.invocation.usage.cachedTokens = 2
+    suffix.invocation.usage.outputTokens = 3
+    return suffix
   }}
   const pipelines = new CodeRequestPipelines()
   pipelines.sectionInitial = {handle: async (request, inference, owner) => {
-    const a = await inference.complete(chatPrefix('first', request.section.prompt), new InferenceOptions(50), owner)
-    const b = await inference.complete(chatPrefix('second', a.text), new InferenceOptions(100), owner)
+    const a = await inference.complete(InferencePromptClass.withSystemUser('first', request.section.prompt), new InferenceOptions(50, false), owner)
+    const b = await inference.complete(InferencePromptClass.withSystemUser('second', a.text), new InferenceOptions(100, false), owner)
     return Object.assign(new SectionInitialResponse(), {text: b.text, finishReason: b.finishReason})
   }}
   const ask = observedCodewriter({id: 'test', server, log, pipelines, temperature: .3})
@@ -43,6 +50,10 @@ const {unpackPrepared} = loadVera('PreparedData')
     assert.equal(unpackPrepared(invocation.result).text, source + ' suffix suffix')
     assert.equal(children[1].budget, 100)
     assert.equal(children[1].temperature, .3)
+    assert.equal(children[0].model, 'test-model')
+    assert.deepEqual(children[0].usage, {prompt_tokens: 7, completion_tokens: 3, total_tokens: 10, prompt_cache_hit_tokens: 2})
+    assert.equal(children[0].inputTokens, 7)
+    assert.equal(children[0].outputTokens, 3)
   }
   const failedLog = {seq: 0, asks: []}
   await assert.rejects(observedCodewriter({id: 'failed', log: failedLog,

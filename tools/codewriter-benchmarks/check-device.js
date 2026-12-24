@@ -9,12 +9,12 @@ globalThis.__veraModules['libllama.so']={default:{
   llamaChatRun:async(params,onPiece)=>{nativePrompts.push(JSON.parse(params));onPiece(editedCounter);return {text:editedCounter,finish:'stop',inputTokens:12,cachedTokens:3,outputTokens:2,prefillMs:5,decodeMs:7}},
   llamaChatStop:()=>{}
 }}
-globalThis.__veraModules['@kit.CoreFileKit']={fileIo:{statSync:file=>{const release=loadVera('LocalModelConfig').LOCAL_MODEL;const adapter=release.adapters.find(a=>file.endsWith('/'+a.file));return {size:adapter?adapter.bytes:release.bytes}}}}
+globalThis.__veraModules['@kit.CoreFileKit']={fileIo:{statSync:file=>{const release=loadVera('harness/model/local/LocalModelConfig').localModelConfig.release;const adapter=release.adapters.find(a=>file.endsWith('/'+a.file));return {size:adapter?adapter.bytes:release.bytes}}}}
 const {deviceRelay}=require('./device-relay')
 const {capture}=require('./check-prepared')
 const {editTask,editedCounter,screenTask,screenDependency,counterSection}=require('./fixture')
 const {SectionInitialRequest}=loadVera('codewriter/routing/CodeRequestRouter')
-const {InferenceSuffix}=loadVera('codewriter/inference/InferenceServer')
+const {InferenceSuffix}=loadVera('harness/model/Inference')
 const skill=name=>fs.readFileSync(path.join(repo,'entry/src/main/resources/rawfile',name),'utf8')
 ;(async()=>{
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'request-device-'))
@@ -113,7 +113,7 @@ const skill=name=>fs.readFileSync(path.join(repo,'entry/src/main/resources/rawfi
     console.log('PASS device replays frozen planner/Jev responses and builds via actual selected writer')
     const nativeDir=path.join(root,'native');fs.mkdirSync(nativeDir)
     const release=require('./local-model').loadLocalModel()
-    loadVera('LocalModel').initLocalModel('/data/files')
+    loadVera('harness/model/local/LocalModel').localModelRuntime.init('/data/files')
     const nativeRelay=deviceRelay({checkpoint,directory:nativeDir,native:true,server:null,dependency:()=>{throw Error('No dependency')}})
     const nativeResults=[],nativeErrors=[]
     globalThis.__veraHttp=()=>({destroy(){},async request(url,options){
@@ -139,12 +139,12 @@ const skill=name=>fs.readFileSync(path.join(repo,'entry/src/main/resources/rawfi
     assert.equal(nativeSuffix.seq,nativeInference.seq)
     assert.equal(nativeResponse.seq,nativeRequest.seq)
     assert.equal(nativeSuffix.suffix.text,editedCounter)
-    assert.equal(nativeSuffix.suffix.inputTokens,12)
+    assert.equal(nativeSuffix.suffix.invocation.usage.inputTokens,12)
     assert.equal(nativeInference.options.modelAdapter,release.adapters.some(a=>a.name==='refine')?'refine':'')
     assert.equal(nativePrompts[0].adapter,nativeInference.options.modelAdapter)
     assert.match(nativeInference.prefix.messages[0].content,/^You change a VERA-L program as the person asks\./)
     assert.equal(nativeResponse.response.text,editedCounter)
-    assert.equal(nativeResponse.response.metadata.inputTokens,12)
+    assert.equal(nativeResponse.response.metadata.invocations[0].usage.inputTokens,12)
     console.log('PASS native device inference journals real invocation and never calls host inference (mock llama NAPI)')
     console.log('PASS actual device ETS pipelines execute locally; request verification is separate from inference relay, typed suffixes return to pipeline decoding, invocation accounting and endpoint/tamper guards; host simulation only')
   }finally{fs.rmSync(root,{recursive:true,force:true})}

@@ -7,10 +7,10 @@ assert.ok(trust.DEV_PARAMETER_NAMES.includes('localJev'))
 assert.ok(trust.startedByApp({parameters:{localJev:'1','ohos.aafwk.param.callerBundleName':'untrusted.app'}}))
 assert.equal(trust.startedByApp({parameters:{localJev:'1','ohos.aafwk.param.callerNativeName':'aa'}}),false)
 const {settings} = loadVera('SettingsStore')
-const {localJev} = loadVera('LocalJev')
+const {localJev} = loadVera('harness/model/decision/LocalJev')
 const {OperationController} = loadVera('OperationCancellation')
 const C = loadVera('VeraComposition')
-const {askSelector} = loadVera('VeraSelector')
+const {askSelector} = loadVera('harness/model/DecisionModel')
 const {installLocalSelector} = require('../local-jev/host-selector')
 const seen = []
 let queries = 0, network = 0, fail = false, release
@@ -46,7 +46,8 @@ const body = JSON.stringify({state:'A checklist',questions:{part:{type:'choice',
   await adapter.prepare()
   assert.equal(settings.hasSelector(), true)
   const {appAgentHost} = loadVera('agent/AgentAppHost')
-  const host = appAgentHost(() => {}, () => {})
+  const {ModelGateway, ModelSettings} = loadVera('harness/model/ModelGateway')
+  const host = appAgentHost(() => {}, () => {}, () => false, '', '', undefined, new ModelGateway(new ModelSettings(settings)))
   assert.equal(JSON.parse(await host.askJev(body)).answers.part.choice,'a')
   assert.equal(network,0)
   const composition = new C.Composition()
@@ -88,7 +89,7 @@ const body = JSON.stringify({state:'A checklist',questions:{part:{type:'choice',
   assert.equal(network,1,'TypeSafe default preserved')
   adapter.close()
   // Independent failed-load instance: no inference or fallback on unavailable models.
-  const {LocalJev} = loadVera('LocalJev')
+  const {LocalJev} = loadVera('harness/model/decision/LocalJev')
   const unavailable = new LocalJev()
   let calledUnavailable = false
   globalThis.__veraLocalJev = {status:async()=>JSON.stringify({ready:false,reason:'archive_not_linked'}),

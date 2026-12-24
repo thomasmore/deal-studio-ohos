@@ -26,7 +26,7 @@ function installLocalSelector({loadVera, stream = new LayaStream(), onEvent = ()
     },
   }
   settings.setLocalSelector(true)
-  return {stream, prepare:() => loadVera('LocalJev').localJev.prepare(), close() {
+  return {stream, prepare:() => loadVera('harness/model/decision/LocalJev').localJev.prepare(), close() {
     settings.setLocalSelector(false)
     delete globalThis.__veraLocalJev
     stream.close()
