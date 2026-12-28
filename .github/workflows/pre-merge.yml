@@ -25,6 +25,7 @@ jobs:
       visual: ${{ steps.changes.outputs.visual }}
       native: ${{ steps.changes.outputs.native }}
       full: ${{ steps.changes.outputs.full }}
+      ohos_image: ${{ steps.changes.outputs.ohos_image }}
     steps:
       - name: Classify changed paths
         id: changes
@@ -132,6 +133,10 @@ jobs:
               - 'tools/usbnet-host-stubs/**'
               - 'tools/local-jev/**'
               - 'tools/vera-playground/**'
+            ohos_image:
+              - '.github/Dockerfile'
+              - '.github/scripts/check-ohos-image.sh'
+              - '.github/workflows/post-merge.yml'
             full:
               - 'entry/src/main/ets/vera/VeraCompiler.ets'
               - 'entry/src/main/ets/vera/VeraInterpreter.ets'
@@ -434,6 +439,28 @@ jobs:
           cmake --build "$RUNNER_TEMP/llama-chat-test-build" -j "$(nproc)"
           "$RUNNER_TEMP/llama-chat-test-build/llama_chat_test"
 
+  ohos-image:
+    name: OHOS image build
+    needs: [selection]
+    if: needs.selection.outputs.ohos_image == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build OHOS build image
+        shell: bash
+        run: |
+          docker build --progress=plain \
+            --file .github/Dockerfile \
+            --tag vera-ohos-compile:pr \
+            .github
+      - name: Read OHOS image metadata
+        shell: bash
+        run: ./.github/scripts/check-ohos-image.sh vera-ohos-compile:pr
+
   premerge:
     name: premerge
     if: always()
@@ -446,6 +473,7 @@ jobs:
       - native-host
       - native-jolt
       - native-llama
+      - ohos-image
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -468,6 +496,7 @@ jobs:
           if (outputs.native === 'true') {
             required.push('native-host', 'native-jolt', 'native-llama')
           }
+          if (outputs.ohos_image === 'true') required.push('ohos-image')
           const failures = []
           if (needs.selection?.result !== 'success') {
             failures.push(`selection: expected success, got ${needs.selection?.result}`)
