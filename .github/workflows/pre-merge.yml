@@ -26,6 +26,7 @@ jobs:
       native: ${{ steps.changes.outputs.native }}
       full: ${{ steps.changes.outputs.full }}
       ohos_image: ${{ steps.changes.outputs.ohos_image }}
+      ohos: ${{ steps.changes.outputs.ohos }}
     steps:
       - name: Classify changed paths
         id: changes
@@ -137,6 +138,19 @@ jobs:
               - '.github/Dockerfile'
               - '.github/scripts/check-ohos-image.sh'
               - '.github/workflows/post-merge.yml'
+            ohos:
+              - 'entry/**'
+              - 'AppScope/**'
+              - 'build-profile.json5'
+              - 'hvigorfile.ts'
+              - 'hvigor/**'
+              - 'oh-package.json5'
+              - 'entry/oh-package*.json5'
+              - 'build-hap.sh'
+              - 'tool-paths.sh'
+              - 'tools/vera-harness/calendar-sdk-check.js'
+              - '.github/Dockerfile'
+              - '.github/workflows/pre-merge.yml'
             full:
               - 'entry/src/main/ets/vera/VeraCompiler.ets'
               - 'entry/src/main/ets/vera/VeraInterpreter.ets'
@@ -461,6 +475,43 @@ jobs:
         shell: bash
         run: ./.github/scripts/check-ohos-image.sh vera-ohos-compile:pr
 
+  ohos-build:
+    name: OHOS build
+    needs: [selection]
+    if: needs.selection.outputs.ohos == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container:
+      # Pin to @sha256:<digest> once the image is published to GHCR.
+      image: ghcr.io/egavrin/deal-studio-ohos-build:26.1.0.31-20261228_180249 # zizmor: ignore[unpinned-images]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Typecheck Calendar SDK declarations
+        shell: bash
+        env:
+          VERA_CALENDAR_SDK_PATH: /opt/ohos-sdk/26.1.0/ets/api
+        run: node tools/vera-harness/calendar-sdk-check.js
+      - name: Fetch OpenHarmony command-line tools
+        shell: bash
+        run: |
+          curl --retry 8 --retry-all-errors --retry-delay 3 -fsSL \
+            https://repo.huaweicloud.com/harmonyos/compiler/hvigor/26.0.1.290/command-line-tools.tar \
+            -o /tmp/command-line-tools.tar
+          echo "78929925d6ea90c4f67f647d81451226a0b46123552e944b4b356ce0a078bd19  /tmp/command-line-tools.tar" | sha256sum -c -
+          mkdir -p /tmp/command-line-tools
+          tar -xf /tmp/command-line-tools.tar -C /tmp/command-line-tools
+          rm /tmp/command-line-tools.tar
+          chmod +x /tmp/command-line-tools/hvigor/bin/hvigorw \
+                   /tmp/command-line-tools/ohpm/bin/ohpm
+      - name: Build unsigned HAP
+        shell: bash
+        env:
+          VERA_COMMAND_LINE_TOOLS: /tmp/command-line-tools
+        run: ./build-hap.sh --unsigned
+
   premerge:
     name: premerge
     if: always()
@@ -474,6 +525,7 @@ jobs:
       - native-jolt
       - native-llama
       - ohos-image
+      - ohos-build
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -497,6 +549,7 @@ jobs:
             required.push('native-host', 'native-jolt', 'native-llama')
           }
           if (outputs.ohos_image === 'true') required.push('ohos-image')
+          if (outputs.ohos === 'true') required.push('ohos-build')
           const failures = []
           if (needs.selection?.result !== 'success') {
             failures.push(`selection: expected success, got ${needs.selection?.result}`)
