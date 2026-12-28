@@ -70,6 +70,12 @@ stub and `physInit()` returns 0. Host test, no phone: `cmake -S tools/phys-world
 thread of its own (`phys_stepper.h`: `physStepBegin` in one frame, `physStepEnd` in the next; every other NAPI call
 waits for it first); its host test, with the ThreadSanitizer line at its top, is `tools/phys-stepper-test.cpp`.
 
+`.github/Dockerfile` bakes the same pinned llama.cpp and Jolt checkouts for the
+OHOS build image. Its `LLAMA_PIN` and `JOLT_PIN` build arguments must match
+`LLAMA_PINNED_COMMIT` and `PHYSICS_PINNED_COMMIT` in
+`entry/src/main/cpp/native-dependency-pins.cmake`; when bumping either
+dependency, update both files together.
+
 **If any of them prints an ERROR line, stop and ask the person working with you
 — do not guess a path and do not install anything.** Ask exactly this:
 

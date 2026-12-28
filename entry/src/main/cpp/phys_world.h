@@ -86,10 +86,11 @@ inline size_t FloatCapacity(double jsLength, size_t reported, size_t bufferBytes
     if (!(jsLength >= 0) || !std::isfinite(jsLength) || byteOffset > bufferBytes) {
         return 0;
     }
-    size_t n = static_cast<size_t>(jsLength);
-    n = std::min(n, reported);
-    n = std::min(n, (bufferBytes - byteOffset) / sizeof(float));
-    return n;
+    const size_t limit = std::min(reported, (bufferBytes - byteOffset) / sizeof(float));
+    if (jsLength >= static_cast<double>(limit)) {
+        return limit;
+    }
+    return static_cast<size_t>(jsLength);
 }
 
 // Jolt's allocator and type registry are process-wide: set them up once.
