@@ -35,7 +35,8 @@ function observedCodewriter({id, server, log, temperature, pipelines = promptCod
     const parent = scope.getStore()
     if (!parent) throw Error('Inference outside a codewriter invocation')
     const seq = log.seq++
-    const controls = temperature === undefined ? options : {...options, temperature}
+    // Undefined keeps the pipeline's default; null means the provider has no temperature control.
+    const controls = temperature === undefined ? options : {...options, temperature: temperature ?? undefined}
     const entry = {kind: 'ask', task: parent.task, seq, codewriterInvocation: parent.seq,
       inferenceIndex: parent.inferenceCalls++, provider: id, temperature: controls.temperature,
       budget: controls.maxOutputTokens, think: controls.thinking, prefix, options: controls}
@@ -56,8 +57,11 @@ function observedCodewriter({id, server, log, temperature, pipelines = promptCod
         inputTokens: inputTokens === undefined ? undefined : Math.max(0, inputTokens),
         outputTokens: outputTokens === undefined ? undefined : Math.max(0, outputTokens)})
       return answer
-    } catch (error) { entry.error = error.message; throw error }
-    finally { entry.ms = Date.now() - started; log.asks.push(entry) }
+    } catch (error) {
+      if (error.completion) Object.assign(entry, error.completion)
+      entry.error = error.message
+      throw error
+    } finally { entry.ms = Date.now() - started; log.asks.push(entry) }
   }}
   const ask = new CodeRequestRouter(observedServer, observedPipelines, cancellation).handleCodeRequest
   return async request => {

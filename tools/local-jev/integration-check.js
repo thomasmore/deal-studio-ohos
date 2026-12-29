@@ -22,7 +22,7 @@ async function main() {
       return Response.json({choices:[{message:{content:body.response_format?asPlan(fixture('sketch.json')):'No supported section can be written.'}}]});
     };`)
   await promisify(execFile)(process.execPath,['tools/vera-harness/agent-run.js','-s','local','-i',input,'-o',dir,'-j','1'],{
-    cwd:root,timeout:600000,env:{...process.env,TYPESAFE_API_KEY:'',ARKESTR_API_KEY:'fixture',EXA_API_KEY:'',NODE_OPTIONS:'--require='+preload}})
+    cwd:root,timeout:600000,env:{...process.env,HOME:dir,VERA_WRITER:'deepseek',TYPESAFE_API_KEY:'',ARKESTR_API_KEY:'fixture',EXA_API_KEY:'',NODE_OPTIONS:'--require='+preload}})
   const events=fs.readFileSync(path.join(dir,'request/selector-events.jsonl'),'utf8').trim().split('\n').map(JSON.parse)
   assert.ok(events.some(e=>e.response?.scores && e.response.local.diagnostic))
   assert.ok(events.every(e=>!e.error))

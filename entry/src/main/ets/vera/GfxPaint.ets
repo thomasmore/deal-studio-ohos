@@ -414,7 +414,7 @@ function paintOp(ctx: CanvasRenderingContext2D, o: GfxOp, t: ResolvedTheme, path
   if (o.kind === 'repeat') {
     let columns = Math.max(0, Math.floor(o.w))
     let rows = Math.max(0, Math.floor(o.h))
-    if (columns * rows > MAX_GFX_REPEAT) { return }
+    if (columns === 0 || rows === 0 || columns * rows > MAX_GFX_REPEAT) { return }
     for (let row = 0; row < rows; row++) {
       for (let column = 0; column < columns; column++) {
         ctx.save()

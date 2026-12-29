@@ -346,6 +346,12 @@ fs.writeFileSync(path.join(__dirname, 'proofs/widget-rich.svg'), svgOf(richOps, 
   const forged = G.decodeGfxOps(JSON.stringify([{k: 'repeat', w: 1000, h: 1000, x: 1, y: 1, o: [{k: 'circle', x: 1, y: 1, r: 1}]}]))
   G.paintGfx(tooMany.ctx, forged, light, 100, 100, 100, 100)
   assert.ok(!tooMany.svg().includes('A1 1'), 'a frame from elsewhere past the cap is not painted')
+  // Before the empty-repeat guard, the row counter could stop advancing. Bound the synchronous paint even on regression.
+  const huge = Number.MAX_SAFE_INTEGER * 2
+  const empty = [[0, huge], [huge, 0]].map(([columns, rows]) =>
+    G.invokeStdGfx('repeat', nums([columns, rows, 1, 1]).concat([new VeraArrayValue([dot()])])).op)
+  const afterEmpty = require('node:vm').runInNewContext('svgOf(ops)', {svgOf, ops: [...empty, rect.op]}, {timeout: 1000})
+  assert.equal(afterEmpty, svgOf([rect.op]), 'an empty repeat paints no copies and leaves the next shape visible')
   // The bubble wrap example: a 12 x 12 sheet within a card picture's 60 shapes, painted in full.
   const bubbles = compileVeraSource(fs.readFileSync(path.join(__dirname, 'examples/widget-bubbles.vera'), 'utf8'))
   const bvm = new VirtualMachine(deserializeVbc2(bubbles.vbc2), new UiHostEnvironment())

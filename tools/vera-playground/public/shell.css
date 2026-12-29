@@ -1,0 +1,69 @@
+:root {
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color-scheme: light;
+  color: var(--ink);
+  background: var(--paper);
+  font-synthesis: none;
+  --ink: #0b1019;
+  --muted: #647084;
+  --paper: #fff;
+  --raised: #f6f6f8;
+  --line: #e0e3ea;
+  --cloud: #514cf2;
+  --local: #168e86;
+  --accent: var(--cloud);
+  --focus: #7470df;
+  --page-inline: 48px;
+  --page-top: 18px;
+  --page-title: 48px;
+  --phone-width: 360px;
+  --phone-border: 5px;
+  --phone-padding: 9px;
+}
+
+@media (max-width: 1280px) {
+  :root { --page-inline: 28px; --page-top: 22px; --page-title: 42px; }
+}
+
+@media (max-width: 760px) {
+  :root { --page-inline: 18px; --page-title: 36px; }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; }
+
+.lab-page {
+  max-width: 1600px;
+  margin: auto;
+  padding: var(--page-top) var(--page-inline) 26px;
+}
+
+.lab-title {
+  margin: 0;
+  font-size: var(--page-title);
+  line-height: 1.08;
+  letter-spacing: -.044em;
+  font-weight: 750;
+}
+
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+
+.device {
+  width: min(100%, calc(var(--phone-width) + 2 * (var(--phone-border) + var(--phone-padding))));
+  margin-inline: auto;
+  padding: var(--phone-padding);
+  border: var(--phone-border) solid #252a2e;
+  border-radius: 45px;
+  background: #07090a;
+  box-shadow: 0 0 0 2px #7e858a, 0 0 0 4px #b5bdc5, 0 14px 38px #242f4c29;
+}
+
+.screen {
+  width: 100%;
+  aspect-ratio: 9 / 16;
+  border-radius: 31px;
+  background: var(--app-background, var(--paper));
+  overflow: auto;
+  scrollbar-width: thin;
+}

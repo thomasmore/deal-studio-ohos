@@ -195,17 +195,29 @@ export function requestedSeconds(prompt: string): number[] {
 export function startOnRequested(sketch: Sketch, prompt: string): string {
   let wanted = requestedSeconds(prompt)
   if (wanted.length !== 1) { return '' }
-  let lengths = sketch.inputs.filter((i: SketchInput): boolean => i.measure === 'seconds' || i.measure === 'minutes')
-  if (lengths.length !== 1) { return '' }
-  let input = lengths[0]
+  let input = soleLengthInput(sketch)
+  return input !== undefined ? startLengthOnRequested(input, wanted[0]) : ''
+}
+
+function soleLengthInput(sketch: Sketch): SketchInput | undefined {
+  let input: SketchInput | undefined
+  for (let i of sketch.inputs) {
+    if (i.measure !== 'seconds' && i.measure !== 'minutes') { continue }
+    if (input !== undefined) { return undefined }
+    input = i
+  }
+  return input
+}
+
+function startLengthOnRequested(input: SketchInput, seconds: number): string {
   let unit = input.measure === 'minutes' ? 60 : 1
   if (input.kind === 'choice') {
-    let at = input.options.findIndex((o: SketchOption): boolean => Math.round(o.value * unit) === wanted[0])
+    let at = input.options.findIndex((o: SketchOption): boolean => Math.round(o.value * unit) === seconds)
     if (at < 0 || input.value === at) { return '' }
     input.value = at
     return input.label + ' starts on ' + input.options[at].label
   }
-  let value = wanted[0] / unit
+  let value = seconds / unit
   if (input.kind !== 'amount' && input.kind !== 'count') { return '' }
   if (input.value === value || value < input.min || value > input.max) { return '' }
   input.value = value
@@ -305,13 +317,30 @@ export function markSettings(sketch: Sketch, prompt: string): string[] {
   return marked
 }
 
+type RequestSettingsNote = (sketch: Sketch, resolvedChoice: SketchInput | undefined) => string
+
+function joinSettings(first: string, next: string): string {
+  return first.length === 0 ? next : (next.length === 0 ? first : first + '; ' + next)
+}
+
+function prepareRequestSettings(sketch: Sketch, prompt: string): RequestSettingsNote {
+  let wanted = requestedSeconds(prompt)
+  let input = wanted.length === 1 ? soleLengthInput(sketch) : undefined
+  let plannedChoice = input !== undefined && input.kind === 'choice' ? input : undefined
+  // The selector sees the range's starting number, but sees a choice's options, not its starting index.
+  let rangeStart = input !== undefined && plannedChoice === undefined ? startLengthOnRequested(input, wanted[0]) : ''
+  let seeded = seedFromRequest(sketch, prompt)
+  return (composed: Sketch, resolvedChoice: SketchInput | undefined): string => {
+    let choice = resolvedChoice ?? plannedChoice
+    let choiceStart = choice !== undefined && wanted.length === 1 ? startLengthOnRequested(choice, wanted[0]) : ''
+    markSettings(composed, prompt)
+    return joinSettings(joinSettings(rangeStart, choiceStart), seeded)
+  }
+}
+
 /** Apply the request's explicit settings before selecting components or restoring a fallback. */
 export function applyRequestSettings(sketch: Sketch, prompt: string): string {
-  let startedOn = startOnRequested(sketch, prompt)
-  markSettings(sketch, prompt)
-  let seeded = seedFromRequest(sketch, prompt)
-  if (seeded.length > 0) { startedOn = startedOn.length > 0 ? startedOn + '; ' + seeded : seeded }
-  return startedOn
+  return prepareRequestSettings(sketch, prompt)(sketch, undefined)
 }
 
 class DrawnPlan {
@@ -475,7 +504,7 @@ export async function composeNeeds(prompt: string, askPlan: SketchAsk, askChoice
   }
   let kept = keepAnswers(sketch, answered)
   if (kept.length > 0) { console.info('VERA-COMPOSE answers kept: ' + kept) }
-  let startedOn = applyRequestSettings(sketch, prompt)
+  let finishSettings = prepareRequestSettings(sketch, prompt)
   let choose = buildChooseRequest(prompt, plan, sketch)
   let answers: Record<string, Object> | null = null
   let skipped: string[] = choose.settled
@@ -502,7 +531,9 @@ export async function composeNeeds(prompt: string, askPlan: SketchAsk, askChoice
     for (let k of forcedKeys) { answers![k] = choose.forced[k] }
   }
   throwIfCancelled(cancellation)
-  let composed = await composeFromSketch(result, prompt, sketch, askChoices, widget, answers, skipped, cancellation)
+  let startedOn = ''
+  let composed = await composeFromSketch(result, prompt, sketch, askChoices, widget, answers, skipped, cancellation,
+    (draft: Sketch, resolvedChoice: SketchInput | undefined): void => { startedOn = finishSettings(draft, resolvedChoice) })
   throwIfCancelled(cancellation)
   if (startedOn.length > 0) { composed.note += '; ' + startedOn + ', as the request says' }
   if (unscened > 0) { composed.note += '; no scene: the request asks for nothing drawn, so ' + unscened.toString() + ' is built as any other need' }

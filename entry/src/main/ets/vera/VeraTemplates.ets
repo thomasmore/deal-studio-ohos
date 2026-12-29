@@ -1425,6 +1425,7 @@ function addRecordIDX(state: AppState, ignored: number): AppState {
   return {labelsIDX: state.labelsIDX, recordsIDX: out, draftWhoIDX: state.draftWhoIDX, draftAmountIDX: "", draftNoteIDX: "", currencyIDX: state.currencyIDX__PASSTHROUGH__};
 }
 
+//@form independent
 function removeLastRecordIDX(state: AppState, ignored: number): AppState {
   let out: Tally[] = [];
   let i: number = 0;
@@ -1435,6 +1436,7 @@ function removeLastRecordIDX(state: AppState, ignored: number): AppState {
   return {labelsIDX: state.labelsIDX, recordsIDX: out, draftWhoIDX: state.draftWhoIDX, draftAmountIDX: state.draftAmountIDX, draftNoteIDX: state.draftNoteIDX, currencyIDX: state.currencyIDX__PASSTHROUGH__};
 }
 
+//@form reset
 function clearRecordsIDX(state: AppState, ignored: number): AppState {
   let out: Tally[] = [];
   return {labelsIDX: state.labelsIDX, recordsIDX: out, draftWhoIDX: 0, draftAmountIDX: "", draftNoteIDX: "", currencyIDX: state.currencyIDX__PASSTHROUGH__};

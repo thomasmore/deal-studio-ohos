@@ -15,7 +15,8 @@ async function main(){
  }`)
  const boot=path.join(dir,'boot.cjs')
  fs.writeFileSync(boot,`const app=require(${JSON.stringify(path.join(__dirname,'server.js'))}).createPlayground({output:${JSON.stringify(dir)}});app.server.listen(0,'127.0.0.1',()=>console.log(app.server.address().port));process.on('SIGTERM',()=>{app.close();app.server.close()})`)
- const env={...process.env,NODE_OPTIONS:'--require='+preload,ARKESTR_API_KEY:'fixture',TYPESAFE_API_KEY:'fixture',EXA_API_KEY:''}
+ const env={...process.env,HOME:dir,NODE_OPTIONS:'--require='+preload,ARKESTR_API_KEY:'fixture',TYPESAFE_API_KEY:'fixture',EXA_API_KEY:'',VERA_SELECTOR:'',VERA_WRITER:'deepseek',
+   VERA_CODER_PROVIDER:'cloud',VERA_CODER_MODE:'production'}
  const child=cp.spawn(process.execPath,[boot],{cwd:root,env,stdio:['ignore','pipe','pipe']});const exited=once(child,'exit')
  const checks=[]
  let stderr = ''

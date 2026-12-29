@@ -92,8 +92,8 @@ global.fetch = async (url, options) => {
     return query.apply(this, args);
   };
   const app = require(${JSON.stringify(path.join(__dirname, 'server.js'))}).createPlayground({output:${JSON.stringify(dir)}}); app.server.listen(0, '127.0.0.1', () => console.log(app.server.address().port)); process.on('SIGTERM',()=>{app.close();app.server.close()})`)
-  const env = Object.fromEntries(['PATH', 'HOME', 'TMPDIR', 'VERA_TYPESCRIPT_PATH', 'VERA_LAYA_CLI', 'VERA_LAYA_MANIFEST'].filter(name => process.env[name]).map(name => [name, process.env[name]]))
-  Object.assign(env, {DEEPSEEK_API_KEY: 'fixture-offline', TYPESAFE_API_KEY: 'fixture-offline', NODE_OPTIONS: '--require=' + preload})
+  const env = Object.fromEntries(['PATH', 'TMPDIR', 'VERA_TYPESCRIPT_PATH', 'VERA_LAYA_CLI', 'VERA_LAYA_MANIFEST'].filter(name => process.env[name]).map(name => [name, process.env[name]]))
+  Object.assign(env, {HOME: dir, DEEPSEEK_API_KEY: 'fixture-offline', TYPESAFE_API_KEY: 'fixture-offline', NODE_OPTIONS: '--require=' + preload})
   const child = cp.spawn(process.execPath, [boot], {cwd: root, env, stdio: ['ignore', 'pipe', 'pipe']})
   const exited = once(child, 'exit')
   let startupError = ''

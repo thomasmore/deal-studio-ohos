@@ -1,0 +1,330 @@
+button, input, textarea { font: inherit; color: inherit; }
+button {
+  padding: .5rem .85rem;
+  min-height: 2.4rem;
+  cursor: pointer;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: .55rem;
+  line-height: 1.25;
+}
+button:where(:hover:not(:disabled)) { background: #f2f3f7; border-color: var(--accent); }
+button:disabled { opacity: .45; cursor: default; }
+
+.runner { --danger: #ac2434; }
+.runner h1, .runner p { margin: 0; }
+.runner-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem 2rem; flex-wrap: wrap; }
+.runner-heading h1 { margin-block: .2rem .4rem; }
+.runner-heading p, .runner-status { color: var(--muted); }
+.runner-eyebrow, .runner-device-heading > span { font-size: .73rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+.runner-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  min-block-size: 44px;
+  padding: .5rem .85rem;
+  border: 1px solid var(--line);
+  border-radius: .55rem;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: .875rem;
+  font-weight: 650;
+  line-height: 1.25;
+  text-decoration: none;
+}
+.runner-back-link span { color: var(--accent); font-size: 1.125rem; line-height: 1; }
+.runner-back-link:hover { background: var(--raised); border-color: var(--accent); }
+.runner-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: .85rem 1.5rem;
+  padding: 1rem;
+  margin-block: 1.4rem .8rem;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: .9rem;
+}
+.runner-file, .runner-examples > span { font-size: .82rem; font-weight: 650; color: var(--muted); }
+.runner-file { display: grid; gap: .35rem; min-inline-size: 0; }
+.runner-file input { max-inline-size: 100%; color: var(--ink); font-weight: 400; }
+.runner-file input::file-selector-button { padding: .55rem .65rem; margin-inline-end: .5rem; border: 1px solid var(--line); border-radius: .5rem; color: inherit; background: var(--raised); cursor: pointer; }
+.runner-examples, .runner-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.runner-actions { margin-inline-start: auto; }
+.runner-status { min-block-size: 1.3em; font-size: .9rem; overflow-wrap: anywhere; white-space: pre-wrap; }
+.runner-status.error { color: var(--danger); }
+.runner-notice { padding: .6rem .8rem; margin-block-start: .65rem !important; background: var(--raised); border-inline-start: 3px solid var(--accent); white-space: pre-wrap; overflow-wrap: anywhere; }
+.runner-device {
+  max-inline-size: 630px;
+  margin: .85rem auto 0;
+  padding: 18px 20px 20px;
+  background: #f1f3ff;
+  border: 1px solid #dfe4ff;
+  border-radius: 11px;
+}
+.runner-device-heading { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-block-size: 2rem; margin-block-end: 15px; color: var(--muted); }
+.runner-device-heading button { min-block-size: 2rem; padding: .3rem .6rem; }
+@media (max-width: 760px) { .runner-device { padding-inline: 16px; } }
+.runner-placeholder { padding-block: 3rem; text-align: center; color: var(--muted); }
+#viewport { container-type: size; scroll-padding-block-end: var(--notification-inset, 0px); }
+
+/* VeraUiNode components. Program styles set local palette and spacing, never the player chrome. */
+#program { padding: var(--v-inset); color: var(--ink); font-size: var(--v-body); }
+.vera-node { min-inline-size: 0; --v-tone: var(--v-accent-ink); --v-fill: var(--v-accent-fill); }
+.vera-node[data-style="success"] { --v-tone: var(--v-success-ink); --v-fill: var(--v-success-fill); }
+.vera-node[data-style="warning"] { --v-tone: var(--v-warning-ink); --v-fill: var(--v-warning-fill); }
+.vera-node[data-style="danger"] { --v-tone: var(--v-danger-ink); --v-fill: var(--v-danger-fill); }
+.vera-node[data-style="muted"] { --v-tone: var(--muted); }
+.vera-node[data-style="compact"] { --v-gap: .45rem; }
+.vera-node[data-style="spacious"] { --v-gap: 1.3rem; }
+.vera-node[data-style="comfortable"] { --v-gap: 1.05rem; }
+.vera-node h2, .vera-node h3 { margin: 0; line-height: 1.2; }
+.vera-node h2, .vera-node h3 { font-family: var(--v-heading-font, inherit); }
+.vera-node h2 { font-size: var(--v-display); font-weight: 700; line-height: 1.15; letter-spacing: -.025em; }
+.vera-node h3 { font-size: var(--v-heading); font-weight: 600; }
+.vera-text, .vera-optional, .vera-draft-issue { overflow-wrap: anywhere; white-space: pre-wrap; }
+.vera-support { color: var(--ink-soft); }
+.vera-caption, .vera-field-label, .vera-draft-issue { font-size: var(--v-caption); }
+.vera-field-label, .vera-caption { font-weight: 600; }
+.vera-eyebrow, .vera-text[data-style="eyebrow"] { color: var(--muted); font-size: var(--v-eyebrow); font-weight: 700; letter-spacing: .11em; text-transform: uppercase; }
+.vera-figure, .vera-text[data-style="metric"] { font-family: var(--v-metric-font, inherit); font-size: var(--v-metric); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.12; }
+:is(.vera-stat, .vera-numberstat) > .vera-figure, .vera-numbertext {
+  max-inline-size: 100%; white-space: pre; overflow-wrap: normal; overflow-x: auto;
+}
+:is(.vera-stat, .vera-numberstat) > .vera-figure, .vera-numbertext[data-style="metric"] { font-size: min(var(--v-metric), 14cqi); }
+.vera-text[data-style="display"] { font-family: var(--v-heading-font, inherit); font-size: var(--v-display); font-weight: 700; letter-spacing: -.045em; }
+.vera-text[data-style="title"] { font-family: var(--v-heading-font, inherit); font-size: var(--v-title); font-weight: 700; }
+.vera-text[data-style="heading"] { font-family: var(--v-heading-font, inherit); font-size: var(--v-heading); font-weight: 600; }
+.vera-text[data-style="muted"] { color: var(--muted); }
+.vera-text[data-style="caption"] { font-size: var(--v-caption); }
+.vera-text:is([data-style="accent"], [data-style="success"], [data-style="warning"], [data-style="danger"]) { color: var(--v-tone); }
+
+.vera-stack { display: flex; flex-direction: column; gap: var(--v-gap); }
+.vera-row, .vera-actionbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--v-gap); }
+.vera-actionbar { gap: .5rem; }
+/* Only board rows need a definite width for their size-contained cell labels. */
+.vera-row:has(> .vera-cell):where(:not(:has(> :not(.vera-cell, [hidden])))) { inline-size: 100%; flex-wrap: nowrap; column-gap: min(var(--v-gap), 2%); }
+.vera-row[data-style="joined"] { gap: 0; }
+.vera-stack[data-style="center"] { align-items: center; }
+.vera-stack[data-style="end"] { align-items: end; }
+:is(.vera-row, .vera-actionbar)[data-style="center"] { justify-content: center; }
+:is(.vera-row, .vera-actionbar)[data-style="end"] { justify-content: end; }
+:is(.vera-row, .vera-actionbar):is([data-style="split"], [data-style="spread"]) { justify-content: space-between; }
+.vera-scroll { max-block-size: 65cqh; overflow: auto; padding: .15rem; }
+.vera-scroll > .vera-node { flex-shrink: 0; }
+:is(.vera-card, .vera-tile, .vera-banner, .vera-emptystate, .vera-listgroup, .vera-metricgroup, .vera-kvgroup),
+:is(.vera-column, .vera-row)[data-style="surface"], .vera-section:is([data-style="hero"], [data-style="summary"], [data-style="warning"]) {
+  padding: var(--v-pad);
+  border: 1px solid color-mix(in srgb, var(--v-tone) 20%, var(--line));
+  border-radius: var(--v-radius);
+  background: var(--paper);
+}
+.vera-section[data-style="hero"] { background: var(--v-accent-fill); }
+.vera-section[data-style="warning"] { background: var(--v-warning-fill); }
+:is(.vera-card, .vera-banner, .vera-tile, .vera-column, .vera-row)[data-style="accent"],
+.vera-card:is([data-style="success"], [data-style="warning"], [data-style="danger"]), .vera-hero[data-style="accent"] {
+  padding: var(--v-pad);
+  border-radius: var(--v-radius);
+  background: var(--v-fill);
+}
+.vera-header[data-style="center"], .vera-emptystate { text-align: center; justify-items: center; }
+.vera-header, .vera-sectionheader, .vera-titleblock, .vera-stat, .vera-numberstat, .vera-kvitem, .vera-tile { display: grid; gap: .3rem; }
+.vera-header.vera-with-icon, .vera-banner, .vera-emptystate, .vera-snackbar, .vera-listitem, .vera-numberlistitem, .vera-timelineitem {
+  display: flex; align-items: center; gap: .65rem;
+}
+.vera-header[data-style="center"], .vera-emptystate { flex-direction: column; }
+.vera-sectionheader { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.vera-titleblock { min-inline-size: 0; flex: 1; }
+.vera-banner {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 0;
+  border-inline-start: 4px solid var(--v-tone);
+}
+.vera-banner > .vera-icon-shape { margin-inline-end: .65rem; }
+.vera-banner > :is(.vera-titleblock, .vera-callout-action) { grid-column: 2; }
+.vera-banner > .vera-callout-action { justify-self: start; max-inline-size: 100%; overflow-wrap: anywhere; }
+/* Keep the stack in flow so the last controls can scroll clear of the overlay. */
+#viewport:has(> #notifications:not(:empty)) { display: flex; flex-direction: column; isolation: isolate; }
+#viewport:has(> #notifications:not(:empty)) > #program { flex: 1 0 auto; isolation: isolate; }
+#notifications:empty { display: none; }
+#notifications {
+  position: sticky; inset-block-end: 0; z-index: 1; flex: none;
+  display: grid; align-content: start; gap: .4rem; max-block-size: 50cqh; overflow: auto;
+  padding: .5rem var(--v-inset); color: var(--ink); font-size: var(--v-body);
+}
+.vera-snackbar { padding: .55rem .7rem; border: 1px solid var(--line); border-radius: .55rem; background: var(--raised); }
+.vera-snackbar > p { min-inline-size: 0; flex: 1; }
+.vera-snackbar > button { min-block-size: var(--v-control-height); border-radius: var(--v-control-radius); }
+.vera-callout-action { flex: none; }
+.vera-listgroup .vera-children { display: grid; }
+.vera-listgroup .vera-children > .vera-node + .vera-node { border-block-start: 1px solid var(--line); }
+.vera-listitem, .vera-numberlistitem, .vera-timelineitem { position: relative; width: 100%; padding: .55rem .4rem; text-align: start; }
+.vera-listitem[data-style]:not([data-style="default"]), .vera-numberlistitem[data-style]:not([data-style="default"]), .vera-timelineitem[data-style]:not([data-style="default"]) { color: var(--v-tone); }
+.vera-row-action, .vera-row-body { display: flex; align-items: center; gap: .65rem; width: 100%; text-align: start; }
+.vera-row-action { padding: .3rem; background: transparent; }
+.vera-trailing { flex: none; max-inline-size: 40%; font-variant-numeric: tabular-nums; }
+.vera-timeline .vera-children { border-inline-start: 2px solid var(--line); margin-inline-start: .55rem; padding-inline-start: .75rem; }
+.vera-timeline-dot { inline-size: .7rem; block-size: .7rem; flex: none; border-radius: 50%; background: var(--v-tone); }
+.vera-icon-shape { display: block; inline-size: 1.25rem; block-size: 1.25rem; flex: none; }
+.vera-icon-shape.vera-no-icon { display: none; }
+.vera-icon, .vera-stat > .vera-icon-shape, .vera-numberstat > .vera-icon-shape, .vera-tile > .vera-icon-shape { color: var(--v-tone); }
+:is(.vera-stat, .vera-numberstat, .vera-kvitem):is([data-style="accent"], [data-style="success"], [data-style="warning"], [data-style="danger"]) > .vera-stat-value { color: var(--v-tone); }
+.vera-kvitem > .vera-stat-value { font-size: var(--v-body); font-weight: 600; }
+.vera-badge { display: inline-flex; align-items: center; justify-self: start; align-self: start; gap: .3rem; padding: .22rem .55rem; border-radius: 100vmax; color: var(--v-tone); background: var(--v-fill); font-size: .8rem; font-weight: 600; }
+.vera-badge .vera-icon-shape { inline-size: .95rem; block-size: .95rem; }
+
+.vera-grid-tracks, .vera-tilegrid, .vera-adaptivecolumns, .vera-metricgroup, .vera-kvgroup { display: grid; gap: var(--v-gap); align-items: start; }
+.vera-grid { max-inline-size: 100%; overflow-x: auto; }
+.vera-grid-tracks {
+  /* Leave room for two digits at the cell's 1.15rem font size, plus its border. */
+  --v-grid-min: 1.75rem;
+  --v-grid-required: calc(var(--columns) * var(--v-grid-min));
+  grid-template-columns: repeat(var(--columns), minmax(var(--v-grid-min), 1fr));
+  /* Shrink gaps before scrolling; both percentages resolve against the scrollport width. */
+  column-gap: min(var(--v-gap), max(0px, calc((100% - var(--v-grid-required)) / max(1, var(--columns) - 1))));
+  /* Only overflowing tracks need clearance for overlay scrollbars. */
+  padding-block-end: calc(1.5rem * max(0, sign(var(--v-grid-required) - 100%)));
+}
+.vera-tilegrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.vera-tile { grid-column: span var(--span); align-self: stretch; }
+.vera-adaptivecolumns { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(var(--column-min), calc((100% - var(--v-gap)) / 2))), 1fr)); }
+.vera-metricgroup, .vera-kvgroup { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(7.5rem, calc((100% - (var(--columns) - 1) * var(--v-gap)) / var(--columns)))), 1fr)); }
+.vera-metricgroup { inline-size: 100%; }
+/* Equal tracks give all figures in the group the same width-based font size. */
+.vera-metricgroup > :is(.vera-stat, .vera-numberstat) { container-type: inline-size; }
+.vera-metricgroup > :is(.vera-stat, .vera-numberstat) > .vera-figure { font-size: min(var(--v-metric), 22cqi); }
+@media (max-width: 32rem) { .runner-actions { margin-inline-start: 0; } }
+.vera-table { overflow-x: auto; }
+.vera-table table { width: 100%; border-collapse: collapse; }
+.vera-table :is(th, td) { padding: .55rem .7rem; text-align: start; border-block-end: 1px solid var(--line); }
+.vera-table th { background: var(--raised); }
+.vera-tablerow[data-style]:not([data-style="default"]) { color: var(--v-tone); }
+
+.vera-node button { border-color: var(--line); }
+#program button { min-block-size: var(--v-control-height); border-radius: var(--v-control-radius); }
+.vera-node button:hover:not(:disabled) { border-color: var(--v-tone); }
+.vera-node :focus-visible, .vera-node:focus-visible { outline-color: var(--v-tone); }
+:is(.vera-button, .vera-cell, .vera-iconbutton) { max-inline-size: 100%; white-space: pre-wrap; overflow-wrap: anywhere; }
+:is(.vera-button, .vera-iconbutton)[data-style="primary"], .vera-tabs button[aria-selected="true"] { background: var(--v-accent); border-color: var(--v-accent); color: var(--v-on-accent); }
+:is(.vera-button, .vera-iconbutton)[data-style="secondary"] { background: var(--v-secondary); color: var(--v-on-secondary); }
+:is(.vera-button, .vera-iconbutton):is([data-style="success"], [data-style="danger"]), .vera-cell[data-style]:not([data-style="default"]) { background: var(--v-fill); color: var(--v-tone); }
+.vera-iconbutton[data-style="quiet"] { background: transparent; border-color: transparent; }
+.vera-iconbutton { display: inline-grid; place-items: center; padding-inline: .55rem; }
+.vera-cell { background: var(--raised); font-size: 1.15rem; font-weight: 700; }
+#program :is(.vera-grid-tracks, .vera-row:not(:has(> :not(.vera-cell, [hidden])))) > .vera-cell {
+  aspect-ratio: 1; min-block-size: 0; padding: 0; overflow: hidden;
+}
+.vera-grid-tracks > .vera-cell { inline-size: 100%; }
+.vera-row:not(:has(> :not(.vera-cell, [hidden]))) > .vera-cell { flex: 1; container-type: inline-size; display: grid; place-items: center; }
+/* Leave room for two digits within the cell's content box. */
+.vera-row:not(:has(> :not(.vera-cell, [hidden]))) > .vera-cell > .vera-cell-label { font-size: min(1em, 70cqi); }
+.vera-control { display: grid; gap: .35rem; }
+.vera-control :is(input:not([type="range"], [type="checkbox"]), .vera-select-trigger, textarea) {
+  min-block-size: var(--v-control-height); inline-size: 100%; min-inline-size: 0;
+  padding: .45rem .6rem; border: 1px solid var(--v-field-line); border-radius: var(--v-control-radius); background: var(--v-field);
+}
+.vera-select-trigger { display: flex; justify-content: space-between; align-items: center; gap: .5rem; text-align: start; }
+.vera-select-trigger::after { content: ""; flex: none; border: .3em solid transparent; border-block-start-color: currentColor; border-block-end: 0; }
+.vera-select-options {
+  display: grid; gap: .2rem; max-block-size: min(45cqh, 20rem); overflow: auto; padding: .4rem;
+  border: 1px solid var(--v-field-line); border-radius: var(--v-control-radius); background: var(--v-field);
+}
+.vera-select-options > button { min-inline-size: 0; text-align: start; }
+.vera-select-options > [aria-selected="true"] { background: var(--v-fill); color: var(--v-tone); }
+.vera-select-trigger > span, .vera-select-options > button { overflow-wrap: anywhere; }
+.vera-control textarea { resize: vertical; }
+.vera-control input { accent-color: var(--v-tone); }
+.vera-draft-issue { color: var(--danger); }
+.vera-numberfield { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
+.vera-stepper { display: grid; grid-template-columns: min(2.6rem, 22%) minmax(0, 1fr) min(2.6rem, 22%); gap: min(.35rem, 2%); }
+.vera-stepper > button { min-inline-size: 0; padding-inline: 0; overflow: hidden; }
+.vera-control .vera-stepper > input { padding-inline: min(.6rem, 5%); text-align: center; font-variant-numeric: tabular-nums; }
+.vera-check, .vera-slider-label { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
+.vera-check { cursor: pointer; }
+.vera-check input { inline-size: 1.1rem; block-size: 1.1rem; margin: 0; }
+.vera-toggle input {
+  appearance: none; position: relative; inline-size: 2.25rem; block-size: 1.3rem; flex: none;
+  border: 1px solid var(--line); border-radius: 100vmax; background: var(--raised);
+}
+.vera-toggle input::before { content: ""; position: absolute; inset-block-start: .15rem; inset-inline-start: .15rem; inline-size: .875rem; block-size: .875rem; border-radius: 50%; background: var(--muted); }
+.vera-toggle input:checked { background: var(--v-tone); }
+.vera-toggle input:checked::before { inset-inline-start: 1.12rem; background: white; }
+.vera-slider :is(input, output) { min-inline-size: 0; color: var(--v-tone); }
+.vera-tabs { display: grid; gap: .7rem; }
+.vera-tabbar { display: flex; flex-wrap: wrap; gap: .4rem; }
+.vera-tabbar button { flex: 1 1 4.5rem; }
+.vera-tabpane { max-block-size: 64cqh; overflow: auto; padding: .15rem; }
+
+.vera-spacer { block-size: 1rem; }
+.vera-grid-tracks > .vera-spacer[data-style="none"] { block-size: 0; visibility: hidden; }
+.vera-spacer[data-style="small"] { block-size: .45rem; }
+.vera-spacer[data-style="large"] { block-size: 1.8rem; }
+.vera-row > .vera-spacer { inline-size: 1rem; block-size: 0; }
+.vera-row > .vera-spacer[data-style="small"] { inline-size: .45rem; }
+.vera-row > .vera-spacer[data-style="large"] { inline-size: 1.8rem; }
+.vera-divider { margin: 0; border: 0; border-block-start: 1px solid var(--line); }
+.vera-progress progress { inline-size: 100%; accent-color: var(--v-tone); }
+.vera-progressring { display: grid; justify-items: center; gap: .4rem; }
+.vera-ring { display: grid; place-items: center; inline-size: 6rem; aspect-ratio: 1; border-radius: 50%; background: conic-gradient(var(--v-tone) calc(var(--fraction) * 1turn), var(--line) 0); }
+.vera-ring > span { display: grid; place-items: center; text-align: center; inline-size: 80%; aspect-ratio: 1; border-radius: 50%; background: var(--paper); font-weight: 700; }
+.vera-skeleton { max-inline-size: 100%; background: var(--v-surface-disabled); border-radius: .3rem; }
+.vera-skeleton[data-rounded] { border-radius: 100vmax; }
+.vera-spinner { display: flex; align-items: center; gap: .6rem; }
+.vera-spinner-mark { inline-size: 1.1rem; block-size: 1.1rem; border: 2px solid var(--line); border-block-start-color: var(--v-tone); border-radius: 50%; animation: vera-spin .8s linear infinite; }
+
+.vera-unsupported, .vera-image-note { min-inline-size: 0; padding: .65rem .8rem; border: 1px dashed var(--line); border-radius: var(--v-radius); color: var(--muted); overflow-wrap: anywhere; }
+.vera-image img, .vera-surface canvas { display: block; max-inline-size: 100%; margin-inline: auto; }
+.vera-image img { max-block-size: 28rem; object-fit: contain; }
+.vera-surface { inline-size: 100%; overflow: clip; }
+.vera-surface canvas { inline-size: 100%; block-size: var(--surface-height, auto); user-select: none; }
+.vera-surface[data-interactive] canvas { touch-action: none; cursor: crosshair; }
+.vera-surface[data-interactive] canvas:focus-visible { outline-offset: -3px; }
+.vera-canvas { display: grid; inline-size: min(100%, 22rem); aspect-ratio: 1; align-self: center; }
+.vera-canvas[data-style="small"] { inline-size: min(100%, 10rem); }
+.vera-canvas[data-style="large"] { inline-size: 100%; }
+.vera-vector { display: block; inline-size: min(100%, 10rem); aspect-ratio: 1; margin: auto; overflow: visible; pointer-events: none; }
+.vera-vector path { transform-origin: center; }
+.vera-vector[data-spins] path { animation: vera-spin var(--spin-time) linear infinite; }
+.vera-vector path[role="button"] { pointer-events: visiblePainted; cursor: pointer; }
+.vera-canvas > .vera-node, .vera-layers > .vera-node { grid-area: 1 / 1; pointer-events: none; }
+.vera-canvas > .vera-path > .vera-vector { inline-size: 100%; }
+.vera-layers { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; max-inline-size: 100%; overflow: hidden; }
+.vera-layers .vera-surface[data-interactive] canvas,
+.vera-layers:not(:has([data-interactive])) .vera-surface[data-moving] canvas { pointer-events: auto; }
+.vera-layers > .vera-node { max-inline-size: 100%; }
+/* Give gfxFit the whole layer box, including when Motion wraps the surface. */
+.vera-layers > .vera-motion:has(> .vera-surface),
+.vera-layers .vera-surface, .vera-layers .vera-surface canvas { inline-size: 100%; block-size: 100%; }
+.vera-layers .vera-surface { min-block-size: 0; }
+.vera-transform { max-inline-size: 100%; transition-property: transform, opacity; transition-timing-function: ease; }
+.vera-sparkline { --chart-height: clamp(5rem, 17vw, 7.5rem); display: grid; grid-template-columns: auto minmax(0, 1fr); row-gap: .35rem; margin: 0; }
+.vera-sparkline > :is(figcaption, .vera-chart-keys) { grid-column: 1 / -1; }
+.vera-chart-plot, .vera-chart-axis { grid-column: 2; }
+.vera-chart-plot { position: relative; }
+.vera-chart { display: block; inline-size: 100%; block-size: var(--chart-height); overflow: visible; }
+.vera-chart[data-bars] { box-shadow: 0 1px var(--line); }
+.vera-chart path { vector-effect: non-scaling-stroke; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; stroke: var(--v-tone); fill: none; }
+.vera-chart .vera-chart-grid { stroke: var(--line); stroke-width: 1; }
+.vera-chart[data-bars] .vera-chart-grid { display: none; }
+.vera-chart[data-bars] path { stroke: none; fill: var(--v-tone); }
+.vera-chart-ticks, .vera-chart-values, .vera-chart-keys, .vera-chart-axis { font-size: .72rem; }
+.vera-chart-ticks, .vera-chart-values { font-variant-numeric: tabular-nums; }
+.vera-chart-ticks {
+  grid-column: 1; display: grid; grid-template-rows: repeat(3, minmax(0, 1fr)) 0; align-items: start;
+  margin-block: calc(var(--chart-height) * .1); padding-inline-end: .4rem; color: var(--muted); text-align: end;
+}
+.vera-chart-ticks span { transform: translateY(-50%); }
+.vera-chart-values { position: absolute; inset: 0; }
+.vera-chart-value {
+  position: absolute; transform: translate(-50%, calc(-100% - 2px)); color: var(--ink);
+  line-height: 1.15; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.vera-chart-keys, .vera-chart-axis { display: flex; }
+.vera-chart-keys { flex-wrap: wrap; gap: .4rem; }
+.vera-chart-axis span { flex: 1 1 0; min-inline-size: 0; color: var(--ink-soft); text-align: center; overflow-wrap: anywhere; }
+.vera-chart-key::before { content: "●"; margin-inline-end: .2rem; color: var(--v-tone); }
+
+@keyframes vera-spin { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) {
+  .vera-transform { transition: none; }
+  .vera-spinner-mark, .vera-vector[data-spins] path { animation: none; }
+}

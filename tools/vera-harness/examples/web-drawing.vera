@@ -1,0 +1,45 @@
+import * as ui from "std/ui"
+import * as gfx from "std/gfx"
+
+@jsonable
+class Mark {
+  x: number;
+  y: number;
+}
+
+@jsonable
+class AppState {
+  marks: Mark[];
+}
+
+function init(): AppState {
+  let marks: Mark[] = [];
+  return {marks: marks};
+}
+
+function stroke(state: AppState, pointer: gfx.Pointer): AppState {
+  if ((pointer.phase === "down" || pointer.phase === "move") && state.marks.length() < 500) {
+    state.marks.push({x: pointer.x, y: pointer.y});
+  }
+  return state;
+}
+
+function clear(state: AppState, ignored: number): AppState {
+  return init();
+}
+
+function draw(state: AppState): gfx.Shape[] {
+  let shapes: gfx.Shape[] = [gfx.rect(0, 0, 480, 300, "#121c30")];
+  for (let mark: Mark of state.marks) {
+    shapes.push(gfx.circle(mark.x, mark.y, 6, "#69dbb9"));
+  }
+  return shapes;
+}
+
+function view(state: AppState): ui.View {
+  return ui.AppTheme("clean", "", [
+    ui.Header("default", "Drawing pad", "", "Press and drag to draw.", ""),
+    ui.Surface("clear", 480, 300, "draw", "", "stroke"),
+    ui.Button("secondary", "Clear drawing", "clear", 0, true)
+  ]);
+}

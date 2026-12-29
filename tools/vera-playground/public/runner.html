@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VERA player</title>
+  <link rel="stylesheet" href="/shell.css">
+  <link rel="stylesheet" href="/runner.css">
+  <script type="module" src="/runner.js"></script>
+</head>
+<body>
+  <main class="lab-page runner">
+    <header class="runner-heading">
+      <div>
+        <p class="runner-eyebrow">UI generation lab</p>
+        <h1 class="lab-title">VERA player</h1>
+        <p>Run a VERA program on this computer, without a model or a phone.</p>
+      </div>
+      <a class="runner-back-link" href="/"><span aria-hidden="true">←</span> Back to the lab</a>
+    </header>
+
+    <section class="runner-controls" aria-label="Program controls">
+      <label class="runner-file">Open a .vera file<input id="file" type="file" accept=".vera"></label>
+      <div class="runner-examples" id="examples" role="group" aria-label="Built-in examples">
+        <span>Examples</span>
+        <button type="button" data-example="counter">Counter</button>
+        <button type="button" data-example="countdown">Countdown</button>
+        <button type="button" data-example="drawing">Drawing</button>
+      </div>
+      <div class="runner-actions" role="group" aria-label="Playback controls">
+        <button id="reset" type="button" disabled>Reset</button>
+        <button id="stop" type="button" disabled>Stop</button>
+      </div>
+    </section>
+
+    <p id="status" class="runner-status" role="status">Ready</p>
+    <p id="notice" class="runner-notice" role="status" hidden></p>
+    <section class="runner-device" aria-label="Program view">
+      <header class="runner-device-heading">
+        <span>Program view</span>
+        <button id="back" type="button" hidden>← Back</button>
+      </header>
+      <div class="device">
+        <div id="viewport" class="screen" tabindex="0" aria-label="Program screen">
+          <div id="program"></div>
+          <div id="notifications"></div>
+          <p id="placeholder" class="runner-placeholder">Choose an example or a .vera file to start.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

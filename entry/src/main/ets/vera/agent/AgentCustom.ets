@@ -26,6 +26,7 @@ import { NeedsPlan } from '../NeedsPlan'
 import { unboundAppAction } from './AgentAppContract'
 import { deserializeVbc2 } from '../VeraInterpreter'
 import { applyRepair, SEARCH_MARK } from '../VeraRepair'
+import { stripFormPragmas } from '../VeraFormPragmas'
 
 /**
  * Asks the model for code: (system prompt, request, most tokens to write, whether it thinks first) -> its reply, or null
@@ -137,7 +138,7 @@ export function verifyRequest(request: CustomRequest, reply: string): string {
   body['state'] = 'Request: ' + request.prompt + '\nThe app\'s state (every field) is saved and restored by the phone between ' +
     'visits without any code for it.\n' + (request.appPlan === null ? '' :
       'This is one shared-state app. Unless the request explicitly names an external app, actions on its records mean local AppState changes, not changes in another phone app. ' +
-      'A handler declaration alone is not a user action: check that a reachable control calls it.\n') + 'The section, as code:\n' + reply
+      'A handler declaration alone is not a user action: check that a reachable control calls it.\n') + 'The section, as code:\n' + stripFormPragmas(reply)
   body['questions'] = questions
   return JSON.stringify(body)
 }

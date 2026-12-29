@@ -372,9 +372,9 @@ export function parseSketch(text: string): Sketch | null {
         }
       }
       if (input.kind === 'choice' && input.options.length === 0) { continue }
-      // Options labelled "25 minutes" whose values are 1500: the values are seconds, whatever the measure says.
-      if (input.kind === 'choice' && input.measure === 'minutes' && input.options.every((o: SketchOption): boolean => leadingNumber(o.label) > 0 &&
-        o.label.toLowerCase().indexOf('min') >= 0 && o.value === leadingNumber(o.label) * 60)) { input.measure = 'seconds' }
+      if (input.kind === 'choice' && input.measure === 'minutes' && input.options.every(minuteLabelMatchesSeconds)) {
+        input.measure = 'seconds'
+      }
       if (input.kind === 'choice') {
         // The starting choice is an option index; a model sometimes gives the option's value instead.
         let at = input.options.findIndex((o: SketchOption): boolean => o.value === input.value)
@@ -787,10 +787,16 @@ function evalFormula(n: ExprNode, env: Map<string, number>): number {
   return Math.pow(a, b)
 }
 
+/** Operations that combine two like amounts and keep their measure. */
+function writtenCombinesLike(n: ExprNode): boolean {
+  return (n.kind === 'bin' && (n.op === '+' || n.op === '-')) ||
+    (n.kind === 'call' && (n.name === 'min' || n.name === 'max'))
+}
+
 /**
- * The unit of time a written formula gives, when it only adds, subtracts, rounds or picks among lengths of one
- * unit (a plain number goes with either): 'seconds', 'minutes', or '' for anything else -- a product or a
- * quotient may already be the conversion itself (remaining / 60).
+ * The unit of time a written formula preserves through addition, subtraction, rounding or choosing among like amounts.
+ * A literal fits any unit. A product or quotient may already be an explicit conversion (remaining / 60),
+ * so its unit is unknown here.
  */
 function writtenMeasure(n: ExprNode, operands: Operand[]): string {
   if (n.kind === 'num') { return 'any' }
@@ -798,9 +804,9 @@ function writtenMeasure(n: ExprNode, operands: Operand[]): string {
     let o = operands.find((x: Operand): boolean => x.id === n.name)
     return o !== undefined && isTime(o.measure) ? o.measure : ''
   }
-  let alike = n.kind === 'neg' || (n.kind === 'bin' && (n.op === '+' || n.op === '-')) ||
-    (n.kind === 'call' && ['round', 'floor', 'ceil', 'abs', 'min', 'max'].indexOf(n.name) >= 0)
-  if (!alike) { return '' }
+  let preserves = n.kind === 'neg' || writtenCombinesLike(n) ||
+    (n.kind === 'call' && (n.name === 'round' || n.name === 'floor' || n.name === 'ceil' || n.name === 'abs'))
+  if (!preserves) { return '' }
   let unit = 'any'
   for (let a of n.args) {
     let m = writtenMeasure(a, operands)
@@ -808,6 +814,24 @@ function writtenMeasure(n: ExprNode, operands: Operand[]): string {
     if (m !== 'any') { unit = m }
   }
   return unit
+}
+
+function readsWrittenOperand(n: ExprNode, id: string): boolean {
+  return n.kind === 'id' ? n.name === id : n.args.some((arg: ExprNode): boolean => readsWrittenOperand(arg, id))
+}
+
+/** Reject mixed seconds and minutes where the revised input is used in an operation that needs like amounts. */
+function writtenUnitConflict(n: ExprNode, operands: Operand[], revised: string): boolean {
+  // A conversion around a conflicting operation cannot fix its operands.
+  for (let arg of n.args) {
+    if (writtenUnitConflict(arg, operands, revised)) { return true }
+  }
+  if (!writtenCombinesLike(n) && n.kind !== 'cmp' && !(n.kind === 'bin' && n.op === '%')) { return false }
+  let a = writtenMeasure(n.args[0], operands)
+  if (!isTime(a)) { return false }
+  let b = writtenMeasure(n.args[1], operands)
+  // Untyped literals and explicit conversions are still judged by the example and selector.
+  return a !== b && isTime(b) && readsWrittenOperand(n, revised)
 }
 
 /** The formula in VERA: the names are the view's locals, and division goes through share(). */
@@ -1187,27 +1211,32 @@ function operandList(sketch: Sketch, index: number): Operand[] {
 
 /** What `formula` over a and b measures, or '' when their units do not fit it. */
 function resultMeasure(formula: string, a: Operand, b: Operand | null): string {
+  // Of binary formulas with an operand and itself only a square is worth offering.
+  if (b !== null && a.id === b.id && formula !== 'multiply' && formula !== 'copy' && formula !== 'round_up') { return '' }
+  return operationMeasure(formula, a.measure, b !== null ? b.measure : '')
+}
+
+function operationMeasure(formula: string, a: string, b: string): string {
   let scalar = (m: string): boolean => m === 'count' || m === 'number'
-  if (formula === 'copy') { return a.measure }
+  if (formula === 'copy') { return a }
   // A time of day is shown as it is; adding to it or scaling it is not offered.
-  if (a.measure === 'clock' || (b !== null && b.measure === 'clock')) { return '' }
+  if (a === 'clock' || b === 'clock') { return '' }
   // Rounding a plain number up makes a whole count of things; rounded money is still money.
-  if (formula === 'round_up') { return a.measure === 'number' || a.measure === 'fraction' ? 'count' : a.measure }
-  // A value times itself is a square; any other formula of an operand with itself is not worth offering.
-  if (b === null || (a.id === b.id && formula !== 'multiply')) { return '' }
-  if (formula === 'add' || formula === 'subtract') { return a.measure === b.measure && a.measure !== 'percent' ? a.measure : '' }
-  if (formula === 'multiply') { return scalar(b.measure) && a.measure !== 'percent' ? a.measure : '' }
+  if (formula === 'round_up') { return a === 'number' || a === 'fraction' ? 'count' : a }
+  if (b === '') { return '' }
+  if (formula === 'add' || formula === 'subtract') { return a === b && a !== 'percent' ? a : '' }
+  if (formula === 'multiply') { return scalar(b) && a !== 'percent' ? a : '' }
   if (formula === 'divide') {
-    if (scalar(b.measure)) { return a.measure }
-    return a.measure === b.measure ? 'fraction' : ''
+    if (scalar(b)) { return a }
+    return a === b ? 'fraction' : ''
   }
   if (formula === 'divide_up') {
-    let d = resultMeasure('divide', a, b)
+    let d = operationMeasure('divide', a, b)
     return d === 'number' || d === 'fraction' || d === 'count' ? 'count' : d
   }
-  if (formula === 'ratio_percent') { return a.measure === b.measure ? 'percent' : '' }
+  if (formula === 'ratio_percent') { return a === b ? 'percent' : '' }
   if (formula === 'percent_of' || formula === 'add_percent' || formula === 'subtract_percent') {
-    return b.measure === 'percent' && a.measure !== 'percent' ? a.measure : ''
+    return b === 'percent' && a !== 'percent' ? a : ''
   }
   return ''
 }
@@ -1373,6 +1402,30 @@ function leadingNumber(label: string): number {
   return digits.length > 0 ? parseInt(digits) : 0
 }
 
+/** The sketch parser's minute-only check: a leading whole number with "min" somewhere in the label. */
+function minuteLabelMatchesSeconds(o: SketchOption): boolean {
+  let minutes = leadingNumber(o.label)
+  return minutes > 0 && o.label.toLowerCase().indexOf('min') >= 0 && o.value === minutes * 60
+}
+
+/** Whether a single duration in a choice label agrees with its value in seconds when the selector abstains. */
+function durationLabelMatchesSeconds(o: SketchOption): boolean {
+  // Count durations, including adjective forms like "5-minute", before comparing values.
+  let durations = /(\d+(?:\.\d+)?|\.\d+)(?:\s*|-)(min(?:ute)?s?|s(?:ec(?:ond)?s?)?|h(?:rs?|ours?)?)\b/gi
+  let label = durations.exec(o.label)
+  if (label === null || durations.exec(o.label) !== null) { return false }
+  let prefix = o.label.slice(0, label.index)
+  let suffix = o.label.slice(label.index + label[0].length)
+  // A spaced em dash after a word separates the title from the duration: "Short — 5 min".
+  prefix = prefix.replace(/([A-Za-z\u00C0-\u024F\u0400-\u04FF]\s+)—\s+$/, '$1')
+  // Do not read part of a signed number or one endpoint of a range that only states its unit once.
+  if (/[\w.]$|[+\-–—−±]\s*$|\d[,:]$|\d\s*(?:\/|to|or)\s*$|\d\s+$/i.test(prefix) ||
+    /^\s*(?:[-–—−/]|to\b|or\b)\s*[+\-–—−±]?\s*\.?\d/i.test(suffix)) { return false }
+  let unit = label[2].toLowerCase().charAt(0)
+  let seconds = Number(label[1]) * (unit === 's' ? 1 : (unit === 'm' ? 60 : 3600))
+  return seconds > 0 && isFinite(seconds) && Math.abs(o.value - seconds) <= seconds * Number.EPSILON
+}
+
 /** Whether a stopwatch's list is its laps: the list or the stopwatch is named for laps, splits or rounds. */
 function isLapList(sketch: Sketch): boolean {
   if (!sketch.hasStopwatch || sketch.list === null) { return false }
@@ -1439,6 +1492,14 @@ function wordsOf(text: string): string[] {
 
 function isTime(measure: string): boolean { return measure === 'seconds' || measure === 'minutes' }
 
+/** A choice's display unit, distinct from its numeric measure. */
+function displayTimeUnit(unit: string): string {
+  let normalized = unit.trim().toLowerCase()
+  if (/^(s|secs?|seconds?)$/.test(normalized)) { return 'seconds' }
+  if (/^min(?:ute)?s?$/.test(normalized)) { return 'minutes' }
+  return ''
+}
+
 /**
  * A number the person sets in hours: the plan writes one as measure number with "hours" in its unit (NeedsPlan.ets), since
  * seconds and minutes are the only time measures. It can be what a countdown runs for ("5 hours" became a 5-minute timer beside
@@ -1448,10 +1509,19 @@ function inHours(input: SketchInput): boolean {
   return isNumeric(input.kind) && input.measure === 'number' && /^\s*(h|hrs?|hours?)\s*$/i.test(input.unit)
 }
 
-/** What a countdown's length is counted in: seconds, minutes, or hours for an input in hours (inHours). */
-function lengthUnitOf(sketch: Sketch, id: string): string {
-  for (let i of sketch.inputs) { if (i.id === id && inHours(i)) { return 'hours' } }
-  return measureOf(sketch, id)
+/** A countdown source's measure, including input hours and evidence from choice labels on abstention. */
+function lengthUnitOf(sketch: Sketch, id: string, abstained: boolean = false): string {
+  for (let input of sketch.inputs) {
+    if (input.id !== id) { continue }
+    if (inHours(input)) { return 'hours' }
+    if (abstained && (isLengthChoice(input) || (input.kind === 'choice' && input.measure === 'minutes'))) {
+      let statedUnit = input.measure === 'minutes' ? 'minutes' : displayTimeUnit(input.unit)
+      if (statedUnit !== 'seconds' && input.options.every(durationLabelMatchesSeconds)) { return 'seconds' }
+      if (statedUnit.length > 0) { return statedUnit }
+    }
+    return input.measure
+  }
+  return constantOrValueMeasure(sketch, id)
 }
 
 const TIME_UNITS: Map<string, string> = new Map<string, string>([['seconds', 'a number of seconds'], ['minutes', 'a number of minutes'],
@@ -1480,6 +1550,10 @@ function numbersOf(input: SketchInput): string {
 /** What the input, constant or value `id` measures, '' when it is none of them. */
 function measureOf(sketch: Sketch, id: string): string {
   for (let i of sketch.inputs) { if (i.id === id) { return i.measure } }
+  return constantOrValueMeasure(sketch, id)
+}
+
+function constantOrValueMeasure(sketch: Sketch, id: string): string {
   for (let c of sketch.constants) { if (c.id === id) { return c.measure } }
   for (let v of sketch.values) { if (v.id === id) { return v.format } }
   return ''
@@ -2142,6 +2216,11 @@ const MORE_STEPS_ABOVE: number = 0.5
 /** Jev takes at most 255 criteria per question, the "unavailable" option included. */
 const MAX_CRITERIA: number = 255
 
+/** An explicit selector abstention is different from an omitted answer. */
+export function answerAbstained(answer: Object | null | undefined): boolean {
+  return answer !== null && answer !== undefined && (answer as Record<string, Object>)['abstained'] === true
+}
+
 export function answerOf(answers: Record<string, Object>, key: string, allowed: string[], log: string[],
     above: number = PICK_ABOVE): string {
   let a = answers[key] as Record<string, Object>
@@ -2549,7 +2628,14 @@ function readLive(comp: Composition, answers: Record<string, Object>): void {
   // is not the only way to read it, the vocabulary's operands offer every live figure too.
 }
 
+/** Apply request settings once the selected choice's raw time unit is known, if it was resolved. */
+type FinishRequestSettings = (sketch: Sketch, resolvedChoice: SketchInput | undefined) => void
+
 export function readComposition(body: string, sketch: Sketch, widget: boolean = false): Composition {
+  return readCompositionWithStart(body, sketch, widget)
+}
+
+function readCompositionWithStart(body: string, sketch: Sketch, widget: boolean, finishSettings?: FinishRequestSettings): Composition {
   let comp = new Composition(sketch)
   // Its own list of inputs: a default adds one (defaultInput), and the sketch is read again for a widget.
   comp.sketch = withList(sketch, sketch.list)
@@ -2561,6 +2647,7 @@ export function readComposition(body: string, sketch: Sketch, widget: boolean = 
     let found = parsed['answers']
     if (found !== null && found !== undefined) { answers = found as Record<string, Object> }
   } catch (_e) {
+    if (finishSettings !== undefined) { finishSettings(sketch, undefined) }
     comp.unbound.push('no answer from Jev')
     return comp
   }
@@ -2570,7 +2657,11 @@ export function readComposition(body: string, sketch: Sketch, widget: boolean = 
   let served: string[] = []
   for (let i = 0; i < sketch.ready.length; i++) {
     let kind = answerOf(answers, 'ready.' + i.toString(), READY_KINDS, comp.answers, READY_ABOVE)
-    let own = answerOf(answers, 'whose.' + i.toString(), ['own'], comp.answers, OWN_RECORDS_ABOVE) === 'own'
+    let whoseKey = 'whose.' + i.toString()
+    let abstained = answerAbstained(answers[whoseKey])
+    let own = !abstained && answerOf(answers, whoseKey, ['own'], comp.answers, OWN_RECORDS_ABOVE) === 'own'
+    // All ready kinds supply content. Leave the need open if the selector explicitly could not decide whose data it is.
+    if (abstained) { comp.answers.push(whoseKey + '=abstained'); kind = '' }
     // Which section a ready need went to, and how sure Jev was of each: the pick is otherwise visible only as its result.
     console.info('VERA-COMPOSE ready.' + i.toString() + ' "' + sketch.ready[i] + '" -> ' + (kind.length > 0 ? kind : 'none') + ' ' +
       JSON.stringify(answers['ready.' + i.toString()] ?? null).substring(0, 400))
@@ -2588,7 +2679,11 @@ export function readComposition(body: string, sketch: Sketch, widget: boolean = 
       if (customEnabled) { comp.custom.push(sketch.ready[i]) } else { comp.unbound.push('no section for: ' + sketch.ready[i]) }
     }
   }
-  if (comp.blocks.length > 0) { comp.realData = answerOf(answers, 'real_data', ['true'], comp.answers, REAL_DATA_ABOVE) === 'true' }
+  let realDataAbstained = comp.blocks.length > 0 && answerAbstained(answers['real_data'])
+  if (comp.blocks.length > 0) {
+    if (realDataAbstained) { comp.answers.push('real_data=abstained') }
+    else { comp.realData = answerOf(answers, 'real_data', ['true'], comp.answers, REAL_DATA_ABOVE) === 'true' }
+  }
   readLive(comp, answers)
 
   for (let input of sketch.inputs) {
@@ -2599,6 +2694,41 @@ export function readComposition(body: string, sketch: Sketch, widget: boolean = 
       (allowed.length === 1 ? allowed[0] : answerOf(answers, 'widget.' + input.id, allowed, comp.answers))
     comp.widgets.set(input.id, picked.length > 0 ? picked : allowed[0])
   }
+
+  let unitKey = ''
+  let keepUnit = false
+  let resolvedChoice: SketchInput | undefined
+  if (sketch.hasCountdown) {
+    let sources: string[] = []
+    lengthSources(sketch).forEach((_d: string, key: string) => { sources.push(key) })
+    comp.countdownFrom = answerOf(answers, 'countdown.length', sources, comp.answers)
+    unitKey = 'unit.' + comp.countdownFrom
+    let abstained = answerAbstained(answers[unitKey])
+    comp.countdownUnit = lengthUnitOf(sketch, comp.countdownFrom, abstained)
+    keepUnit = abstained && isTime(comp.countdownUnit)
+    if (keepUnit) {
+      let at = sketch.inputs.findIndex((i: SketchInput): boolean =>
+        i.id === comp.countdownFrom && i.kind === 'choice' && i.measure !== comp.countdownUnit)
+      if (at >= 0) {
+        let input = sketch.inputs[at]
+        // Keep the sketch the selector saw for checking its replies; the composition uses the resolved measure.
+        let resolved = new SketchInput()
+        resolved.id = input.id
+        resolved.label = input.label
+        resolved.kind = input.kind
+        resolved.min = input.min
+        resolved.max = input.max
+        resolved.value = input.value
+        resolved.unit = input.unit
+        resolved.measure = comp.countdownUnit
+        resolved.options = input.options
+        resolved.setting = input.setting
+        resolvedChoice = resolved
+        comp.sketch.inputs[at] = resolved
+      }
+    }
+  }
+  if (finishSettings !== undefined) { finishSettings(comp.sketch, resolvedChoice) }
 
   // Values nothing could work out, with why: refused, or left out at the end when the sketch added them.
   let failed: Map<string, string> = new Map<string, string>()
@@ -2618,7 +2748,7 @@ export function readComposition(body: string, sketch: Sketch, widget: boolean = 
     }
     if (keys.length === 0 || keys.length >= MAX_CRITERIA) {
       let why = keys.length === 0 ? 'nothing to work it out from' : 'too many ways to work it out'
-      let fault = useWritten(comp, answers, i, binding)
+      let fault = useWritten(comp, answers, i, binding, resolvedChoice)
       if (fault.length > 0) { failed.set(v.id, why + '; ' + fault) }
       comp.bindings.set(v.id, binding)
       continue
@@ -2627,10 +2757,14 @@ export function readComposition(body: string, sketch: Sketch, widget: boolean = 
     if (answerOf(answers, 'steps.' + v.id, ['more'], comp.answers, MORE_STEPS_ABOVE).length > 0) { picked = '' }
     if (picked.length > 0) {
       let parts = picked.split(':')
-      binding.formula = parts[0]
-      binding.a = parts[1]
-      binding.b = parts[2]
-      binding.scale = timeScale(sketch, i, binding, v.format)
+      // The selector saw the original measure; a formula reading the resolved choice may no longer fit.
+      if (resolvedChoice === undefined || (parts[1] !== resolvedChoice.id && parts[2] !== resolvedChoice.id) ||
+          expressionsFor(comp.sketch, i).has(picked)) {
+        binding.formula = parts[0]
+        binding.a = parts[1]
+        binding.b = parts[2]
+        binding.scale = timeScale(comp.sketch, i, binding, v.format)
+      }
     }
     let formula = FORMULAS.find((f: Formula): boolean => f.id === binding.formula)
     let why = ''
@@ -2643,32 +2777,28 @@ export function readComposition(body: string, sketch: Sketch, widget: boolean = 
       if (stray.length > 0) { why = 'uses ' + stray + ', which no fixed number holds' }
     }
     if (why.length > 0) {
-      let fault = useWritten(comp, answers, i, binding)
+      let fault = useWritten(comp, answers, i, binding, resolvedChoice)
       if (fault.length > 0) { failed.set(v.id, why + '; ' + fault) }
     } else if (writtenSaysMore(v, binding.formula)) {
       // The plan's own formula bounds or rounds what the vocabulary's cannot ("max(0, a - b)" is not
       // "subtract"): it wins when it holds up. When it does not, the vocabulary's stays, unchanged.
-      useWritten(comp, answers, i, binding)
+      useWritten(comp, answers, i, binding, resolvedChoice)
     }
     comp.bindings.set(v.id, binding)
   }
 
   if (sketch.hasCountdown) {
-    let sources: string[] = []
-    lengthSources(sketch).forEach((_d: string, key: string) => { sources.push(key) })
-    comp.countdownFrom = answerOf(answers, 'countdown.length', sources, comp.answers)
     let unclear = comp.countdownFrom.length === 0 ||
       dependsOn(comp, comp.countdownFrom).some((d: string): boolean => CLOCK_OPERANDS.indexOf(d) >= 0)
     if (!unclear) {
-      // A worked-out value's unit is its format; an input's or a constant's is Jev's reading of its labels.
-      comp.countdownUnit = lengthUnitOf(sketch, comp.countdownFrom)
-      // Hours are the plan's own unit, written in words: no question is asked of them (they are not seconds or minutes).
-      if (comp.countdownUnit !== 'hours' && answers['unit.' + comp.countdownFrom] !== undefined) {
-        comp.countdownUnit = answerOf(answers, 'unit.' + comp.countdownFrom, ['seconds', 'minutes'], comp.answers, UNIT_ABOVE)
+      // Without a time unit settled by the plan or the labels on abstention, read the selector's pick or fall back by size.
+      // Hours are never put to a vote.
+      if (comp.countdownUnit !== 'hours' && answers[unitKey] !== undefined && !keepUnit) {
+        comp.countdownUnit = answerOf(answers, unitKey, ['seconds', 'minutes'], comp.answers, UNIT_ABOVE)
         if (comp.countdownUnit.length === 0) {
           // Not a length of time at all -- a tea timer once ran from its choice's position, 0 to 2 -- is not used for one.
           // A time Jev is only unsure of the unit of is read by its size: past two hours' worth of minutes is seconds.
-          unclear = answerOf(answers, 'unit.' + comp.countdownFrom, ['neither'], [], UNIT_ABOVE) === 'neither'
+          unclear = answerOf(answers, unitKey, ['neither'], [], UNIT_ABOVE) === 'neither'
           if (!unclear) {
             let start = startingNumber(comp.sketch, comp.countdownFrom)
             comp.countdownUnit = isFinite(start) && start > 120 ? 'seconds' : 'minutes'
@@ -2759,6 +2889,10 @@ export function readComposition(body: string, sketch: Sketch, widget: boolean = 
 
   chooseSections(comp, answers)
   readLogInCharts(comp)
+  // An abstention requires grounding only for ready sections that still need generated content. Readers use the log instead.
+  if (realDataAbstained) {
+    comp.realData = comp.blocks.some((k: string): boolean => READY_KINDS.indexOf(k) >= 0)
+  }
 
   // An item of "other" may still be something a part does; only Jev's confident "this part" covers it.
   let partIds: string[] = []
@@ -3073,13 +3207,21 @@ const DEADLINE_ABOVE: number = 0.4
  * Binds value number `index` to the sketch's written formula, or says why not. The worked example is run
  * through the values before it as they are bound, so a mistake earlier in the chain fails here too.
  */
-function useWritten(comp: Composition, answers: Record<string, Object>, index: number, binding: Binding): string {
+function useWritten(comp: Composition, answers: Record<string, Object>, index: number, binding: Binding,
+                    resolvedChoice: SketchInput | undefined): string {
   let sketch = comp.sketch
   let v = sketch.values[index]
   if (v.formula.length === 0) { return 'no written formula' }
   let parsed = parseFormula(v.formula, formulaNames(sketch, index))
   if (parsed.node === null) { return 'its written formula ' + parsed.error }
   if (Number.isNaN(v.result)) { return 'its written formula has no worked example' }
+  let operands: Operand[] | undefined
+  if (resolvedChoice !== undefined && parsed.reads.indexOf(resolvedChoice.id) >= 0) {
+    operands = operandList(sketch, index)
+    if (writtenUnitConflict(parsed.node, operands, resolvedChoice.id)) {
+      return 'its written formula uses incompatible units after resolving ' + resolvedChoice.label
+    }
+  }
   let env = exampleNumbers(comp, index)
   let got = evalFormula(parsed.node, env)
   if (Number.isNaN(got)) {
@@ -3097,7 +3239,7 @@ function useWritten(comp: Composition, answers: Record<string, Object>, index: n
   binding.reads = parsed.reads
   // As for the vocabulary's formulas: seconds shown as minutes are divided, not read as minutes. An egg timer's
   // "time left", format minutes, was written as the countdown's remaining seconds and read 6:00:00 for 6 minutes.
-  let m = writtenMeasure(parsed.node, operandList(sketch, index))
+  let m = writtenMeasure(parsed.node, operands ?? operandList(sketch, index))
   binding.scale = m === 'seconds' && v.format === 'minutes' ? ' / 60' : (m === 'minutes' && v.format === 'seconds' ? ' * 60' : '')
   comp.answers.push('written.' + v.id + ': ' + v.formula)
   return ''
@@ -4832,7 +4974,7 @@ export type PlanReview = (sketch: Sketch) => Promise<string>
  */
 export async function composeFromSketch(result: ComposeResult, prompt: string, sketch: Sketch, askChoices: JevAsk,
     widget: boolean = false, pre: Record<string, Object> | null = null, settled: string[] = [],
-    cancellation?: OperationCancellation): Promise<ComposeResult> {
+    cancellation?: OperationCancellation, finishSettings?: FinishRequestSettings): Promise<ComposeResult> {
   throwIfCancelled(cancellation)
   result.parsed = sketch
   let started = Date.now()
@@ -4857,9 +4999,13 @@ export async function composeFromSketch(result: ComposeResult, prompt: string, s
     throwIfCancelled(cancellation)
   }
   result.jevMs += Date.now() - started
-  if (body.length === 0) { result.note = 'Jev did not answer twice'; return result }
+  if (body.length === 0) {
+    if (finishSettings !== undefined) { finishSettings(sketch, undefined) }
+    result.note = 'Jev did not answer twice'
+    return result
+  }
   if (pre !== null) { body = withAnswers(body, pre!) }
-  let comp = readComposition(body, sketch, widget)
+  let comp = readCompositionWithStart(body, sketch, widget, finishSettings)
   result.answers = comp.answers
   if (comp.unbound.length > 0) {
     result.note = 'unbound: ' + comp.unbound.join('; ')

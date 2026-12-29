@@ -13,7 +13,7 @@
 
 import { OperationCancellation, throwIfCancelled } from '../OperationCancellation'
 import { Composition, SketchInput, SketchValue, READY_KINDS, JevAsk, LIST_SECTIONS, hasClock, canReplaceList, replaceList,
-  isScene } from '../VeraCompose'
+  isScene, answerAbstained } from '../VeraCompose'
 import { fragments, vetoes, FragmentSpec, VetoSpec, LIVE_KIND } from '../VeraTemplates'
 
 /** Sections a need that nothing else does may be given: the plan's ready kinds, and the two that do phone work no effect does. */
@@ -93,8 +93,10 @@ export class AlignedNeed {
   /** The section Jev named, '' for none or for less than ALIGN_ABOVE. */
   kind: string = ''
   p: number = 0
-  /** A section Jev named for a need about the person's own records that writes content of its own: not taken. */
+  /** A section that writes its own content, refused because the data is the person's own or its ownership is undecided. */
   rejected: string = ''
+  /** Whether the selector explicitly abstained on ownership for the refused section. */
+  whoseAbstained: boolean = false
 }
 
 export class AlignResult {
@@ -104,7 +106,7 @@ export class AlignResult {
   added: string[] = []
   /** The needs now done by those sections: no longer for the model to write. */
   taken: string[] = []
-  /** Whether Jev says the added sections' content has to come from a search. */
+  /** Whether generated content in the added sections has to come from a search. */
   realData: boolean = false
   /** How many needs the second question, about readers of the sections the first chose, found a section for. */
   readers: number = 0
@@ -214,17 +216,22 @@ export function readAlignment(body: string, needs: string[], result: AlignResult
       aligned.p = typeof a['confidence'] === 'number' ? a['confidence'] as number : 1
       if (kinds.indexOf(choice) >= 0 && aligned.p >= ALIGN_ABOVE) { aligned.kind = choice }
     }
-    let own = ownProbability(answerOf(answers, 'whose.' + i.toString())) >= WHOSE_OWN_ABOVE
-    if (own && aligned.kind.length > 0 && isContentKind(aligned.kind)) {
-      aligned.rejected = aligned.kind
-      aligned.kind = ''
+    if (aligned.kind.length > 0 && isContentKind(aligned.kind)) {
+      let whose = answerOf(answers, 'whose.' + i.toString())
+      let abstained = answerAbstained(whose)
+      if (abstained || ownProbability(whose) >= WHOSE_OWN_ABOVE) {
+        aligned.rejected = aligned.kind
+        aligned.whoseAbstained = abstained
+        aligned.kind = ''
+      }
     }
     result.asked.push(aligned)
   }
   let real = answerOf(answers, 'real_data')
   if (real !== null) {
     let p = typeof real['confidence'] === 'number' ? real['confidence'] as number : 1
-    result.realData = real['choice'] === 'true' && p >= REAL_DATA_ABOVE
+    // Without a decision, ground sections that generate content; input sections and readers need no search.
+    result.realData = answerAbstained(real) || (real['choice'] === 'true' && p >= REAL_DATA_ABOVE)
   }
 }
 
@@ -256,7 +263,7 @@ export function applyAlignment(comp: Composition, result: AlignResult): void {
     comp.customReads = []
   }
   // Only a section with content of its own is filled from a search.
-  if (result.realData && result.added.some((k: string): boolean => OWN_CONTENT_KINDS.indexOf(k) < 0 && !isReader(k))) { comp.realData = true }
+  if (result.realData && result.added.some((k: string): boolean => isContentKind(k))) { comp.realData = true }
 }
 
 /** What the sections on the screen publish, as "name:type". */
@@ -350,7 +357,10 @@ export async function alignLeftovers(comp: Composition, prompt: string, askJev: 
     result.note = '; align: Jev did not answer'
     return result
   }
-  result.note = '; align: ' + result.asked.map((a: AlignedNeed): string => a.kind.length > 0 ? a.kind + '@' + a.p.toFixed(2) : (a.rejected.length > 0 ? 'none(own, not ' + a.rejected + ')' : 'none')).join(', ') +
-    (result.added.length > 0 ? ' -> sections ' + result.added.join('+') : '')
+  result.note = '; align: ' + result.asked.map((a: AlignedNeed): string => {
+    if (a.kind.length > 0) { return a.kind + '@' + a.p.toFixed(2) }
+    if (a.rejected.length === 0) { return 'none' }
+    return 'none(' + (a.whoseAbstained ? 'whose abstained' : 'own') + ', not ' + a.rejected + ')'
+  }).join(', ') + (result.added.length > 0 ? ' -> sections ' + result.added.join('+') : '')
   return result
 }
