@@ -4,6 +4,7 @@ const {parentPort} = require('node:worker_threads')
 const {performance} = require('node:perf_hooks')
 const {loadVera} = require('../vera-harness/source-loader')
 const {compileVeraSource} = loadVera('VeraCompiler')
+const {formActionsOf} = loadVera('VeraFormPragmas')
 const {VirtualMachine, deserializeVbc2, NULL_VALUE, VeraNumberValue, VeraStringValue, VeraBooleanValue,
   VeraObjectValue, VeraArrayValue, RuntimeTrap} = loadVera('VeraInterpreter')
 const {UiHostEnvironment, decodeVeraUi, formatVeraNumber, formatVeraClock, unitAfter} = loadVera('VeraUi')
@@ -309,17 +310,6 @@ function checkViewBudget(view) {
     }
   }
   visit(view, 0)
-}
-
-// A source pragma on the handler declaration keeps the native view unchanged.
-function formActionsOf(source) {
-  if (!source.includes('//@form ')) return
-  const actions = new Map()
-  // Match other comments and entire Vera strings too, so neither can supply a pragma.
-  for (const [, mode, action] of source.matchAll(/"(?:[^"\\]|\\[\s\S])*"|\/\/@form (independent|reset)[ \t]*\r?\n[ \t]*function[ \t]+([a-zA-Z_]\w*)[ \t]*\(|\/\/[^\n]*/g)) {
-    if (action) actions.set(action, mode)
-  }
-  if (actions.size) return actions
 }
 
 function markFormAction(node) {

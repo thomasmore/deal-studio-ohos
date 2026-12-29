@@ -257,7 +257,21 @@ const request = (prompt, widget = false) => Object.assign(new AgentRequest(), {p
       const request = Object.assign(new CustomRequest(), {needs: ['a counter', 'a photo'], prompt: 'p', compose: s => c.assembleProgram(comp, [], s)})
       const body = JSON.parse(verifyRequest(request, good))
       assert.deepEqual(Object.keys(body.questions), ['does.0', 'does.1'])
-      assert.match(body.state, /c_bump/)
+      const codeHeader = 'The section, as code:\n'
+      assert.ok(body.state.endsWith(codeHeader + good), 'code without form directives must be unchanged')
+
+      // Jev sees the handlers and the controls that call them, but not browser form metadata.
+      const bump = 'function c_bump(state: AppState, value: number): AppState {\n  return {c_count: state.c_count + value};\n}'
+      const reset = 'function c_reset(state: AppState, value: number): AppState {\n  return {c_count: value};\n}'
+      const comment = '/* Form notes:\n//@form reset\n*/'
+      const view = 'sections.push(ui.Section("content", "", "", [' +
+        'ui.NumberField("default", "Type //@form independent here", 0, 0, 9, "c_bump"), ' +
+        'ui.Button("default", "Reset", "c_reset", 0, true)]));'
+      const annotated = section([comment, '//@form independent', bump, '//@form reset', reset].join('\n'), view)
+      const plain = section([comment, bump, reset].join('\n'), view)
+      const annotatedBody = JSON.parse(verifyRequest(request, annotated))
+      assert.deepEqual(Object.keys(annotatedBody.questions), ['does.0', 'does.1'])
+      assert.ok(annotatedBody.state.endsWith(codeHeader + plain), 'only standalone form directives on declarations should be removed')
       const said = (a, b) => JSON.stringify({answers: {'does.0': {probabilities: {yes: a, no: 1 - a}}, 'does.1': {probabilities: {yes: b, no: 1 - b}}}})
       assert.deepEqual(undone(request, said(0.9, 0.2)), ['a photo'])
       assert.deepEqual(undone(request, ''), [])
