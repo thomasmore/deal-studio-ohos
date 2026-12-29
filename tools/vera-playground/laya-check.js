@@ -1,11 +1,15 @@
 // E2E: shared app plan -> actual local Rust scorer -> diagnostic replies -> real VM preview.
 'use strict'
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),cp=require('node:child_process')
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),cp=require('node:child_process')
 const {once}=require('node:events')
 const {specification}=require('./local-selector')
+const {withTempDir}=require('../vera-harness/temp')
 async function main(){
  const spec=specification()
- const root=path.resolve(__dirname,'../..'),dir=fs.mkdtempSync(path.join(os.tmpdir(),'vera-laya-e2e-')),preload=path.join(dir,'providers.cjs')
+ const root=path.resolve(__dirname,'../..'),keep=process.argv.includes('--keep')
+ let stopServer
+ await withTempDir('vera-laya-e2e-',async dir=>{
+ const preload=path.join(dir,'providers.cjs')
  fs.writeFileSync(preload,`const fs=require('node:fs'); const {asPlan}=require(${JSON.stringify(path.join(root,'tools/vera-harness/needs-lib.js'))});
  const fixture=name=>fs.readFileSync(${JSON.stringify(path.join(root,'tools/vera-harness/compose/tip/'))}+name,'utf8');
  global.fetch=async(url,options)=>{
@@ -15,9 +19,15 @@ async function main(){
  }`)
  const boot=path.join(dir,'boot.cjs')
  fs.writeFileSync(boot,`const app=require(${JSON.stringify(path.join(__dirname,'server.js'))}).createPlayground({output:${JSON.stringify(dir)}});app.server.listen(0,'127.0.0.1',()=>console.log(app.server.address().port));process.on('SIGTERM',()=>{app.close();app.server.close()})`)
- const env={...process.env,HOME:dir,NODE_OPTIONS:'--require='+preload,ARKESTR_API_KEY:'fixture',TYPESAFE_API_KEY:'fixture',EXA_API_KEY:'',VERA_SELECTOR:'',VERA_WRITER:'deepseek',
+ const env={...process.env,HOME:dir,NODE_OPTIONS:'--require='+JSON.stringify(preload),ARKESTR_API_KEY:'fixture',TYPESAFE_API_KEY:'fixture',EXA_API_KEY:'',VERA_SELECTOR:'',VERA_WRITER:'deepseek',
    VERA_CODER_PROVIDER:'cloud',VERA_CODER_MODE:'production'}
- const child=cp.spawn(process.execPath,[boot],{cwd:root,env,stdio:['ignore','pipe','pipe']});const exited=once(child,'exit')
+ const child=cp.spawn(process.execPath,[boot],{cwd:root,env,stdio:['ignore','pipe','pipe']})
+ const exited=once(child,'close')
+ let stopping=false
+ stopServer=()=>{
+  if(!stopping&&child.exitCode===null&&child.signalCode===null){stopping=true;child.kill('SIGTERM')}
+  return exited
+ }
  const checks=[]
  let stderr = ''
  child.stderr.on('data', chunk => { stderr += chunk })
@@ -40,8 +50,10 @@ async function main(){
  assert.equal(new Set(checks.flatMap(check=>check.events.map(e=>e.timings.pid))).size,1)
  const files=['tools/vera-playground/local-selector.js','tools/vera-playground/laya-stream.js','tools/vera-playground/server.js','tools/vera-harness/agent-run.js']
  const sha=p=>require('node:crypto').createHash('sha256').update(fs.readFileSync(p)).digest('hex')
- fs.writeFileSync(path.join(dir,'report.json'),JSON.stringify({revision:cp.execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim(),command:process.argv,checks,sourceSha256:Object.fromEntries(files.map(p=>[p,sha(path.join(root,p))])),providerTransport:'fixture',localRunner:spec.id,qualityEvidence:false,passed:true},null,2))
- console.log(JSON.stringify({passed:true,report:path.join(dir,'report.json')}))
- }finally{child.kill('SIGTERM');await exited}
+ const reportFile=keep?path.join(dir,'report.json'):null
+ if(reportFile)fs.writeFileSync(reportFile,JSON.stringify({revision:cp.execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim(),command:process.argv,artifactRoot:keep?dir:null,checks,sourceSha256:Object.fromEntries(files.map(p=>[p,sha(path.join(root,p))])),providerTransport:'fixture',localRunner:spec.id,qualityEvidence:false,passed:true},null,2))
+ console.log(JSON.stringify({passed:true,report:reportFile}))
+ }finally{await stopServer()}
+ },{keep,onSignal:()=>stopServer?.()})
 }
 main().catch(e=>{console.error(e);process.exitCode=1})

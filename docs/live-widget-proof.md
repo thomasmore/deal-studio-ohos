@@ -395,7 +395,7 @@ What a program draws with now (one painter, `GfxPaint.paintGfx`, for the app's C
 Measured on the phone (`examples/widget-rich.vera` as a cover picture in a test project with a card): a sky in a gradient, a glowing moon, two lights
 added, a lit ball with its shadow and a glowing ring, edge to edge on the card, "0 taps" over the veil; a touch counted and played `pop`; the same in the
 widget screen at 2x2, 2x4 (the cover cut at the top and bottom) and 4x4, and in the app's full-screen run. Host checks: `gfx-check.js` (the functions,
-their checks, the SVG of each effect, the scale, the frame round trip, the example within 60 shapes; `proofs/widget-rich.svg`), `live-widget-check.js`
+their checks, the SVG of each effect, the scale, the frame round trip, the example within 60 shapes), `live-widget-check.js`
 (the cover in the frame, within the 8000-character budget, split from the tree with its Motion, one only, not in a row).
 
 ## Moving parts: what moves in life moves, about its own pivot
@@ -551,7 +551,7 @@ touch unseen. On the host the same answer is then served. Of the other runs, one
 One run failed: a depth error, then no answer from the model. The two brick walls (66 and 68 shapes) failed on other checks, without a repeat. The
 box of chocolates fitted as it was. Make widget now logs `attempt N failed: no answer` when the model sends nothing back
 (`AgentWidget.writeWidget`). Host checks: `gfx-check.js` (copies at their offsets, written once and painted every time, whole columns, the 400-copy
-trap, the app's limit counting copies, a forged frame not painted, the bubble wrap example within 60 shapes, `proofs/widget-bubbles.svg`),
+trap, the app's limit counting copies, a forged frame not painted, the bubble wrap example within 60 shapes),
 `live-widget-check.js` (the sheet in a small frame, a tap pops a bubble, the same sheet as 144 shapes refused with the gfx.repeat reason, a
 repeat that paints 807 refused), `widget-refine-check.js` (the prompt, the example's widget passes, a touch between bubbles is not the only one tried).
 

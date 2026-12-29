@@ -18,9 +18,9 @@ const vbc2File = path.join(__dirname, 'examples/legacy-stage-die.vbc2')
 const OLD = 'cb5249f'
 
 // 1. the old bytecode: from the old compiler when git has it, else the checked-in file
-let vbc2, origin
+let vbc2, origin, tmp
 try {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vera-old-'))
+  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vera-old-'))
   const tar = execFileSync('git', ['-C', repo, 'archive', OLD, 'entry/src/main/ets'], {maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore']})
   execFileSync('tar', ['-x', '-C', tmp], {input: tar})
   const oldRoot = path.join(tmp, 'entry/src/main/ets')
@@ -30,11 +30,14 @@ try {
     'const r=c.compileVeraSource(require("fs").readFileSync(0,"utf8"));process.stdout.write(r.vbc2!==undefined?r.vbc2:r)'
   vbc2 = execFileSync(process.execPath, ['-e', script], {input: source, env: {...process.env, VERA_SOURCE_ROOT: oldRoot}, maxBuffer: 1 << 26}).toString()
   origin = 'old compiler at ' + OLD
-  fs.rmSync(tmp, {recursive: true, force: true})
   if (!fs.existsSync(vbc2File)) fs.writeFileSync(vbc2File, vbc2)
 } catch (e) {
   if (!fs.existsSync(vbc2File)) throw e
   vbc2 = fs.readFileSync(vbc2File, 'utf8'); origin = 'checked-in vbc2 (git/old compiler unavailable: ' + String(e.message).split('\n')[0] + ')'
+} finally {
+  if (tmp) {
+    try { fs.rmSync(tmp, {recursive: true, force: true}) } catch (_) {}
+  }
 }
 assert.ok(vbc2.length > 0)
 

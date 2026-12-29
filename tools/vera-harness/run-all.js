@@ -11,10 +11,12 @@ const fs = require('node:fs')
 const path = require('node:path')
 const {spawn} = require('node:child_process')
 const manifest = require('./manifest')
+const {withTempDir} = require('./temp')
 
 const dir = __dirname
 const root = path.resolve(dir, '../..')
 const DEFAULT_TIMEOUT = 300000
+const POSIX = process.platform !== 'win32'
 
 function effectiveTimeout(entry, opts) {
   return opts.timeout != null ? opts.timeout : (entry.timeout || DEFAULT_TIMEOUT)
@@ -28,10 +30,11 @@ function usage() {
     '  --family=NAME      run one family (runtime, visual, widget, prompt, agent,',
     '                     composition, live, ui, compiler, other)',
     '  --filter=TEXT      run only checks whose file name contains TEXT',
-    '  --jobs=N           run up to N checks at once (default 1; temp files may collide)',
+    '  --jobs=N           run up to N checks at once (default 1)',
     '  --timeout=MS       per-check timeout (overrides manifest, default 300000)',
     '  --fail-fast        stop after the first failure',
     '  --json=PATH        write a JSON report',
+    '  --keep             keep the run and per-check temp directories',
     '  --verbose          print each check\'s full output',
     '  --help             show this message',
     '',
@@ -40,11 +43,12 @@ function usage() {
 }
 
 function parseArgs(argv) {
-  const opts = {family: null, filter: null, list: false, failFast: false, jobs: 1, timeout: null, json: null, verbose: false}
+  const opts = {family: null, filter: null, list: false, failFast: false, jobs: 1, timeout: null, json: null, keep: false, verbose: false}
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
     if (a === '--list') opts.list = true
     else if (a === '--fail-fast') opts.failFast = true
+    else if (a === '--keep') opts.keep = true
     else if (a === '--verbose') opts.verbose = true
     else if (a === '--help' || a === '-h') { usage(); process.exit(0) }
     else if (a.startsWith('--family=')) opts.family = a.slice('--family='.length)
@@ -94,25 +98,62 @@ function skipReason(entry) {
   return null
 }
 
-function runOne(entry, opts) {
+function signalTree(child, signal) {
+  if (POSIX && child.pid) {
+    try {
+      process.kill(-child.pid, signal)
+      return
+    } catch (error) {
+      if (error.code === 'ESRCH') return
+    }
+  }
+  try { child.kill(signal) } catch (_) {}
+}
+
+function runOne(entry, opts, runRoot, activeChildren) {
   return new Promise(resolve => {
     const started = Date.now()
+    const checkDir = fs.mkdtempSync(path.join(runRoot, entry.name.replace(/[^A-Za-z0-9._-]+/g, '_') + '-'))
+    const env = {
+      ...process.env,
+      TMPDIR: checkDir,
+      TMP: checkDir,
+      TEMP: checkDir,
+      VERA_REPORT_DIR: checkDir,
+      VERA_RUN_TRANSPILE_CACHE: path.join(runRoot, '.transpile-cache'),
+    }
     const child = spawn(process.execPath, [path.join(dir, entry.name), ...entry.args], {
       cwd: root,
-      env: {...process.env},
+      env,
       stdio: ['ignore', 'pipe', 'pipe'],
+      detached: POSIX,
     })
+    activeChildren.add(child)
     let out = ''
     let err = ''
     let timedOut = false
+    let settled = false
+    let graceTimer = null
     child.stdout.on('data', chunk => { out += chunk })
     child.stderr.on('data', chunk => { err += chunk })
     const timer = setTimeout(() => {
       timedOut = true
-      child.kill('SIGKILL')
+      signalTree(child, 'SIGTERM')
+      graceTimer = setTimeout(() => signalTree(child, 'SIGKILL'), 2000)
+      if (graceTimer.unref) graceTimer.unref()
     }, effectiveTimeout(entry, opts))
+    const cleanupCheckDir = () => {
+      if (opts.keep) return
+      try { fs.rmSync(checkDir, {recursive: true, force: true}) } catch (_) {}
+    }
     const done = (code, extra) => {
+      if (settled) return
+      settled = true
       clearTimeout(timer)
+      if (graceTimer) clearTimeout(graceTimer)
+      if (timedOut) signalTree(child, 'SIGKILL')
+      activeChildren.delete(child)
+      cleanupCheckDir()
       resolve({name: entry.name, family: entry.family, code, ms: Date.now() - started, out, err: extra || err})
     }
     child.on('close', code => done(timedOut ? 'timeout' : code))
@@ -153,52 +194,81 @@ async function main() {
   }
   console.log('running ' + entries.length + ' check(s), jobs=' + opts.jobs + ', timeout=' + (opts.timeout != null ? opts.timeout + 'ms (explicit)' : 'per-check (manifest or ' + DEFAULT_TIMEOUT + 'ms)'))
 
-  const results = []
-  let next = 0
-  let stopped = false
+  const activeChildren = new Set()
+  const stopChildren = () => {
+    for (const child of activeChildren) signalTree(child, 'SIGKILL')
+  }
+  process.once('SIGINT', stopChildren)
+  process.once('SIGTERM', stopChildren)
+  process.once('SIGHUP', stopChildren)
+  let report = null
+  try {
+    report = await withTempDir('vera-run-', async runRoot => {
+      fs.mkdirSync(path.join(runRoot, '.transpile-cache'), {mode: 0o700})
+      if (opts.keep) console.log('run directory: ' + runRoot)
+      const results = []
+      let next = 0
+      let stopped = false
 
-  async function worker() {
-    while (!stopped) {
-      const index = next++
-      if (index >= entries.length) return
-      const entry = entries[index]
-      const skip = skipReason(entry)
-      if (skip !== null) {
-        results.push({name: entry.name, family: entry.family, status: 'skipped', ms: 0, reason: skip})
-        console.log('SKIP ' + entry.name + ' (' + skip + ')')
-        continue
-      }
-      const result = await runOne(entry, opts)
-      const failed = result.code !== 0
-      results.push({
-        name: entry.name,
-        family: entry.family,
-        status: failed ? 'failed' : 'passed',
-        ms: result.ms,
-        exit: result.code,
-        output: failed ? tail(result.out, 40) : '',
-        error: failed ? tail(result.err, 40) : '',
-      })
-      if (failed) {
-        console.log('FAIL ' + entry.name + ' (' + result.ms + 'ms, exit ' + result.code + ')')
-        if (opts.verbose) {
-          if (result.out.trim()) console.log(result.out.trimEnd())
-          if (result.err.trim()) console.log(result.err.trimEnd())
-        } else {
-          const hint = failureHint(result)
-          if (hint) console.log('     ' + hint.replace(/\n/g, '\n     '))
+      async function worker() {
+        while (!stopped) {
+          const index = next++
+          if (index >= entries.length) return
+          const entry = entries[index]
+          const skip = skipReason(entry)
+          if (skip !== null) {
+            results.push({name: entry.name, family: entry.family, status: 'skipped', ms: 0, reason: skip})
+            console.log('SKIP ' + entry.name + ' (' + skip + ')')
+            continue
+          }
+          const result = await runOne(entry, opts, runRoot, activeChildren)
+          const failed = result.code !== 0
+          results.push({
+            name: entry.name,
+            family: entry.family,
+            status: failed ? 'failed' : 'passed',
+            ms: result.ms,
+            exit: result.code,
+            output: failed ? tail(result.out, 40) : '',
+            error: failed ? tail(result.err, 40) : '',
+          })
+          if (failed) {
+            console.log('FAIL ' + entry.name + ' (' + result.ms + 'ms, exit ' + result.code + ')')
+            if (opts.verbose) {
+              if (result.out.trim()) console.log(result.out.trimEnd())
+              if (result.err.trim()) console.log(result.err.trimEnd())
+            } else {
+              const hint = failureHint(result)
+              if (hint) console.log('     ' + hint.replace(/\n/g, '\n     '))
+            }
+            if (opts.failFast) stopped = true
+          } else {
+            console.log('PASS ' + entry.name + ' (' + result.ms + 'ms)')
+          }
         }
-        if (opts.failFast) stopped = true
-      } else {
-        console.log('PASS ' + entry.name + ' (' + result.ms + 'ms)')
       }
-    }
+
+      const workers = []
+      for (let i = 0; i < Math.min(opts.jobs, entries.length); i++) workers.push(worker())
+      try {
+        await Promise.all(workers)
+      } catch (error) {
+        // A worker can fail before spawning its check (for example, on ENOSPC).
+        // Drain the other workers before withTempDir removes their scratch.
+        stopped = true
+        stopChildren()
+        await Promise.allSettled(workers)
+        throw error
+      }
+      return results
+    }, {keep: opts.keep})
+  } finally {
+    process.removeListener('SIGINT', stopChildren)
+    process.removeListener('SIGTERM', stopChildren)
+    process.removeListener('SIGHUP', stopChildren)
   }
 
-  const workers = []
-  for (let i = 0; i < Math.min(opts.jobs, entries.length); i++) workers.push(worker())
-  await Promise.all(workers)
-
+  const results = report
   const passed = results.filter(result => result.status === 'passed').length
   const failed = results.filter(result => result.status === 'failed').length
   const skipped = results.filter(result => result.status === 'skipped').length

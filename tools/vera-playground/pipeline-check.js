@@ -3,14 +3,16 @@
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
-const os = require('node:os')
 const cp = require('node:child_process')
 const {once} = require('node:events')
 const {specification} = require('./local-selector')
+const {withTempDir} = require('../vera-harness/temp')
 async function main() {
   const root = path.resolve(__dirname, '../..')
   const spec = specification()
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vera-playground-pipeline-'))
+  const keep = process.argv.includes('--keep')
+  let stopServer
+  await withTempDir('vera-playground-pipeline-', async dir => {
   const preload = path.join(dir, 'providers.cjs')
   const scenarioFile = path.join(dir, 'scenario.json')
   fs.writeFileSync(scenarioFile, '{}')
@@ -93,9 +95,17 @@ global.fetch = async (url, options) => {
   };
   const app = require(${JSON.stringify(path.join(__dirname, 'server.js'))}).createPlayground({output:${JSON.stringify(dir)}}); app.server.listen(0, '127.0.0.1', () => console.log(app.server.address().port)); process.on('SIGTERM',()=>{app.close();app.server.close()})`)
   const env = Object.fromEntries(['PATH', 'TMPDIR', 'VERA_TYPESCRIPT_PATH', 'VERA_LAYA_CLI', 'VERA_LAYA_MANIFEST'].filter(name => process.env[name]).map(name => [name, process.env[name]]))
-  Object.assign(env, {HOME: dir, DEEPSEEK_API_KEY: 'fixture-offline', TYPESAFE_API_KEY: 'fixture-offline', NODE_OPTIONS: '--require=' + preload})
+  Object.assign(env, {HOME: dir, DEEPSEEK_API_KEY: 'fixture-offline', TYPESAFE_API_KEY: 'fixture-offline', NODE_OPTIONS: '--require=' + JSON.stringify(preload)})
   const child = cp.spawn(process.execPath, [boot], {cwd: root, env, stdio: ['ignore', 'pipe', 'pipe']})
-  const exited = once(child, 'exit')
+  const exited = once(child, 'close')
+  let stopping = false
+  stopServer = () => {
+    if (!stopping && child.exitCode === null && child.signalCode === null) {
+      stopping = true
+      child.kill('SIGTERM')
+    }
+    return exited
+  }
   let startupError = ''
   child.stderr.on('data', chunk => { startupError += chunk })
   try {
@@ -299,7 +309,7 @@ global.fetch = async (url, options) => {
     assert.equal((await fetch(base+'/api/run',{method:'POST',headers:{'Content-Type':'application/json','X-Playground-Token':initial.token},body:JSON.stringify({prompt})})).status,202)
     for(let i=0;i<100&&!fs.existsSync(path.join(dir,'held-child.pid'));i++) await new Promise(r=>setTimeout(r,100))
     const heldPid=Number(fs.readFileSync(path.join(dir,'held-child.pid'),'utf8'))
-    child.kill('SIGTERM');await exited
+    await stopServer()
     let terminated=false
     for(let i=0;i<100;i++){try{process.kill(heldPid,0)}catch(error){if(error.code==='ESRCH'){terminated=true;break}}await new Promise(r=>setTimeout(r,20))}
     assert.equal(terminated,true,'server shutdown must terminate its active host child')
@@ -325,11 +335,13 @@ global.fetch = async (url, options) => {
     }
     const report = {revision: cp.execFileSync('git', ['rev-parse', 'HEAD'], {encoding: 'utf8'}).trim(), command: 'node tools/vera-playground/pipeline-check.js',
       inputs: ['recorded tip plan and Jev answers', 'isolated DeepSeek and TypeSafe', spec.id, 'exact multiline prompt'],
-      expected: 'One shared plan and two SVG previews per successful pair. Rust reuses its worker and restarts after exit. Complete warm replies count toward timing. Exact replay provenance survives. Operational replay failures stop Auto. Planning failures stay within each label. An explicit Laya Q6/Q4 profile is unavailable.', observed: completed, compared: compared.summary, scenarios, isolatedLabels, wrongProfile, status: 'pass',
+      expected: 'One shared plan and two SVG previews per successful pair. Rust reuses its worker and restarts after exit. Complete warm replies count toward timing. Exact replay provenance survives. Operational replay failures stop Auto. Planning failures stay within each label. An explicit Laya Q6/Q4 profile is unavailable.', observed: completed, compared: compared.summary, scenarios, isolatedLabels, wrongProfile, status: 'pass', artifactRoot: keep ? dir : null,
       scopedStatus: cp.execFileSync('git', ['status', '--porcelain', '--', 'tools/vera-playground', 'tools/vera-harness/agent-run.js'], {encoding: 'utf8'}),
       sourceHashes: Object.fromEntries(['server.js','check.js','pipeline-check.js','laya-stream.js','local-selector.js','selector-comparison.js','public/app.js','public/index.html','public/style.css','README.md','../vera-harness/agent-run.js'].map(file => [file, require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(__dirname, file))).digest('hex')]))}
-    fs.writeFileSync(path.join(dir, 'report.json'), JSON.stringify(report, null, 2))
-    console.log(JSON.stringify({status: 'pass', artifact: path.join(dir, 'report.json')}))
-  } finally { if(child.exitCode===null&&!child.signalCode) child.kill(); await exited }
+    const reportFile = keep ? path.join(dir, 'report.json') : null
+    if (reportFile) fs.writeFileSync(reportFile, JSON.stringify(report, null, 2))
+    console.log(JSON.stringify({status: 'pass', artifact: reportFile}))
+  } finally { await stopServer() }
+  }, {keep, onSignal: () => stopServer?.()})
 }
 main().catch(error => { console.error(error); process.exitCode = 1 })

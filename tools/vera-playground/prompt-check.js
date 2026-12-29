@@ -2,13 +2,14 @@
 'use strict'
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
-const os = require('node:os')
 const path = require('node:path')
 const cp = require('node:child_process')
 const crypto = require('node:crypto')
 const {createPlayground} = require('./server')
+const {withTempDir} = require('../vera-harness/temp')
 async function main() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vera-fresh-prompts-'))
+  const keep = process.argv.includes('--keep')
+  await withTempDir('vera-fresh-prompts-', async dir => {
   const nativeFetch = global.fetch
   const modes = {VERA_SELECTOR: '', VERA_WRITER: 'deepseek', VERA_DEVAGENT_MODEL: 'cortex-light',
     VERA_CODER_PROVIDER: 'cloud', VERA_CODER_MODE: 'production'}
@@ -314,11 +315,12 @@ async function main() {
     const report={revision:cp.execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),command:'node tools/vera-playground/prompt-check.js',
       inputs:'isolated DeepSeek and DevAgent candidates, novelty checks, HTTP 401/403/404/429/503 and transport failures, persisted generated-but-unrun history, duplicates in English/Russian/Chinese, Auto, Stop, heartbeat cancellation, Cortex selector',
       expected:'fresh generation on each request/iteration, semantic duplicate rejection, retries without terminal cap for temporary failures, no retry after prompt or novelty HTTP 401/403/404 in Random or Auto, one shared plan per pair, no calls after Stop or on load, no local path on Cortex cancellation, Cortex Random prompt names Generate program, saved Cortex runs retain their writer after a restart',
-      observed:{status:'pass',providerCalls:requests.length+failureCalls.DeepSeek+failureCalls.DevAgent,devAgentCalls:failureCalls.DevAgent,plans,pairs,cancelled:true,cortexCancellation:true,persistedWriter:savedRun.writer},artifactRoot:dir,
+      observed:{status:'pass',providerCalls:requests.length+failureCalls.DeepSeek+failureCalls.DevAgent,devAgentCalls:failureCalls.DevAgent,plans,pairs,cancelled:true,cortexCancellation:true,persistedWriter:savedRun.writer},artifactRoot:keep?dir:null,
       scopedStatus:cp.execFileSync('git',['status','--porcelain','--','tools/vera-playground','tools/vera-harness/agent-run.js'],{encoding:'utf8'}),
       sourceHashes:Object.fromEntries(['server.js','public/app.js','public/index.html','public/style.css','README.md','check.js','pipeline-check.js','prompt-check.js','../vera-harness/agent-run.js'].map(file=>[file,crypto.createHash('sha256').update(fs.readFileSync(path.join(__dirname,file))).digest('hex')]))}
-    fs.writeFileSync(path.join(dir,'report.json'),JSON.stringify(report,null,2))
-    console.log(JSON.stringify({status:'pass',artifact:path.join(dir,'report.json')}))
+    const reportFile=keep?path.join(dir,'report.json'):null
+    if(reportFile)fs.writeFileSync(reportFile,JSON.stringify(report,null,2))
+    console.log(JSON.stringify({status:'pass',artifact:reportFile}))
   } finally {
     try { if(client)await client.close() }
     finally {
@@ -329,5 +331,6 @@ async function main() {
       }
     }
   }
+  }, {keep})
 }
 main().catch(error=>{console.error(error);process.exitCode=1})

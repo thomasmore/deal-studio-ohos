@@ -216,6 +216,18 @@ function codeWriterConfiguration(env) {
   return {writer: {provider: 'local', model}}
 }
 
+function atomicWrite(file, text, mode) {
+  const temporary = file + '.tmp'
+  try {
+    if (mode === undefined) fs.writeFileSync(temporary, text)
+    else fs.writeFileSync(temporary, text, {mode})
+    fs.renameSync(temporary, file)
+  } catch (error) {
+    try { fs.unlinkSync(temporary) } catch (_) {}
+    throw error
+  }
+}
+
 function createPlayground(options = {}) {
   const mode = readHostEnv(modeNames, false)
   let modeReadError
@@ -277,8 +289,7 @@ function createPlayground(options = {}) {
   const history = []
   const save = row => {
     const file = path.join(output, row.id, 'comparison.json')
-    fs.writeFileSync(file + '.tmp', JSON.stringify(row, null, 2))
-    fs.renameSync(file + '.tmp', file)
+    atomicWrite(file, JSON.stringify(row, null, 2))
   }
   const generationDir = path.join(output, 'prompt-generations')
   fs.mkdirSync(generationDir,{recursive:true,mode:0o700})
@@ -302,7 +313,7 @@ function createPlayground(options = {}) {
         const record=JSON.parse(fs.readFileSync(path.join(generationDir,file),'utf8'))
         if (['generating','verifying','retrying'].includes(record.status)) {
           Object.assign(record,{status:'interrupted',error:'The previous prompt request stopped.'})
-          fs.writeFileSync(path.join(generationDir,file+'.tmp'),JSON.stringify(record,null,2),{mode:0o600});fs.renameSync(path.join(generationDir,file+'.tmp'),path.join(generationDir,file))
+          atomicWrite(path.join(generationDir,file),JSON.stringify(record,null,2),0o600)
         }
         generations.set(record.id,record)
       } catch (_) { generationHistoryError = true }
@@ -314,7 +325,7 @@ function createPlayground(options = {}) {
   const generationSummary = record => { if(!record)return null; const {attempts,...summary}=record;return summary }
   const saveGeneration = record => {
     const file=path.join(generationDir,record.id+'.json')
-    fs.writeFileSync(file+'.tmp',JSON.stringify(record,null,2),{mode:0o600});fs.renameSync(file+'.tmp',file)
+    atomicWrite(file,JSON.stringify(record,null,2),0o600)
     generations.set(record.id,record)
     const row=record.mode==='auto'?history.find(row=>row.promptGeneration?.id===record.id):null
     if(row){row.promptGeneration=generationSummary(record);save(row)}

@@ -5,8 +5,8 @@
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
-const os = require('node:os')
 const cp = require('node:child_process')
+const {reportPath, writeReport} = require('./temp')
 async function main() {
 const args=process.argv.slice(2), runtimeFlags=['--capture-runtime-traces','--compare-runtime-traces']
 const runtimeMode=args.some(arg=>runtimeFlags.includes(arg))
@@ -25,8 +25,10 @@ new Function('require','module','exports',fs.readFileSync(require.resolve('./pre
 const {createPreview,effectRequest}=fixture.exports
 const trace = loadSource(path.join(sourceRoot,'runtime/trace/StageTrace.ets')), {StageTrace} = trace
 const C = loadVera('VeraCompiler'), V = loadVera('VeraInterpreter'), U = loadVera('VeraUi')
-const output = path.resolve(runtimeMode?path.join(os.tmpdir(),'vera-visual-verification.json'):process.argv[2] || path.join(os.tmpdir(),'vera-visual-verification.json'))
+const positional = args.filter(arg => !arg.startsWith('--'))
+const output = reportPath('vera-visual-verification.json', runtimeMode ? null : positional[0])
 const baseline = !runtimeMode&&process.argv.includes('--capture-baseline')
+if (baseline && !output) throw Error('visual-check.js --capture-baseline requires an output path or VERA_REPORT_DIR')
 const runtimeScenarios=[], runtimeNames=new Map([
  ['native fields: rapid input waits 400ms after latest, commits once without keystroke traces','field/debounce-400ms'],
  ['native fields: actual submit completes composition with "你好" and no final onChange','field/ime-submit-final'],
@@ -2348,9 +2350,9 @@ const f=await fieldProbe(), {probe,first}=f
  })
 }
 const report={expected:'All workflows and compatibility checks pass. New components decode correctly. Theme targets match the plan. Enabled text and button contrast is at least 4.5:1. Adaptive columns use one column before measurement and two only when both fit. Widget display and metric roles are capped at 32 vp.',revision:cp.execFileSync('git',['rev-parse','HEAD'],{cwd:path.join(__dirname,'../..'),encoding:'utf8'}).trim(), command:process.argv.join(' '), sourceRoot, baseline, results, trees, contrasts, native:'Not run: host-only verification requested. ArkUI and native module calls are mocked; this does not replace an ArkTS build or device validation.'}
-fs.mkdirSync(path.dirname(output),{recursive:true})
-fs.writeFileSync(output,JSON.stringify(report,null,2)+'\n')
-console.log(`${results.filter(r=>r.result==='PASS').length}/${results.length} PASS; report ${output}`)
+writeReport(output,JSON.stringify(report,null,2)+'\n')
+if(output)console.log(`${results.filter(r=>r.result==='PASS').length}/${results.length} PASS; report ${output}`)
+else console.log(JSON.stringify(report,null,2))
 for(const r of results.filter(r=>r.result==='FAIL'))console.error(r.name+': '+r.error.split('\n')[0])
 process.exitCode=results.some(r=>r.result==='FAIL')?1:0
 }

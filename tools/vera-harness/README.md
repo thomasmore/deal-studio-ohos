@@ -10,10 +10,11 @@ Use an available TypeScript installation with Node module resolution.
 Alternatively, set `VERA_TYPESCRIPT_PATH` to the TypeScript module entry file before these commands.
 No dependency installation is required when that module is available.
 
-Transpiled sources are cached across processes by content and TypeScript identity under
-`$VERA_TRANSPILE_CACHE`; without it they go to `os.tmpdir()/vera-harness-transpile-cache-<uid>`.
-Set `VERA_TRANSPILE_CACHE=0` to disable the cache. Use a per-job cache in CI, not one restored
-from untrusted pull requests.
+`source-loader.js` keeps a per-process module cache for each Node process. `run-all.js` also
+creates a fresh `.transpile-cache` directory inside its temp run directory and passes it to its
+child checks, so checks in one run share transpiled sources; the whole run directory is removed
+after the run. Standalone checks use only the in-process cache. There is no user-configurable or
+persistent cache directory, and nothing is pruned or kept across runs.
 
 ## Code writers
 
@@ -37,11 +38,14 @@ node tools/vera-harness/run-all.js --list         # names and families
 node tools/vera-harness/run-all.js --family=runtime
 node tools/vera-harness/run-all.js --filter=host --jobs=2
 node tools/vera-harness/run-all.js --json=/tmp/vera-checks.json
+node tools/vera-harness/run-all.js --keep              # keep the run directory for inspection
 ```
 
 Families are `runtime`, `visual`, `widget`, `prompt`, `agent`, `composition`, `live`, `ui`, `compiler` and `other`.
 
-`manifest.js` records what cannot be inferred: extra arguments (for checks that take a repo root or report path), required environment (skipping with a reason when absent), and platform skips, `--jobs=N` runs checks concurrently; keep it at 1 when a check writes a fixed temp path.
+`manifest.js` records what cannot be inferred: extra arguments (for checks that take a repo root or report path), required environment (skipping with a reason when absent), platform skips and families. `--jobs=N` runs checks concurrently; each check gets its own temp directory (`TMPDIR`, `TMP`, `TEMP`, `VERA_REPORT_DIR`) under a run directory that `run-all.js` removes afterward. A timed-out check gets `SIGTERM`, then `SIGKILL` after a grace period; its directory is removed even when the child had to be killed.
+
+Ephemeral scratch is removed automatically. Standalone report checks write a file only when given a report path or `VERA_REPORT_DIR`; otherwise they print the report to stdout. `gfx-check.js` verifies its renders in memory and writes no files. The standalone proof generators `gfx-proofs.js`, `texture-proofs.js`, and `visual-proofs.js` require an explicit output directory.
 
 Run these commands from the repository root:
 
@@ -148,6 +152,12 @@ An event is `[frame, phase, id, x, y]` in the surface's own units, delivered bef
 The elapsed time is the step, not the clock, so a run draws the same frames every time.
 It writes `frame-NNNN.svg` and a `sheet.svg` of them side by side, and prints what each drawn frame held.
 `gfx-check.js` checks std/gfx, the surface's compile-time checks, colours, fitting and finger mapping, the smoke run, and that the sample game plays.
+To export the widget examples as `widget-rich.svg` and `widget-bubbles.svg`, run:
+
+```bash
+node tools/vera-harness/gfx-proofs.js /tmp/widget-proofs
+```
+
 `surface-mixed-check.js` checks a surface as one block of a form screen (`examples/surface-roulette.vera`: the bank, stake, bet and history are components, the wheel is the surface).
 The Spin button and a tap on the wheel throw the same ball, and the pocket it is drawn in is the number paid.
 The bet is the one the ball was thrown with, even when the form changes while it runs.
@@ -170,10 +180,10 @@ done
 for check in texture texture-renderer particles particles-renderer models models-renderer; do
   node "tools/vera-harness/$check-check.js" || exit 1
 done
-node tools/vera-harness/texture-proofs.js /tmp/opencode/texture-proofs.png
+node tools/vera-harness/texture-proofs.js /tmp/texture-proofs
 ```
 
-The proof output's parent directory must already exist. The PNG is a host raster proof of all 11 patterns on a
+The generator creates the supplied directory if needed and writes `texture-proofs.png` there. The PNG is a host raster proof of all 11 patterns on a
 cube, cylinder and floor patch using the actual texture pixels and metre-based UV meshes, not an ArkGraphics3D capture.
 
 | Check | What it verifies on the host |

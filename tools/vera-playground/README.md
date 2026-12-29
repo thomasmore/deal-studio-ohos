@@ -217,10 +217,12 @@ node tools/vera-playground/laya-check.js
 node tools/vera-playground/pipeline-check.js
 ```
 
-The last two checks print their report paths. The reports record the shared-plan
-hash and Rust worker identity. The pipeline check also covers restart, request
-matching, uncertainty, and failed providers. Run the same checks with
-`VERA_LAYA_MANIFEST` set to test the explicit Laya path.
+By default the checks remove their temporary artifact directory after the run.
+Pass `--keep` to retain that unique directory with its report, decision logs,
+and generated artifacts for inspection; the retained report records the
+shared-plan hash and Rust worker identity. The pipeline check also
+covers restart, request matching, uncertainty, and failed providers. Run the
+same checks with `VERA_LAYA_MANIFEST` set to test the explicit Laya path.
 
 For standalone generation and structural editing on host and phone, see
 [experimental selector integration](../../docs/local-selector-integration.md).

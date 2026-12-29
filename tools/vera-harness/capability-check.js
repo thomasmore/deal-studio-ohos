@@ -4,8 +4,9 @@
 const fs = require('node:fs'), path = require('node:path'), cp = require('node:child_process'), crypto = require('node:crypto')
 const assert = require('node:assert/strict')
 const ts = process.env.VERA_TYPESCRIPT_PATH ? require(process.env.VERA_TYPESCRIPT_PATH) : require('typescript')
+const {reportPath, writeReport} = require('./temp')
 const root = path.resolve(__dirname, '../..'), base = path.join(root, 'entry/src/main/ets/vera')
-const output = path.resolve(process.argv[2] || '/tmp/vera-capability-verification.json')
+const output = reportPath('vera-capability-verification.json', process.argv[2])
 const checks = []
 const pause = () => new Promise(resolve => setImmediate(resolve))
 function fixture(options = {}) {
@@ -336,5 +337,5 @@ async function test(name,fn){try{const observed=await fn();checks.push({name,sta
  })
  const hashes={};for(const file of ['entry/src/main/ets/vera/VeraCapabilities.ets','entry/src/main/ets/vera/VeraSdkIndex.ets','entry/src/main/ets/vera/VeraIntentRegistry.ets','entry/src/main/ets/vera/VeraIntentIndex.ets','entry/src/main/ets/pages/GeneratePage.ets','entry/src/main/ets/components/VeraPreview.ets','entry/src/main/ets/runtime/AppActor.ets','entry/src/main/ets/runtime/InProcessHost.ets','entry/src/main/ets/runtime/HostEffectsBridge.ets','entry/src/main/ets/runtime/EffectController.ets','tools/vera-harness/capability-check.js'])hashes[file]=crypto.createHash('sha256').update(fs.readFileSync(path.join(root,file))).digest('hex')
  const report={source_sha256:hashes,expected:'All capability and renderer lifecycle workflows PASS; current values are emitted without migrating state.',observed:checks.every(c=>c.status==='PASS')?'PASS':'FAIL',revision:cp.execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim(),command:process.argv.join(' '),inputs:'mocked native registry, rawfiles, download, embedding model and vector loads',checks}
- fs.mkdirSync(path.dirname(output),{recursive:true});fs.writeFileSync(output,JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify({passed:checks.filter(c=>c.status==='PASS').length,failed:checks.filter(c=>c.status==='FAIL').length,output}));if(checks.some(c=>c.status==='FAIL'))process.exitCode=1
+ writeReport(output,JSON.stringify(report,null,2)+'\n');if(output)console.log(JSON.stringify({passed:checks.filter(c=>c.status==='PASS').length,failed:checks.filter(c=>c.status==='FAIL').length,output}));else console.log(JSON.stringify(report,null,2));if(checks.some(c=>c.status==='FAIL'))process.exitCode=1
 })()

@@ -10,7 +10,9 @@ const path = require('node:path')
 
 if (require.main === module) {
 ;(async () => {
+if (process.argv.length > 2) throw Error('gfx-check.js takes no arguments; use gfx-proofs.js OUTPUT_DIR to export SVGs')
 const {loadVera} = require('./source-loader')
+const {renderRichWidget, renderBubbleWidget} = require('./gfx-widget-proof')
 const {createRecorder} = require('./gfx-svg')
 const {play} = require('./gfx-run')
 const {compileVeraSource} = loadVera('VeraCompiler')
@@ -240,16 +242,11 @@ assert.equal(back[0].w, 1); assert.equal(back[0].h, 3); assert.equal(back[0].lin
 assert.equal(shadow.op.count, 2, 'an effect counts itself and its shapes against the frame limit')
 
 // The example of all of them (examples/widget-rich.vera) compiles and paints them, in under a card's shape limit.
-const rich = compileVeraSource(fs.readFileSync(path.join(__dirname, 'examples/widget-rich.vera'), 'utf8'))
-const richVm = new VirtualMachine(deserializeVbc2(rich.vbc2), new UiHostEnvironment())
-const richOps = G.decodeGfx(richVm.execute('scene', [richVm.execute('init')]))
-const richSvg = svgOf(richOps)
+const {ops: richOps, svg: richSvg} = renderRichWidget()
 for (const part of ['<linearGradient', '<radialGradient', '<feOffset', '<feGaussianBlur', 'mix-blend-mode:plus-lighter']) {
   assert.ok(richSvg.includes(part), 'the rich example draws ' + part)
 }
 assert.ok(richOps.reduce((sum, o) => sum + o.count, 0) <= 60, 'within a card picture\'s 60 shapes')
-fs.mkdirSync(path.join(__dirname, 'proofs'), {recursive: true})
-fs.writeFileSync(path.join(__dirname, 'proofs/widget-rich.svg'), svgOf(richOps, 3))
 
 // A moving part (gfx.moving) is drawn at rest as its shapes are, and in a pose of its preset about its own pivot: a ball hanging 60 below
 // a pivot at 50, 20, turned a quarter clockwise, is 60 to the left of it.
@@ -353,15 +350,10 @@ fs.writeFileSync(path.join(__dirname, 'proofs/widget-rich.svg'), svgOf(richOps, 
   const afterEmpty = require('node:vm').runInNewContext('svgOf(ops)', {svgOf, ops: [...empty, rect.op]}, {timeout: 1000})
   assert.equal(afterEmpty, svgOf([rect.op]), 'an empty repeat paints no copies and leaves the next shape visible')
   // The bubble wrap example: a 12 x 12 sheet within a card picture's 60 shapes, painted in full.
-  const bubbles = compileVeraSource(fs.readFileSync(path.join(__dirname, 'examples/widget-bubbles.vera'), 'utf8'))
-  const bvm = new VirtualMachine(deserializeVbc2(bubbles.vbc2), new UiHostEnvironment())
-  const bops = G.decodeGfx(bvm.execute('sheet', [bvm.execute('init')]))
+  const {ops: bops, svg: bubbleSvg} = renderBubbleWidget()
   assert.equal(bops.reduce((sum, o) => sum + o.count, 0), 9, 'the repeat of two shapes and six popped bubbles')
   assert.equal(bops.reduce((sum, o) => sum + o.drawn, 0), 1 + 144 * 2 + 6)
-  const sheet = createRecorder(360, 360)
-  G.paintGfx(sheet.ctx, bops, light, 360, 360, 120, 120)
-  assert.equal((sheet.svg().match(/<radialGradient/g) || []).length, 144, 'every bubble lit')
-  fs.writeFileSync(path.join(__dirname, 'proofs/widget-bubbles.svg'), sheet.svg())
+  assert.equal((bubbleSvg.match(/<radialGradient/g) || []).length, 144, 'every bubble lit')
 }
 
 {

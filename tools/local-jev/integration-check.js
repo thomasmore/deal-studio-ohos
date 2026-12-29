@@ -2,15 +2,16 @@
 'use strict'
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
-const os = require('node:os')
 const path = require('node:path')
 const {execFile} = require('node:child_process')
 const {promisify} = require('node:util')
 const {loadVera} = require('../vera-harness/source-loader')
 const {installLocalSelector} = require('./host-selector')
+const {withTempDir} = require('../vera-harness/temp')
 const root = path.resolve(__dirname,'../..')
 async function main() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(),'local-jev-integration-'))
+  const keep = process.argv.includes('--keep')
+  await withTempDir('local-jev-integration-', async dir => {
   const preload = path.join(dir,'providers.cjs'), input = path.join(dir,'input.json')
   fs.writeFileSync(input,JSON.stringify({prompt:'A tip calculator: bill, tip percent, people, total and share.'}))
   fs.writeFileSync(preload,`const fs=require('node:fs');
@@ -22,7 +23,7 @@ async function main() {
       return Response.json({choices:[{message:{content:body.response_format?asPlan(fixture('sketch.json')):'No supported section can be written.'}}]});
     };`)
   await promisify(execFile)(process.execPath,['tools/vera-harness/agent-run.js','-s','local','-i',input,'-o',dir,'-j','1'],{
-    cwd:root,timeout:600000,env:{...process.env,HOME:dir,VERA_WRITER:'deepseek',TYPESAFE_API_KEY:'',ARKESTR_API_KEY:'fixture',EXA_API_KEY:'',NODE_OPTIONS:'--require='+preload}})
+    cwd:root,timeout:600000,env:{...process.env,HOME:dir,VERA_WRITER:'deepseek',TYPESAFE_API_KEY:'',ARKESTR_API_KEY:'fixture',EXA_API_KEY:'',NODE_OPTIONS:'--require='+JSON.stringify(preload)}})
   const events=fs.readFileSync(path.join(dir,'request/selector-events.jsonl'),'utf8').trim().split('\n').map(JSON.parse)
   assert.ok(events.some(e=>e.response?.scores && e.response.local.diagnostic))
   assert.ok(events.every(e=>!e.error))
@@ -42,9 +43,11 @@ async function main() {
     assert.equal(editEvents.length,1)
     assert.ok(editEvents[0].request.questions['edit.op'])
     assert.equal(editEvents[0].response.local.productionAllowed,false)
-    fs.writeFileSync(path.join(dir,'report.json'),JSON.stringify({passed:true,qualityEvidence:false,
-      generation:result,events,edit,editEvents},null,2))
+    const reportFile = keep ? path.join(dir,'report.json') : null
+    if (reportFile) fs.writeFileSync(reportFile,JSON.stringify({passed:true,qualityEvidence:false,
+      artifactRoot:keep?dir:null,generation:result,events,edit,editEvents},null,2))
+    console.log(JSON.stringify({passed:true,report:reportFile}))
   } finally { adapter.close() }
-  console.log(JSON.stringify({passed:true,report:path.join(dir,'report.json')}))
+  }, {keep})
 }
 main().catch(error=>{console.error(error);process.exitCode=1})
