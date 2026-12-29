@@ -98,6 +98,11 @@ repos:
     hooks:
       - id: shellcheck
         args: [-x, -P, SCRIPTDIR]
+  - repo: https://github.com/hadolint/hadolint
+    rev: v2.18.0
+    hooks:
+      - id: hadolint-docker
+        files: ^\.github/Dockerfile$
   - repo: https://github.com/rhysd/actionlint
     rev: v1.7.12
     hooks:

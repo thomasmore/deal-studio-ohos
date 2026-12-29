@@ -11,7 +11,20 @@ esac
 
 SCRIPT_DIR=$(cd -- "$(dirname -- "$0")" && pwd)
 . "$SCRIPT_DIR/tool-paths.sh"
-HVIGOR=$(vera_kit_bin arkui-hvigor)
+
+if [[ -n "${VERA_COMMAND_LINE_TOOLS:-}" ]]; then
+  TOOLS_DIR=$(cd -- "$VERA_COMMAND_LINE_TOOLS" 2>/dev/null && pwd) || {
+    echo "ERROR: VERA_COMMAND_LINE_TOOLS is $VERA_COMMAND_LINE_TOOLS but that directory does not exist." >&2
+    exit 1
+  }
+  HVIGOR="$TOOLS_DIR/hvigor/bin/hvigorw"
+  OHPM="$TOOLS_DIR/ohpm/bin/ohpm"
+  [[ -x "$HVIGOR" ]] || { echo "ERROR: $HVIGOR is not executable." >&2; exit 1; }
+  [[ -x "$OHPM" ]] || { echo "ERROR: $OHPM is not executable." >&2; exit 1; }
+else
+  HVIGOR=$(vera_kit_bin arkui-hvigor)
+fi
+
 if [[ "$UNSIGNED_ONLY" == false ]]; then
   HDC_PATH=$(vera_hdc_dir)
   export PATH="$HDC_PATH:$PATH"
@@ -20,26 +33,56 @@ UDID=${UDID:-}
 HAP_OUT_DIR="${HAP_OUT_DIR:-/tmp/vera-probe-dyn-hap}"
 HAP_NAME="vera-probe-dyn-unsigned.hap"
 
-echo "=== Build HAP (arkui-hvigor) ==="
-HVIGOR_EXIT=0
-HVIGOR_OUTPUT=$("$HVIGOR" --directory /tmp/ --json "$SCRIPT_DIR" 2>/dev/null) || HVIGOR_EXIT=$?
-STATUS=$(echo "$HVIGOR_OUTPUT" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('status','?'))" 2>/dev/null || echo "?")
-DIAGS=$(echo "$HVIGOR_OUTPUT" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('summary',{}).get('diagnostic_count',0))" 2>/dev/null || echo "?")
+if [[ -n "${VERA_COMMAND_LINE_TOOLS:-}" ]]; then
+  export OHOS_BASE_SDK_HOME="${OHOS_BASE_SDK_HOME:-/opt/ohos-sdk}"
+  DEPS_DIR="${VERA_DEPS_DIR:-/opt/vera-deps}"
+  if [[ -d "$DEPS_DIR" ]]; then
+    DEPS_DIR=$(cd -- "$DEPS_DIR" && pwd)
+  fi
+  for dependency in llama.cpp JoltPhysics; do
+    DESTINATION="$SCRIPT_DIR/entry/src/main/cpp/$dependency"
+    if [[ ! -e "$DESTINATION" ]]; then
+      SOURCE="$DEPS_DIR/$dependency"
+      if [[ ! -d "$SOURCE" ]]; then
+        echo "ERROR: missing dependency checkout: $SOURCE" >&2
+        exit 1
+      fi
+      cp -a "$SOURCE" "$DESTINATION"
+    fi
+  done
 
-echo "  Status: $STATUS"
-echo "  Diagnostics: $DIAGS"
+  echo "=== Build HAP (hvigorw) ==="
+  (
+    cd "$SCRIPT_DIR"
+    "$OHPM" clean --keep-lockfile
+    "$OHPM" install --all
+    "$HVIGOR" -p product=default clean --no-daemon
+    "$HVIGOR" --mode project -p product=default assembleApp \
+      -p debuggable=false -p buildMode=release --no-daemon
+  )
+  echo "  Status: ok"
+else
+  echo "=== Build HAP (arkui-hvigor) ==="
+  HVIGOR_EXIT=0
+  HVIGOR_OUTPUT=$("$HVIGOR" --directory /tmp/ --json "$SCRIPT_DIR" 2>/dev/null) || HVIGOR_EXIT=$?
+  STATUS=$(echo "$HVIGOR_OUTPUT" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('status','?'))" 2>/dev/null || echo "?")
+  DIAGS=$(echo "$HVIGOR_OUTPUT" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('summary',{}).get('diagnostic_count',0))" 2>/dev/null || echo "?")
 
-if [[ "$STATUS" != "ok" || "$HVIGOR_EXIT" -ne 0 ]]; then
-  printf 'ERROR: hvigor failed (exit %s, status %s).\n' "$HVIGOR_EXIT" "$STATUS" >&2
-  if [[ "$DIAGS" != "0" ]]; then
-    echo "$HVIGOR_OUTPUT" | python3 -c "
+  echo "  Status: $STATUS"
+  echo "  Diagnostics: $DIAGS"
+
+  if [[ "$STATUS" != "ok" || "$HVIGOR_EXIT" -ne 0 ]]; then
+    printf 'ERROR: hvigor failed (exit %s, status %s).\n' "$HVIGOR_EXIT" "$STATUS" >&2
+    if [[ "$DIAGS" != "0" ]]; then
+      echo "$HVIGOR_OUTPUT" | python3 -c "
 import sys,json
 d=json.load(sys.stdin)
 for r in d.get('diagnostics',[]):
     print(f\"  {r.get('code','?')} L{r.get('line','?')}: {r.get('message','?')}\")
 " 2>/dev/null
+    fi
+    exit 1
   fi
-  exit 1
 fi
 
 echo

@@ -1,0 +1,101 @@
+name: Post-merge
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/Dockerfile'
+      - '.github/workflows/post-merge.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read # Read the checked-out tree only.
+
+concurrency:
+  group: post-merge-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  publish-image:
+    name: Publish OHOS build image
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read # Read the checked-out tree only.
+      packages: write # Push the build image to GitHub Container Registry.
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build OHOS image
+        id: build
+        shell: bash
+        run: |
+          set -euo pipefail
+          owner=$(printf '%s' "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')
+          image="ghcr.io/${owner}/deal-studio-ohos-build"
+          commit_tag="sha-${GITHUB_SHA}"
+          printf 'image=%s\n' "$image" >> "$GITHUB_OUTPUT"
+          printf 'ref=%s:%s\n' "$image" "$commit_tag" >> "$GITHUB_OUTPUT"
+          docker build --progress=plain \
+            --provenance=false \
+            --file .github/Dockerfile \
+            --tag "$image:$commit_tag" \
+            .github
+      - name: Read OHOS image metadata
+        id: metadata
+        shell: bash
+        env:
+          IMAGE_REF: ${{ steps.build.outputs.ref }}
+        run: ./.github/scripts/check-ohos-image.sh "$IMAGE_REF"
+      - name: Push and verify OHOS image tags
+        shell: bash
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE: ${{ steps.build.outputs.image }}
+          IMAGE_REF: ${{ steps.build.outputs.ref }}
+          VERSION_TAG: ${{ steps.metadata.outputs.version_tag }}
+        run: |
+          set -euo pipefail
+          export DOCKER_CONFIG
+          DOCKER_CONFIG=$(mktemp -d "$RUNNER_TEMP/ohos-docker.XXXXXX")
+          trap 'rm -rf -- "$DOCKER_CONFIG"' EXIT
+          printf '%s\n' "$GHCR_TOKEN" | docker login ghcr.io \
+            --username "$GITHUB_ACTOR" --password-stdin
+          unset GHCR_TOKEN
+
+          push_tag() {
+            local ref=$1 attempt rc delay
+            for attempt in 1 2 3; do
+              printf 'Pushing %s (attempt %s/3)\n' "$ref" "$attempt"
+              if docker push "$ref"; then
+                return 0
+              else
+                rc=$?
+              fi
+              if (( attempt < 3 )); then
+                delay=$((attempt * 5))
+                printf '::warning::Push failed for %s (Docker exit %s); retrying in %ss.\n' \
+                  "$ref" "$rc" "$delay"
+                sleep "$delay"
+              fi
+            done
+            printf '::error::Push failed for %s after 3 attempts (Docker exit %s)\n' "$ref" "$rc"
+            return "$rc"
+          }
+
+          version_ref="${IMAGE}:${VERSION_TAG}"
+          docker tag "$IMAGE_REF" "$version_ref"
+          push_tag "$version_ref"
+          push_tag "$IMAGE_REF"
+
+          version_digest=$(docker buildx imagetools inspect --format '{{.Manifest.Digest}}' "$version_ref")
+          commit_digest=$(docker buildx imagetools inspect --format '{{.Manifest.Digest}}' "$IMAGE_REF")
+          if [[ ! "$version_digest" =~ ^sha256:[0-9a-f]{64}$ || "$version_digest" != "$commit_digest" ]]; then
+            echo '::error::The published OHOS image tags do not resolve to the same digest.'
+            exit 1
+          fi
+          printf 'Verified in GHCR: %s and %s -> %s\n' "$version_ref" "$IMAGE_REF" "$version_digest" |
+            tee -a "$GITHUB_STEP_SUMMARY"
