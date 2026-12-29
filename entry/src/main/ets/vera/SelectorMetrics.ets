@@ -1,5 +1,7 @@
 import { OperationCancellation } from './OperationCancellation'
 import { Stage, WHO_JEV } from './RunStages'
+import { TokenUsage } from './harness/model/Inference'
+import { configuredCloudRates } from './harness/model/Pricing'
 
 /** One shared-boundary selector invocation, not one question or paid request.
  * No request bodies, credentials, answers or model weights are retained here.
@@ -88,9 +90,9 @@ function plus(total: number, value: number): number {
 }
 
 /** Called for EVERY HTTP attempt. Missing usage/pricing is unknown, never free.
- * Published estimates: TypeSafe $0.042/M input, output free; official DeepSeek
- * Flash $0.15/$0.003/$0.60 per M fresh/cached/output, doubled at weekday peaks.
- * Other OpenAI-compatible endpoints have no assumed tariff.
+ * Published estimates: TypeSafe $0.042/M input, output free; configured cloud
+ * chat tariffs come from harness/model/Pricing.ets. Other OpenAI-compatible
+ * endpoints have no assumed tariff.
  */
 export function selectorUsage(call: SelectorCall, text: string, status: number,
     base: string = '', model: string = '', at: number = Date.now()): void {
@@ -114,13 +116,15 @@ export function selectorUsage(call: SelectorCall, text: string, status: number,
   call.outputTokens = plus(call.outputTokens, output)
   let usd = -1
   if (call.backend === 'typesafe' && input >= 0) { usd = input * 0.042 / 1000000 }
-  if (call.backend === 'llm' && base.replace(/\/+$/, '') === 'https://api.deepseek.com' &&
-      model === 'deepseek-flash' && input >= 0 && cached >= 0 && cached <= input && output >= 0) {
-    let date = new Date(at)
-    let day = date.getUTCDay()
-    let hour = date.getUTCHours()
-    let peak = day >= 1 && day <= 5 && ((hour >= 1 && hour < 4) || (hour >= 6 && hour < 10))
-    usd = ((input - cached) * 0.15 + cached * 0.003 + output * 0.60) * (peak ? 2 : 1) / 1000000
+  if (call.backend === 'llm' && input >= 0 && cached >= 0 && cached <= input && output >= 0) {
+    let rates = configuredCloudRates(base, model, at)
+    if (rates !== null) {
+      let usage = new TokenUsage()
+      usage.inputTokens = input
+      usage.cachedTokens = cached
+      usage.outputTokens = output
+      usd = rates.cost(usage)
+    }
   }
   call.estimatedUsd = plus(call.estimatedUsd, usd)
   if (status !== 200 || input < 0 || cached < 0 || output < 0 || usd < 0) { call.partial = true }

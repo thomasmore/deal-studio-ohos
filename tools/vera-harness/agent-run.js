@@ -20,6 +20,7 @@ const hostLookupDir = (() => { const i = process.argv.indexOf('--host-lookup'); 
 const hostLookup = hostLookupDir ? require('./host-lookup') : null
 if (hostLookup) hostLookup.install({phoneFiles: hostLookupDir})
 const {loadVera} = require('./source-loader')
+const {observedCodewriter, usageFromInvocation} = require('./observed-codewriter')
 const {AgentHost, lookupText} = loadVera('agent/AgentHost')
 const {BlockCalls, fillSections} = loadVera('SectionFill')
 const {AgentRequest, runAgent} = loadVera('agent/VeraAgent')
@@ -85,7 +86,7 @@ const holeTemperature = Number(option('-t', '0'))
 // --local URL: every hole writer's call (everything but the plan and the change proposals) asked of the on-device model
 // served by llama-server at URL (its /completion), as the phone asks it with --ps localModel 1 (LocalModel.ets): the
 // language cut from the system prompt (LocalPrompt.ets), the request in Qwen3.5's chat template (QwenTemplate.ets),
-// temperature 0.2 and top_p 0.95 unless -t is given, a new seed each call, the release's own context (LOCAL_MODEL.nCtx).
+// temperature 0.2 and top_p 0.95 unless -t is given, a new seed each call, the release's own context (localModelConfig.release.nCtx).
 // --local-requests v1|v2|form: the form of the requests the served model was trained on (LocalModelRelease.requestsV2: v2 has
 // signatures, filled call hints and collapsed programs; form is v2 with system prompts of the answer's form alone,
 // LocalModelRelease.formOnly); by default the form the phone's own release is asked in.
@@ -184,7 +185,7 @@ async function search(query, chars = 400) {
 
 // The route's own network calls, for -r: the web search and the narrow content call, as the phone makes them.
 function liveBlocks() {
-  const ds = loadVera('DeepSeekEngine')
+  const ds = loadVera('harness/Discovery')
   const {settings} = loadVera('SettingsStore')
   settings.getSelectorKey = () => process.env.TYPESAFE_API_KEY
   settings.hasExaKey = () => Boolean(process.env.EXA_API_KEY)
@@ -193,10 +194,18 @@ function liveBlocks() {
   // answers when --lookups gives them.
   // With --host-lookup the app's own discoveryToolResult answers (host-lookup.js calls it): replacing it would loop.
   if (!hostLookup) ds.discoveryToolResult = async (name, query) => cachedLookup(requestLog.getStore(), name, query)
-  ds.deepseek.extractTemplateContent = async (system, user, maxTokens, purpose = '', think = false) => {
-    const task = purpose === 'Function bodies for the blocks' ? 'catalogue-hole' : 'content'
-    const answer = await asked(requestLog.getStore(), task, system, user, maxTokens, think)
-    return answer === null ? null : loadVera('codewriter/pipelines/SourceText').extractVeraSource(answer)
+  const gatewayModule = loadVera('harness/model/ModelGateway')
+  const originalComplete = gatewayModule.ModelGateway.prototype.complete
+  const {InferenceSuffix} = loadVera('harness/model/Inference')
+  gatewayModule.ModelGateway.prototype.complete = async function(prompt, options, cancellation) {
+    if (options.label !== 'Text for the blocks') return originalComplete.call(this, prompt, options, cancellation)
+    const system = prompt.messages[0] && prompt.messages[0].content || ''
+    const user = prompt.messages[1] && prompt.messages[1].content || ''
+    const answer = await asked(requestLog.getStore(), 'content', system, user, options.maxOutputTokens, options.thinking)
+    const suffix = new InferenceSuffix()
+    suffix.text = answer === null ? null : loadVera('codewriter/pipelines/SourceText').extractVeraSource(answer)
+    return {error: answer === null ? 'fixture empty' : undefined, status: answer === null ? 0 : 200,
+      suffix, attempts: 1}
   }
 }
 if (wholeRoute) liveBlocks()
@@ -208,10 +217,14 @@ if (sharedPlanFile) loadVera('agent/AgentSurface').setSurfaceRouteEnabled(false)
 // (asks.jsonl): which reply was kept is read from those events afterwards (vera-tuning's export).
 // The model's own description (rawfile/local-model.json), as the phone reads it.
 const localModelRelease = () => {
-  const config = loadVera('LocalModelConfig')
-  const error = config.useLocalModelConfig(fs.readFileSync(path.join(__dirname, '../../entry/src/main/resources/rawfile/local-model.json'), 'utf8'))
+  const config = loadVera('harness/model/local/LocalModelConfig')
+  const raw = fs.readFileSync(path.join(__dirname, '../../entry/src/main/resources/rawfile/local-model.json'), 'utf8')
+  const error = config.localModelConfig.load({resourceManager: {getRawFileContentSync: name => {
+    if (name !== 'local-model.json') throw Error('unexpected rawfile ' + name)
+    return new Uint8Array(Buffer.from(raw))
+  }}})
   if (error) throw Error(error)
-  return config.LOCAL_MODEL
+  return config.localModelConfig.release
 }
 const requestsV2 = localUrl ? (localForm ? localForm !== 'v1' : localModelRelease().requestsV2) : false
 const formOnly = localUrl ? (localForm ? localForm === 'form' : localModelRelease().formOnly) : false
@@ -219,15 +232,16 @@ const formOnly = localUrl ? (localForm ? localForm === 'form' : localModelReleas
 // gives up on too: hardcoding it let a request the phone refuses pass here and count as a run.
 const LOCAL_CONTEXT = localUrl ? localModelRelease().nCtx : 0
 if (localUrl) {
-  loadVera('LocalPrompt').noteLocalLanguage(language)
-  if (requestsV2) loadVera('LocalSignatures').setRequestIndexText(fs.readFileSync(path.join(__dirname, '../../entry/src/main/resources/rawfile/local-requests.json'), 'utf8'))
+  if (requestsV2) loadVera('codewriter/local/LocalSignatures').localSignatures.setRequestIndexText(fs.readFileSync(path.join(__dirname, '../../entry/src/main/resources/rawfile/local-requests.json'), 'utf8'))
 }
-const localRequest = localUrl ? loadVera('LocalRequest').localRequest : null
-const qwen = localUrl ? loadVera('QwenTemplate') : null
+const localMessages = localUrl ? loadVera('codewriter/local/LocalPrompt').localMessages : null
+const withSignatures = localUrl ? (messages => loadVera('codewriter/local/LocalSignatures').localSignatures.withSignatures(messages)) : null
+const qwen = localUrl ? loadVera('harness/model/local/QwenTemplate') : null
 
 /** One request to the on-device model as the phone sends it; null when it does not fit its context, as the phone gives up. */
 async function localAsk(system, user, budget, meta) {
-  const messages = localRequest([{role: 'system', content: system}, {role: 'user', content: user}], requestsV2, formOnly)
+  let messages = localMessages([{role: 'system', content: system}, {role: 'user', content: user}], [language], formOnly)
+  if (requestsV2) messages = withSignatures(messages)
   const cut = messages[0].content
   const prompt = qwen.renderQwen35Prompt(messages, null)
   const temperature = temperatureGiven ? holeTemperature : 0.2
@@ -259,11 +273,12 @@ async function asked(log, task, system, user, budget, think) {
   try {
     if (localUrl) entry.reply = await localAsk(system, user, budget, meta)
     else if (task !== 'content' && localWriter) {
-      const {inferencePrompt: chatPrefix, InferenceOptions} = loadVera('codewriter/inference/InferenceServer')
-      const answer = await localWriter.complete(chatPrefix(system, user),
+      const {InferencePrompt: InferencePromptClass, InferenceOptions} = loadVera('harness/model/Inference')
+      const answer = await localWriter.complete(InferencePromptClass.withSystemUser(system, user),
         Object.assign(new InferenceOptions(budget, think), {temperature: holeTemperature}))
       entry.reply = answer.text
-      Object.assign(meta, {model: answer.model, finish: answer.finishReason, usage: answer.usage, provider: 'local'})
+      Object.assign(meta, {model: answer.invocation?.model || answer.model, finish: answer.finishReason,
+        usage: usageFromInvocation(answer.invocation) ?? answer.usage, provider: 'local'})
     } else entry.reply = await deepseek(system, user, budget, false, think, holeTemperature, meta)
     return entry.reply
   } catch (e) {
@@ -317,7 +332,7 @@ function host(log, dir) {
       if (selector === 'local') {
         if (localAdapter) {
           const call = {}
-          text = await localEvents.run(call, () => loadVera('VeraSelector').askSelector(body, ''))
+          text = await localEvents.run(call, () => loadVera('harness/model/DecisionModel').askSelector(body, ''))
           local = call.event || {}
           if (!local.source) throw Error(local.error || 'Local model unavailable')
         } else {
@@ -375,9 +390,9 @@ function host(log, dir) {
   }
   // AGENT_ANSWER=other picks an answer other than the suggested one, to exercise drawing the plan again; else the default.
   h.ask = async q => process.env.AGENT_ANSWER === 'other' ? (q.fallback === 0 ? 1 : 0) : null
-  const {HttpInferenceServer} = loadVera('codewriter/inference/implementations/HttpInferenceServer')
-  const {InferenceSuffix} = loadVera('codewriter/inference/InferenceServer')
-  const {requirePlainChatCompletion} = loadVera('codewriter/inference/implementations/ChatCompletionsProtocol')
+  const {FakeInferenceServer: HttpInferenceServer} = require('./source-loader')
+  const {InferenceSuffix} = loadVera('harness/model/Inference')
+  const {requirePlainChatCompletion} = require('./source-loader')
   const trained = localUrl ? require('./trained-local-inference').trainedLocalInference({
     endpoint: localUrl, contextTokens: LOCAL_CONTEXT, template: 'qwen3.5',
     adapters: JSON.parse(process.env.VERA_LOCAL_ADAPTERS || '{}'),
@@ -392,11 +407,13 @@ function host(log, dir) {
     const meta = {}
     const text = await deepseekMessages(prefix.messages, options.maxOutputTokens, false,
       options.thinking, options.temperature, meta, cancellation)
-    return Object.assign(new InferenceSuffix(), {text, finishReason: meta.finish || '',
-      ...(meta.model === undefined ? {} : {model: meta.model}), ...(meta.usage === undefined ? {} : {usage: meta.usage}),
-      inputTokens: meta.usage?.prompt_tokens || 0, outputTokens: meta.usage?.completion_tokens || 0})
+    const suffix = new InferenceSuffix(); suffix.text = text; suffix.finishReason = meta.finish || ''
+    suffix.invocation.model = meta.model || ''
+    suffix.invocation.usage.inputTokens = meta.usage?.prompt_tokens || 0; suffix.invocation.usage.outputTokens = meta.usage?.completion_tokens || 0
+    suffix.invocation.usage.cachedTokens = meta.usage?.prompt_cache_hit_tokens ?? -1
+    return suffix
   })
-  h.handleCodeRequest = require('./observed-codewriter').observedCodewriter({
+  h.handleCodeRequest = observedCodewriter({
     id: trained ? 'local-trained' : localWriter ? 'local-code-v1' : 'cloud-code-v1', server, log, temperature: holeTemperature,
     ...(trained ? {pipelines:loadVera('codewriter/routing/implementations/TrainedModelRouter').trainedModelPipelines(
       requestsV2,Object.keys(JSON.parse(process.env.VERA_LOCAL_ADAPTERS||'{}')),true)} : {})

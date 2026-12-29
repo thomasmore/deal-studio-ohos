@@ -24,11 +24,12 @@ and conversation turns. Pipeline interfaces consume these types; callers need
 not import any pipeline implementation. Each pipeline lives under the path of
 its expected contract (for example, `pipelines/section/initial/Default.ets`) and
 constructs its own model messages, controls and response.
-`DeepSeekEngine.runCodeWorkflow` retains conversation tool execution and round
-policy; it invokes the configured writer for each turn.
+`CodeGenHarness.run` uses the shared `ToolLoop` for tool execution and
+round policy. The loop sends each generation turn directly to `ModelGateway`
+without going through the codewriter router.
 
-The router validates semantic request controls; application factories attach provider provenance and
-preserve the caller's execution-error policy. Capability, input and cancellation
+The router validates semantic request controls; application factories preserve the caller's
+execution-error policy. Capability, input and cancellation
 errors remain explicit. The application chooses its configured writer once per
 operation and retains it through repairs.
 
@@ -43,10 +44,16 @@ operation and retains it through repairs.
 The application's on-device model setting selects the trained composition with
 the queued llama.cpp chat executor. The cloud uses the default composition.
 
-HTTP and llama chat inference implementations consume logical
-messages and return suffixes, tool calls and execution measurements. A provider
-does not choose workflow operations, execute tools or rewrite the pipeline's
-logical messages. Unsupported controls reject explicitly.
+The task-agnostic model layer under `entry/src/main/ets/vera/harness/model/` owns the
+wire: `cloud/ChatCompletionsTransport` is the single always-streamed HTTP/SSE
+executor, `local/LocalInferenceServer` is the always-streamed llama.cpp executor,
+`harness/model/DecisionModel.ets` owns selector decisions and `harness/model/decision/JevProxy.ets`
+routes the cloud-model selector over `ModelGateway`; `ModelGateway` injects settings and
+returns one `ModelCallSpend` per operation, which call sites accumulate.
+`InferencePrompt` and `InferenceOptions` are the whole request; execution consumes logical messages
+and returns suffixes, tool calls and measurements. A provider does not choose
+workflow operations, execute tools or rewrite the pipeline's logical messages.
+Unsupported controls reject explicitly.
 
 See [codewriter implementation guide](../entry/src/main/ets/vera/codewriter/README.md)
 for the routing, pipeline and inference contracts and extension points.

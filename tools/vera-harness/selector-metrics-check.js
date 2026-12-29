@@ -6,14 +6,35 @@ const {loadVera, sourceRoot} = require('./source-loader')
 const {settings} = loadVera('SettingsStore')
 const {OperationController} = loadVera('OperationCancellation')
 const M = loadVera('SelectorMetrics'), H = loadVera('ServiceHealth'), S = loadVera('RunStages')
-const {askSelector} = loadVera('VeraSelector')
-const {localJev} = loadVera('LocalJev')
-const {resetLogprobsProbe} = loadVera('JevProxy')
+const {askSelector} = loadVera('harness/model/DecisionModel')
+const {localJev} = loadVera('harness/model/decision/LocalJev')
 const body = JSON.stringify({questions:{part:{type:'choice',criteria:{a:'checklist',b:'timer'}},unit:{type:'choice',criteria:{a:'minutes',b:'seconds'}}}})
 const answer = {answers:{part:{choice:'a'},unit:{choice:'a'}}}
 let queue = [], requests = 0, release
 function httpReply(responseCode, result) { return {responseCode,result:JSON.stringify(result)} }
-globalThis.__veraHttp = () => ({on(){},destroy(){},async request(){requests++;if(release)await release;assert(queue.length,'unexpected HTTP request');const next=queue.shift();if(next instanceof Error)throw next;return next}})
+globalThis.__veraHttp = () => {
+  let receive = () => {}
+  const take = async () => { requests++; if (release) await release; assert(queue.length, 'unexpected HTTP request'); const next = queue.shift(); if (next instanceof Error) throw next; return next }
+  return {on(event, callback) { if (event === 'dataReceive') receive = callback }, off() {}, destroy() {},
+    async request() { return await take() },
+    async requestInStream() {
+      const next = await take()
+      if ((next.responseCode || 200) !== 200) {
+        const bytes = Buffer.from(String(next.result || ''))
+        receive(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length))
+        return next.responseCode
+      }
+      const body = JSON.parse(next.result)
+      const choice = body.choices && body.choices[0] || {message: {content: ''}}
+      const content = choice.message && choice.message.content || ''
+      let data = 'data: ' + JSON.stringify({choices: [{delta: {content}, finish_reason: 'stop'}]}) + '\n\n'
+      if (body.usage) data += 'data: ' + JSON.stringify({choices: [{delta: {}, finish_reason: 'stop'}], usage: body.usage}) + '\n\n'
+      data += 'data: [DONE]\n\n'
+      const bytes = Buffer.from(data)
+      receive(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length))
+      return 200
+    }}
+}
 const cloud = usage => httpReply(200,{choices:[{message:{content:'A'}}],usage})
 const usage = {prompt_tokens:100,prompt_cache_hit_tokens:60,completion_tokens:1}
 const near = (actual, expected) => assert(Math.abs(actual-expected)<1e-12,`${actual} != ${expected}`)
@@ -69,7 +90,6 @@ const near = (actual, expected) => assert(Math.abs(actual-expected)<1e-12,`${act
   assert.deepEqual([matched.questions,matched.answered,matched.ok,matched.error],[1,1,true,''])
 
   settings.setApiKey('fixture-only');settings.setBaseUrl('https://api.deepseek.com');settings.setModel('deepseek-flash');settings.setJevProxy('1')
-  resetLogprobsProbe()
   queue.push(httpReply(400,{error:'logprobs unsupported'}),cloud(usage),cloud(usage))
   const proxy=new OperationController();await askSelector(body,'',proxy)
   r=M.selectorCalls(proxy)[0]

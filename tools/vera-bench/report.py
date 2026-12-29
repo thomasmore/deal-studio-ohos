@@ -7,7 +7,7 @@ Sections:
   3. compile errors -- every failed compile's diagnostics, grouped by message;
   4. tool calls -- per run, round by round: what the model asked for, what came
      back, and whether the final program used any of it;
-  5. per-request timeline -- the raw turn numbers.
+  5. per-request timeline -- every traced model request in order.
 
     python3 tools/vera-bench/report.py OUTDIR [--reasoning]
 
@@ -134,8 +134,8 @@ def write_exports(out, runs, corpus):
                      'name': r['name'], 'prompt': (r['start'] or {}).get('prompt', meta.get('prompt', '')),
                      **{k: r[k] for k in ['ok', 'active_ms', 'input_tokens', 'cached_input_tokens', 'output_tokens',
                                           'requests', 'calls_with_reported_usage']}})
-        for t in r['turns']:
-            turns.append({'name': r['name'], 'src': t.get('src'), 'round': t.get('round'),
+        for i, t in enumerate(r['turns'], 1):
+            turns.append({'name': r['name'], 'src': t.get('src'), 'turn': i,
                           'total_ms': t.get('totalMs'),
                           **{key: reported([t], field) for key, field in
                              [('input_tokens', 'inTok'), ('cached_input_tokens', 'cachedTok'), ('output_tokens', 'outTok')]}})
@@ -289,12 +289,12 @@ def main():
     md.append(f"Calls by tool: {dict(totals)}. Results offered {offered_used[0]} items, final programs used {offered_used[1]}.\n")
 
     md.append("## 5. Per-request timeline\n")
-    md.append("| run | source | round | tools offered | first byte s | reasoning s | reasoning tok | code s | total s | in tok | cached | finish | calls |")
+    md.append("| run | source | turn | tools offered | first byte s | reasoning s | reasoning tok | code s | total s | in tok | cached | finish | calls |")
     md.append("|---|---|---|---|---|---|---|---|---|---|---|---|---|")
     for r in runs:
-        for t in r["turns"]:
+        for i, t in enumerate(r["turns"], 1):
             calls = ", ".join(c["name"].replace("find_", "") for c in t.get("calls", []))
-            md.append(f"| {r['name']} | {t.get('src', 'unknown')} | {t['round']} | {'yes' if t['toolsOffered'] else 'no'} | {secs(t['firstByteMs'])} | "
+            md.append(f"| {r['name']} | {t.get('src', 'unknown')} | {i} | {'yes' if t['toolsOffered'] else 'no'} | {secs(t['firstByteMs'])} | "
                       f"{secs(t['reasonMs'])} | {t['reasonTok']} | {secs(t['contentMs'])} | {secs(t['totalMs'])} | "
                       f"{t['inTok']} | {t['cachedTok']} | {t['finish']} | {calls} |")
 
@@ -305,9 +305,11 @@ def main():
 
 def write_reasoning(run_dir, events):
     parts = []
+    turn = 0
     for e in events:
         if e["event"] == "turn":
-            parts.append(f"## {e['src']} round {e['round']} ({secs(e['reasonMs'])} s, {e['reasonTok']} tok, finish={e['finish']})\n")
+            turn += 1
+            parts.append(f"## {e['src']} turn {turn} ({secs(e['reasonMs'])} s, {e['reasonTok']} tok, finish={e['finish']})\n")
             parts.append(e.get("reasoning") or "*no reasoning*")
             for c in e.get("calls", []):
                 parts.append(f"\n→ `{c['name']}` {c['arguments']}")

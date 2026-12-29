@@ -1,4 +1,4 @@
-// The phone's function lookup (find_intent_function / find_sdk_function, DeepSeekEngine.ets's discoveryToolResult) on the
+// The phone's function lookup (find_intent_function / find_sdk_function, harness/Discovery.ets's discoveryToolResult) on the
 // host: the app's own index and embedding code, with stand-ins only for what a phone alone has.
 //
 //   const lookup = require('./host-lookup')
@@ -171,16 +171,16 @@ function ready() {
   return readiness
 }
 
-/** What the phone's lookup answers for one query, as DeepSeekEngine.ets's discoveryToolResult gives it. */
+/** What the phone's lookup answers for one query, as harness/Discovery.ets's discoveryToolResult gives it. */
 async function find(tool, query) {
   await ready()
   const {loadVera} = require('./source-loader')
-  return loadVera('DeepSeekEngine').discoveryToolResult(tool, query, 0)
+  return loadVera('harness/Discovery').discoveryToolResult(tool, query, 0)
 }
 
 /**
  * The functions an answer names, in its order: an SDK result's `target`, an intent result's address (its `call`, as
- * DeepSeekEngine.ets's intentResultsJson writes it, kind first). [] for an answer without results.
+ * harness/Discovery.ets's intentResultsJson writes it, kind first). [] for an answer without results.
  */
 function answerTargets(text) {
   let body

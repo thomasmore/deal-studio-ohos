@@ -91,7 +91,7 @@ function fixture(options = {}) {
       useLocalSelector: () => Boolean(options.localSelector),
       useLocalModel() { initialization.push('modelCheck'); return false; }
     } },
-    '../vera/LocalJev': { localJev: { prepare() { initialization.push('selector'); } } },
+    '../vera/harness/model/decision/LocalJev': { localJev: { prepare() { initialization.push('selector'); } } },
     '../vera/FormBindings': { formBindings: { init() { initialization.push('bindings'); } },
       async refreshFormBindings() { initialization.push('refreshBindings'); } },
     '../vera/FormUpdater': {
@@ -113,8 +113,8 @@ function fixture(options = {}) {
       return () => initialization.push('calleeCleanup');
     } },
     '../vera/VeraCatalogFile': { loadCatalogFile() { initialization.push('catalog'); } },
-    '../vera/LocalModelConfig': { loadLocalModelConfig() { initialization.push('modelConfig'); } },
-    '../vera/LocalModel': { initLocalModel() { initialization.push('model'); } },
+    '../vera/harness/model/local/LocalModelConfig': { localModelConfig: { load() { initialization.push('modelConfig'); } } },
+    '../vera/harness/model/local/LocalModel': { localModelRuntime: { init() { initialization.push('model'); }, release() {} } },
     '../vera/PowerKeyProbe': { startPowerKeyProbe() { initialization.push('powerProbe'); } },
     '../vera/VeraCompiler': { compileVeraSource() {
       assert(initialization.includes('catalog'), 'catalog must load before proof compilation');

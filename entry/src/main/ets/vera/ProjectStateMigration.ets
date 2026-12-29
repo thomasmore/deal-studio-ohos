@@ -1,6 +1,7 @@
 import type { LoadResult, StateHeader, CommitResult, StateIoError } from '../runtime/StateIo'
 import { statePayloadBytes } from '../runtime/StateFileFormat'
-import type { Version, VersionMetrics } from './ProjectStore'
+import type { Version } from './ProjectStore'
+import type { VersionMetrics } from './VersionMetrics'
 
 export interface ProjectVersionInput {
   projectId: string

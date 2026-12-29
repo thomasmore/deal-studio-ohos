@@ -1,6 +1,6 @@
 // The on-device model in place of the cloud (LocalModel.ets) with a stand-in for libllama.so: a request reaches the
 // model as the Qwen prompt it was trained on, its reply comes back in the shape each caller reads (SSE lines through
-// DeepSeekEngine's reader, a response body for VeraAsk and VeraLive), tool calls come out of the text and are never
+// harness/Discovery's reader, a response body for VeraAsk and VeraLive), tool calls come out of the text and are never
 // shown as text, requests run one at a time, and a cancelled one stops or never starts. No network, no model.
 'use strict'
 const assert = require('node:assert/strict')
@@ -59,7 +59,7 @@ globalThis.__veraModules = {
   'libllama.so': {default: native},
   // The model's files are "there" and whole, at the sizes local-model.json gives.
   '@kit.CoreFileKit': {fileIo: {statSync: file => {
-    const m = modelConfig.LOCAL_MODEL, a = m.adapters.find(x => String(file).endsWith('/' + x.file))
+    const m = modelConfig.localModelConfig.release, a = m.adapters.find(x => String(file).endsWith('/' + x.file))
     return {size: a ? a.bytes : m.bytes}
   }, mkdirSync() {}, unlinkSync() {}}},
   // The cloud's stream is decoded as the phone decodes it (the plan's request, below).
@@ -68,13 +68,122 @@ globalThis.__veraModules = {
 
 const {loadVera} = require('./source-loader')
 const {settings} = loadVera('SettingsStore')
-const local = loadVera('LocalModel')
+const local = loadVera('harness/model/local/LocalModel')
 // The model the phone uses is the one rawfile/local-model.json describes, read as EntryAbility reads it.
-const modelConfig = loadVera('LocalModelConfig')
-assert.equal(modelConfig.useLocalModelConfig(rawfile('local-model.json')), '', 'the bundled description is one the code takes')
-const {deepseek} = loadVera('DeepSeekEngine')
+const modelConfig = loadVera('harness/model/local/LocalModelConfig')
+function localModelConfigContext(text) {
+  return {resourceManager: {getRawFileContentSync(name) {
+    assert.equal(name, 'local-model.json')
+    return new Uint8Array(Buffer.from(text))
+  }}}
+}
+const loadLocalModelConfig = text => modelConfig.localModelConfig.load(localModelConfigContext(text))
+assert.equal(loadLocalModelConfig(rawfile('local-model.json')), '', 'the bundled description is one the code takes')
 const {OperationController} = loadVera('OperationCancellation')
 const ask = loadVera('VeraAsk')
+const {ModelGateway, ModelSettings} = loadVera('harness/model/ModelGateway')
+const newGateway = () => new ModelGateway(new ModelSettings(settings))
+const {CodeGenHarness} = loadVera('harness/CodeGenHarness')
+const {ToolLoopObserver} = loadVera('harness/ToolContract')
+const {LocalInferenceServer} = loadVera('harness/model/local/LocalInferenceServer')
+const {createCodeWriter} = loadVera('codewriter/routing/CodeWriter')
+const {InferenceOptions, InferencePrompt, InferenceSuffix} = loadVera('harness/model/Inference')
+const {extractVeraSource} = loadVera('codewriter/pipelines/SourceText')
+const {modelUnreachableError} = loadVera('ModelUnreachable')
+
+const sideEvents = []
+const localServer = new LocalInferenceServer()
+
+class SideCallView {
+  purpose = ''; model = ''; onPhone = false; ms = 0
+  inputTokens = 0; cachedTokens = 0; outputTokens = 0; ok = true
+}
+function sideCall(invocation) {
+  const out = new SideCallView()
+  out.purpose = invocation.purpose; out.model = invocation.model
+  out.onPhone = invocation.location === 'local'; out.ms = invocation.durationMs()
+  out.inputTokens = Math.max(0, invocation.usage.inputTokens); out.cachedTokens = Math.max(0, invocation.usage.cachedTokens)
+  out.outputTokens = Math.max(0, invocation.usage.outputTokens); out.ok = invocation.isOk()
+  return out
+}
+function remember(result, label) {
+  let invocation = result.suffix.invocation
+  if (label.length > 0) invocation.purpose = label
+  sideEvents.push(invocation)
+}
+const deepseek = {
+  run(request, onToken, onProgress, cancellation) {
+    const observer = new ToolLoopObserver()
+    if (onProgress !== undefined) observer.onProgress = onProgress
+    return new CodeGenHarness(newGateway(), false).run(request, onToken, observer, cancellation)
+  },
+  codeRequestHandler(cancellation) { return createCodeWriter(newGateway(), cancellation) },
+  async extractTemplateAnswer(system, user, maxTokens, purpose = 'Holes', thinking = false, cancellation) {
+    const options = new InferenceOptions(maxTokens, thinking)
+    options.temperature = 0.2
+    options.label = purpose
+    const result = await newGateway().complete(InferencePrompt.withSystemUser(system, user), options, cancellation)
+    remember(result, purpose)
+    if (result.error !== undefined || result.suffix.text === null) return {text: null, finishReason: ''}
+    return {text: extractVeraSource(result.suffix.text), finishReason: result.suffix.finishReason}
+  },
+  async extractTemplateContent(system, user, maxTokens, purpose = 'Holes', thinking = false, cancellation) {
+    return (await this.extractTemplateAnswer(system, user, maxTokens, purpose, thinking, cancellation)).text
+  },
+  async extractSketch(system, user, onText = () => {}, thinking = false, cancellation) {
+    const options = new InferenceOptions(thinking ? 12000 : 3000, thinking)
+    options.temperature = 0
+    options.label = thinking ? 'Plan of needs, thinking' : 'Plan of needs'
+    let soFar = ''
+    options.observer = {onText: piece => { soFar += piece; onText(soFar) }, onReasoning: () => {}, onActivity: () => {}}
+    const gateway = newGateway()
+    const result = await gateway.completeCloud(InferencePrompt.withSystemUser(system, user), options, cancellation)
+    remember(result, options.label)
+    let error = result.error
+    if (error !== undefined) {
+      if (!gateway.cloudAvailable()) return null
+      throw modelUnreachableError(error)
+    }
+    return result.suffix.text
+  },
+  clearSideCalls() { sideEvents.length = 0 },
+  getSideCalls() { return sideEvents.map(sideCall) },
+}
+
+function optionsFromPayload(payload) {
+  const options = new InferenceOptions(payload.max_tokens || 4096, false)
+  options.temperature = typeof payload.temperature === 'number' ? payload.temperature : 0.2
+  if (Array.isArray(payload.tools)) options.tools = payload.tools
+  if (typeof payload.tool_choice === 'string') options.toolChoice = payload.tool_choice
+  if (typeof payload.top_p === 'number') options.topP = payload.top_p
+  if (typeof payload.seed === 'number') options.seed = payload.seed
+  return options
+}
+function promptFromPayload(payload) {
+  return new InferencePrompt(payload.messages)
+}
+async function localComplete(payload, onText, cancellation, deadlineMs = 0) {
+  const options = optionsFromPayload(payload)
+  options.deadlineMs = deadlineMs
+  if (onText) {
+    options.observer = {onText: piece => onText(piece), onReasoning: () => {}, onActivity: () => {}}
+  }
+  return await localServer.complete(promptFromPayload(payload), options, cancellation)
+}
+function bodyFromSuffix(suffix) {
+  const message = {role: 'assistant', content: suffix.text || ''}
+  if (suffix.toolCalls.length > 0) message.tool_calls = suffix.toolCalls.map((call, i) => ({id: call.id || 'call_local_' + i, type: 'function', function: {name: call.name, arguments: call.arguments}}))
+  const choice = {index: 0, message, finish_reason: suffix.finishReason}
+  const usage = {prompt_tokens: Math.max(0, suffix.invocation.usage.inputTokens), completion_tokens: Math.max(0, suffix.invocation.usage.outputTokens), prompt_cache_hit_tokens: Math.max(0, suffix.invocation.usage.cachedTokens)}
+  return JSON.stringify({model: modelConfig.localModelConfig.release.name, choices: [choice], usage})
+}
+async function localChatBody(payload, cancellation) {
+  return bodyFromSuffix(await localComplete(payload, null, cancellation))
+}
+async function localChatBodyWithin(payload, ms) {
+  return bodyFromSuffix(await localComplete(payload, null, undefined, ms))
+}
+
 
 // The setting itself: on, no key is needed, the cloud's dialect is not spoken, the cloud model is still known.
 settings.model = 'deepseek-flash'
@@ -90,11 +199,22 @@ assert.equal(settings.hasCloudKey(), false, 'a new screen\'s plan does')
 assert.equal(settings.isDeepSeek(), false, 'no thinking fields for the model on the phone')
 assert.equal(settings.getModel(), 'vera-v4-e2-qwen3.5-2b-base')
 assert.equal(settings.getCloudModel(), 'deepseek-flash')
-assert.equal(settings.providerLabel(), 'On-device')
-local.initLocalModel('/data/files')
+assert.equal(settings.providerLabel(true), 'On-device')
+local.localModelRuntime.init('/data/files')
 
 const run = async () => {
-  // A side call through DeepSeekEngine: the prompt in the template, the reply read by the cloud's own SSE reader.
+
+  // A Generate/Chat widget fallback constructs CodeGenHarness with thinking: true; local execution
+  // must still use its fixed non-thinking template instead of being rejected by LocalInferenceServer.
+  {
+    const {GenerationRequest}=loadVera('harness/CodeGenHarness')
+    const thinkingGeneration=new CodeGenHarness(newGateway(), true)
+    const req=new GenerationRequest(); req.systemPrompt='SYS'; req.userPrompt='USER'
+    native.replies.push({text:'ok'})
+    await thinkingGeneration.run(req, () => {})
+    assert.ok(native.params.at(-1).temperature !== undefined)
+  }
+  // A side call through harness/Discovery: the prompt in the template, the reply read by the cloud's own SSE reader.
   native.replies.push({text: '{"holes": {"a": "return 1;"}}'})
   const answer = await deepseek.extractTemplateAnswer('SYS', 'USER', 300, 'Holes')
   assert.equal(answer.text, '{"holes": {"a": "return 1;"}}')
@@ -104,11 +224,9 @@ const run = async () => {
   assert.equal(native.params.at(-1).max_tokens, 300)
   assert.equal(native.params.at(-1).temperature, 0.2)
   assert.equal(native.inits, 1, 'the model is loaded once')
-  console.log('local-model: a DeepSeekEngine side call is answered on the phone')
+  console.log('local-model: a harness/Discovery side call is answered on the phone')
   {
     const {ProgramEditRequest}=loadVera('codewriter/routing/CodeRequestRouter')
-    const {LlamaChatInferenceServer}=loadVera('codewriter/inference/implementations/LlamaChatInferenceServer')
-    const {InferenceOptions,inferencePrompt}=loadVera('codewriter/inference/InferenceServer')
     const req=new ProgramEditRequest(300,true)
     req.language='LANGUAGE';req.source='class AppState { count: number; }';req.prompt='counter';req.change='increase count (repair this error)';req.plain=true
     native.replies.push({text:'<cannot>not available</cannot>'})
@@ -118,46 +236,40 @@ const run = async () => {
     assert.equal(native.params.at(-1).adapter,'')
     assert.ok(native.prompts.at(-1).includes('You change a VERA-L program as the person asks.'))
     assert.ok(!native.prompts.at(-1).includes('\nLANGUAGE'))
-    assert.equal(result.metadata.provider,'local-code-v2')
-    assert.equal(result.metadata.inputTokens,100)
-    assert.equal(deepseek.getSideCalls().at(-1).onPhone,true)
-    const {ConversationTurnRequest}=loadVera('codewriter/routing/CodeRequestRouter')
-    const conversation=new ConversationTurnRequest(200)
-    conversation.conversation.language='BASE LANGUAGE'
-    conversation.conversation.messages=[{role:'system',content:'BASE LANGUAGE\nOwn rules'},{role:'user',content:'write a program'}]
-    native.replies.push({text:'candidate'})
-    await deepseek.codeRequestHandler()(conversation)
-    assert.ok(native.prompts.at(-1).includes('system\nOwn rules'))
-    assert.ok(!native.prompts.at(-1).includes('BASE LANGUAGE'))
-    const {GenerateRequest}=loadVera('LlamaEngine')
-    const generation=new GenerateRequest()
+    assert.equal(result.metadata.invocations[0].location,'local')
+    assert.equal(result.metadata.invocations[0].usage.inputTokens,100)
+    assert.equal(result.metadata.invocations[0].isOk(),true)
+    const {GenerationRequest}=loadVera('harness/CodeGenHarness')
+    const generation=new GenerationRequest()
     generation.baseLanguage='BASE LANGUAGE'
     generation.systemPrompt='BASE LANGUAGE\nKeep widget and screen instructions'
     generation.userPrompt='write a program'
     generation.toolsOff=true;generation.maxTokens=30
     native.replies.push({text:'candidate'})
-    await deepseek.runCodeWorkflow(generation,()=>{})
+    await deepseek.run(generation,()=>{})
     assert.ok(native.prompts.at(-1).includes('Keep widget and screen instructions'),native.prompts.at(-1))
     assert.ok(!native.prompts.at(-1).includes('BASE LANGUAGE'))
-    const opts=new InferenceOptions(25);opts.modelAdapter='repair'
-    const prompt=inferencePrompt('ALREADY PREPARED','repair request')
+    const opts=new InferenceOptions(25, false);opts.modelAdapter='repair'
+    const prompt=InferencePrompt.withSystemUser('ALREADY PREPARED','repair request')
     // VERA v4 has no adapters, so asking for one is refused; the framing is still the same with a release that has them.
-    await assert.rejects(new LlamaChatInferenceServer().complete(prompt,opts),/not installed: repair/)
-    const {LOCAL_MODEL:release}=loadVera('LocalModelConfig')
+    await assert.rejects(new LocalInferenceServer().complete(prompt,opts),/not installed: repair/)
+    const release=loadVera('harness/model/local/LocalModelConfig').localModelConfig.release
     const shipped=release.adapters
     release.adapters=[{name:'refine',file:'r.gguf'},{name:'repair',file:'p.gguf'}]
     native.replies.push({text:'candidate'})
-    const nativeSuffix=await new LlamaChatInferenceServer().complete(prompt,opts)
+    const nativeSuffix=await new LocalInferenceServer().complete(prompt,opts)
     release.adapters=shipped
     let hostBody
     const host=require('./trained-local-inference').trainedLocalInference({endpoint:'http://127.0.0.1:1/v1',contextTokens:16384,adapters:{refine:0,repair:1},
       post:async(url,body)=>{if(url.endsWith('/tokenize')){assert.equal(body.content,native.prompts.at(-1));return {tokens:[1,2]}}hostBody=body;return {content:'candidate',stop_type:'eos',tokens_evaluated:100,tokens_predicted:7,tokens_cached:40,timings:{prompt_ms:5,predicted_ms:6}}}})
-    assert.deepEqual(await host.complete(prompt,opts),nativeSuffix)
+    const hostSuffix = await host.complete(prompt,opts)
+    assert.deepEqual([hostSuffix.text, hostSuffix.finishReason, hostSuffix.invocation.usage.inputTokens, hostSuffix.invocation.usage.outputTokens, hostSuffix.invocation.usage.cachedTokens, hostSuffix.toolCalls],
+      [nativeSuffix.text, nativeSuffix.finishReason, nativeSuffix.invocation.usage.inputTokens, nativeSuffix.invocation.usage.outputTokens, nativeSuffix.invocation.usage.cachedTokens, nativeSuffix.toolCalls])
     assert.deepEqual(hostBody.lora,[{id:0,scale:0},{id:1,scale:1}])
     const stray='<tool_call>\n<function=web_search>\n<parameter=query>\nrate\n</parameter>\n</function>\n</tool_call>'
     native.replies.push({text:stray})
-    const noTools=new InferenceOptions(100)
-    const nativeStray=await new LlamaChatInferenceServer().complete(prompt,noTools)
+    const noTools=new InferenceOptions(100, false)
+    const nativeStray=await new LocalInferenceServer().complete(prompt,noTools)
     assert.equal(nativeStray.toolCalls.length,0)
     assert.equal(nativeStray.text,stray)
     const hostStray=require('./trained-local-inference').trainedLocalInference({endpoint:'http://127.0.0.1:1/v1',contextTokens:16384,adapters:{refine:0,repair:1},
@@ -176,52 +288,41 @@ const run = async () => {
 
   // A streaming request with tools: the text before a call is shown, the call is not, and comes out as a tool call.
   {
-    const lines = []
+    let shown = ''
     native.replies.push({text: 'Let me look.\n\n<tool_call>\n<function=web_search>\n<parameter=query>\nrate\n</parameter>\n</function>\n</tool_call>'})
     const tools = [{type: 'function', function: {name: 'web_search', parameters: {type: 'object', properties: {query: {type: 'string'}}}}}]
-    await local.localChatStream({messages: [{role: 'system', content: 'S'}, {role: 'user', content: 'U'}], tools, stream: true}, l => lines.push(l))
+    const suffix = await localComplete({messages: [{role: 'system', content: 'S'}, {role: 'user', content: 'U'}], tools, stream: true}, piece => shown += piece)
     assert.ok(native.prompts.at(-1).includes('# Tools'), 'the tools are in the prompt')
-    const chunks = lines.filter(l => l !== 'data: [DONE]').map(l => JSON.parse(l.substring(6)))
-    const shown = chunks.flatMap(c => c.choices).map(c => c.delta && c.delta.content || '').join('')
     assert.equal(shown, 'Let me look.\n\n')
     assert.ok(!shown.includes('tool_call'))
-    const calls = chunks.flatMap(c => c.choices).flatMap(c => c.delta && c.delta.tool_calls || [])
-    assert.equal(calls.length, 1)
-    assert.equal(calls[0].index, 0)
-    assert.equal(calls[0].function.name, 'web_search')
-    assert.deepEqual(JSON.parse(calls[0].function.arguments), {query: 'rate'})
-    assert.equal(chunks.flatMap(c => c.choices).find(c => c.finish_reason).finish_reason, 'tool_calls')
-    const usage = chunks.find(c => c.usage).usage
-    assert.deepEqual([usage.prompt_tokens, usage.completion_tokens, usage.prompt_cache_hit_tokens], [100, 7, 40])
-    assert.equal(lines.at(-1), 'data: [DONE]')
+    assert.equal(suffix.toolCalls.length, 1)
+    assert.equal(suffix.toolCalls[0].name, 'web_search')
+    assert.deepEqual(JSON.parse(suffix.toolCalls[0].arguments), {query: 'rate'})
+    assert.equal(suffix.finishReason, 'tool_calls')
+    assert.deepEqual([suffix.invocation.usage.inputTokens, suffix.invocation.usage.outputTokens, suffix.invocation.usage.cachedTokens], [100, 7, 40])
   }
   // The same with tool_choice none (the forced last round): a call written anyway is dropped.
   {
-    const lines = []
     native.replies.push({text: '<tool_call>\n<function=web_search>\n</function>\n</tool_call>'})
-    const c = await local.localChatStream({messages: [{role: 'user', content: 'U'}], tools: [{type: 'function', function: {name: 'web_search'}}], tool_choice: 'none'}, l => lines.push(l))
-    assert.equal(c.reply.toolCalls.length, 0)
-    assert.equal(c.finishReason, 'stop')
-    assert.equal(c.content, '<tool_call>\n<function=web_search>\n</function>\n</tool_call>', 'its text stays the answer')
+    const suffix = await localComplete({messages: [{role: 'user', content: 'U'}], tools: [{type: 'function', function: {name: 'web_search'}}], tool_choice: 'none'})
+    assert.equal(suffix.toolCalls.length, 0)
+    assert.equal(suffix.finishReason, 'stop')
+    assert.equal(suffix.text, '<tool_call>\n<function=web_search>\n</function>\n</tool_call>', 'its text stays the answer')
   }
   // Cut by the limit inside a parameter: no tool round with an argument the model never finished; it stays 'length'.
   {
-    const lines = []
     native.replies.push({text: 'Let me look.\n\n<tool_call>\n<function=web_search>\n<parameter=query>\nMercedes', finish: 'length'})
     const tools = [{type: 'function', function: {name: 'web_search', parameters: {type: 'object', properties: {query: {type: 'string'}}, required: ['query']}}}]
-    const c = await local.localChatStream({messages: [{role: 'user', content: 'U'}], tools, stream: true}, l => lines.push(l))
-    assert.equal(c.reply.toolCalls.length, 0)
-    assert.equal(c.finishReason, 'length')
-    const chunks = lines.filter(l => l !== 'data: [DONE]').map(l => JSON.parse(l.substring(6)))
-    assert.equal(chunks.flatMap(c => c.choices).flatMap(c => c.delta && c.delta.tool_calls || []).length, 0)
-    assert.equal(chunks.flatMap(c => c.choices).find(c => c.finish_reason).finish_reason, 'length')
+    const suffix = await localComplete({messages: [{role: 'user', content: 'U'}], tools, stream: true})
+    assert.equal(suffix.toolCalls.length, 0)
+    assert.equal(suffix.finishReason, 'length')
   }
   console.log('local-model: tool calls are read out of the reply and never shown as text')
 
   // A response body, as VeraAsk and VeraLive read it; VeraAsk answers through it.
   {
     native.replies.push({text: 'Hello there.'})
-    const body = JSON.parse(await local.localChatBody({messages: [{role: 'user', content: 'hi'}], max_tokens: 50}))
+    const body = JSON.parse(await localChatBody({messages: [{role: 'user', content: 'hi'}], max_tokens: 50}))
     assert.equal(body.choices[0].message.content, 'Hello there.')
     assert.equal(body.choices[0].finish_reason, 'stop')
     native.replies.push({text: 'Three ideas.'})
@@ -235,7 +336,7 @@ const run = async () => {
   {
     native.maxActive = 0
     native.replies.push({text: 'first reply'}, {text: 'second reply'}, {text: 'third reply'})
-    const got = await Promise.all([1, 2, 3].map(i => local.localChatBody({messages: [{role: 'user', content: 'q' + i}]})))
+    const got = await Promise.all([1, 2, 3].map(i => localChatBody({messages: [{role: 'user', content: 'q' + i}]})))
     assert.deepEqual(got.map(b => JSON.parse(b).choices[0].message.content), ['first reply', 'second reply', 'third reply'])
     assert.equal(native.maxActive, 1, 'never two at once')
   }
@@ -247,8 +348,8 @@ const run = async () => {
     const waiting = new OperationController()
     native.replies.push({text: 'x'.repeat(300), slow: true}, {text: 'never'})
     const before = native.prompts.length
-    const a = local.localChat({messages: [{role: 'user', content: 'long'}]}, () => {}, running)
-    const b = local.localChat({messages: [{role: 'user', content: 'queued'}]}, () => {}, waiting)
+    const a = local.localModelRuntime.chat({messages: [{role: 'user', content: 'long'}]}, () => {}, running)
+    const b = local.localModelRuntime.chat({messages: [{role: 'user', content: 'queued'}]}, () => {}, waiting)
     await new Promise(r => setTimeout(r, 5))
     running.cancel()
     waiting.cancel()
@@ -258,7 +359,7 @@ const run = async () => {
     assert.equal(native.prompts.length, before + 1, 'the waiting request never started')
     native.replies.length = 0
     native.replies.push({text: 'after'})
-    const after = JSON.parse(await local.localChatBody({messages: [{role: 'user', content: 'again'}]}))
+    const after = JSON.parse(await localChatBody({messages: [{role: 'user', content: 'again'}]}))
     assert.equal(after.choices[0].message.content, 'after', 'the queue goes on after a cancel')
   }
   console.log('local-model: a cancel stops the reply being written and drops the waiting ones')
@@ -266,7 +367,7 @@ const run = async () => {
   // The on-device model is told only the form of its answer (LocalPrompt.ets): the language and the rules are cut out of a
   // writer's system prompt, the request-specific parts kept.
   {
-    const lp = loadVera('LocalPrompt')
+    const lp = loadVera('codewriter/local/LocalPrompt')
     const {SECTION_FORMAT} = loadVera('agent/SectionFormat')
     const app = loadVera('agent/AppFormat')
     const {languageWith} = loadVera('codewriter/pipelines/CatalogueLanguage')
@@ -307,17 +408,15 @@ const run = async () => {
     // An unknown tail and a prompt without the language are sent as they are.
     assert.equal(lp.localSystem(L + '\n\nSome new writer.', 'x', [L]), 'Some new writer.')
     assert.equal(lp.localSystem('You turn a request into a JSON plan', 'Tip calculator', [L]), 'You turn a request into a JSON plan')
-    lp.noteLocalLanguage(L)
     // A release trained so is sent the form alone (formOnly); an earlier one the cloud's prompt with the language cut, its rules kept.
-    const {LOCAL_MODEL} = loadVera('LocalModelConfig')
-    const trained = LOCAL_MODEL.formOnly
+    const release = loadVera('harness/model/local/LocalModelConfig').localModelConfig.release
+    const trained = release.formOnly
     assert.equal(trained, true, 'VERA v4 was trained on the form alone')
     for (const formOnly of [false, true]) {
-      LOCAL_MODEL.formOnly = formOnly
-      native.replies.push({text: '<classes>\n</classes>'})
-      await local.localChatBody({messages: [{role: 'system', content: systems[0]}, {role: 'user', content: 'Request: x'}]})
+      release.formOnly = formOnly
       const want = formOnly ? lp.LOCAL_SECTION_SYSTEM.trim() : systems[0].slice(L.length).trim()
-      assert.ok(native.prompts.at(-1).startsWith('<|im_start|>system\n' + want + '<|im_end|>'), 'the model is sent the cut prompt')
+      const msgs = lp.localMessages([{role: 'system', content: systems[0]}, {role: 'user', content: 'Request: x'}], [L], formOnly)
+      assert.equal(msgs[0].content.trim(), want.trim(), 'the model is sent the cut prompt')
     }
     // The codewriter's trained pipelines (what the phone's own writer runs) send the same form, by the release's formOnly.
     {
@@ -325,28 +424,30 @@ const run = async () => {
       const {SectionInitialRequest, SectionWriterRequest} = loadVera('codewriter/routing/CodeRequestRouter')
       for (const formOnly of [false, true]) {
         let sent = null
-        const inference = {complete: async prefix => { sent = prefix.messages[0].content; return {text: 'x', finishReason: 'stop', toolCalls: []} }}
+        const inference = {complete: async prefix => { sent = prefix.messages[0].content; const r=new InferenceSuffix(); r.text='x'; r.finishReason='stop'; r.toolCalls=[]; return r }}
         const req = Object.assign(new SectionInitialRequest(300), {section: Object.assign(new SectionWriterRequest(), {language: L, prompt: 'p', needs: ['n'], program: 'x'})})
         await trainedModelPipelines(false, [], false, formOnly).sectionInitial.handle(req, inference)
         // Without it, the cloud's system with the language cut out: the form and every rule after it.
         assert.ok(formOnly ? sent === lp.LOCAL_SECTION_SYSTEM : sent.startsWith(SECTION_FORMAT) && sent.length > lp.LOCAL_SECTION_SYSTEM.length, 'formOnly ' + formOnly)
       }
     }
-    LOCAL_MODEL.formOnly = false
-    assert.equal(lp.localMessages([{role: 'system', content: systems[3]}, {role: 'user', content: 'x'}])[0].content, systems[3].slice(L.length).trimStart())
-    LOCAL_MODEL.formOnly = trained
+    release.formOnly = false
+    assert.equal(lp.localMessages([{role: 'system', content: systems[3]}, {role: 'user', content: 'x'}], [L])[0].content, systems[3].slice(L.length).trimStart())
+    release.formOnly = trained
     // Make widget's request carries every constructor a card may use, before what the program was made for.
-    const {widgetSignatures, BLOCK_HEAD} = loadVera('LocalSignatures')
+    const sig = loadVera('codewriter/local/LocalSignatures')
+    const blockHead = 'Constructors and functions for this (arguments in order; those in [] may be left off at the end):'
     const asked = 'The program:\nfunction view(s) {}\n\nIt was made for: a counter\n\nThe home-screen widget should show: the count'
-    const withCards = widgetSignatures(asked)
-    assert.ok(withCards.indexOf(BLOCK_HEAD) > withCards.indexOf('function view') && withCards.indexOf(BLOCK_HEAD) < withCards.indexOf('It was made for'))
+    const widget = user => sig.localSignatures.withSignatures([{role: 'system', content: lp.LOCAL_WIDGET_SYSTEM}, {role: 'user', content: user}])[1].content
+    const withCards = widget(asked)
+    assert.ok(withCards.indexOf(blockHead) > withCards.indexOf('function view') && withCards.indexOf(blockHead) < withCards.indexOf('It was made for'))
     for (const k of refine.CARD_KINDS) assert.ok(withCards.includes('ui.' + k + '('), k)
-    assert.equal(widgetSignatures(withCards), withCards, 'never twice')
-    assert.equal(widgetSignatures('Request: x'), 'Request: x')
+    assert.equal(widget(withCards), withCards, 'never twice')
+    assert.equal(widget('Request: x'), 'Request: x')
   }
   // Whether a request starts something, changes it or mends it, which is what its adapter is chosen by.
   {
-    const lp = loadVera('LocalPrompt')
+    const lp = loadVera('codewriter/local/LocalPrompt')
     const repair = lp.describeRequest('Now you do not write a whole program.', 'Request: x\n\nIt failed:\n12:3 E1001 unknown name foo\n\nMend your section by edits')
     assert.deepEqual([repair.turn, repair.problem], ['repair', '12:3 E1001 unknown name foo'])
     const edit = lp.describeRequest(lp.EDIT_SYSTEM, 'The program:\n...\nThe change asked for now: bigger title')
@@ -403,27 +504,31 @@ const run = async () => {
 
   // A request the model refuses (over its context) fails with its reason.
   native.replies.push({text: '', finish: 'error', error: 'the request is 20000 tokens, the model\'s context 16384'})
-  await assert.rejects(local.localChatBody({messages: [{role: 'user', content: 'big'}]}), /20000 tokens/)
+  await assert.rejects(localChatBody({messages: [{role: 'user', content: 'big'}]}), /20000 tokens/)
   // Which adapter answers: a change of what exists, what failed, neither; and only one the release has.
   {
-    const {adapterFor} = local, {LOCAL_MODEL} = modelConfig
+    const release = modelConfig.localModelConfig.release
     const ask = user => [{role: 'system', content: 'You change a VERA-L program as the person asks.'}, {role: 'user', content: user}]
-    const both = [{name: 'refine'}, {name: 'repair'}]
+    const both = [{name: 'refine', file: 'r.gguf'}, {name: 'repair', file: 'p.gguf'}]
     const change = ask('The program:\nx\n\nThe change asked for now: Rename it'), broken = ask('The change: Rename it\n\nfailed validation:\n3:1 E2019 no\n\nRepair the failed source')
-    assert.equal(adapterFor(change, both), 'refine')
-    assert.equal(adapterFor(broken, both), 'repair')
-    assert.equal(adapterFor(ask('Add a section'), both), '')
-    assert.equal(adapterFor(change, []), '', 'a release without adapters')
-    assert.equal(adapterFor(broken, [{name: 'refine'}]), '', 'one without this one')
+    const shipped = release.adapters
+    const lp = loadVera('codewriter/local/LocalPrompt')
+    const adapterOf = async (messages, adapters) => lp.localAdapterFor(messages, adapters.map(a => a.name))
+    assert.equal(await adapterOf(change, both), 'refine')
+    assert.equal(await adapterOf(broken, both), 'repair')
+    assert.equal(await adapterOf(ask('Add a section'), both), '')
+    assert.equal(await adapterOf(change, []), '', 'a release without adapters')
+    assert.equal(await adapterOf(broken, [{name: 'refine', file: 'r.gguf'}]), '', 'one without this one')
+    release.adapters = shipped
     const n = native.params.length
     native.replies.push({text: 'ok'})
-    await local.localChatBody({messages: change})
+    await localChatBody({messages: change})
     // The release the phone uses (VERA v4) has no adapters at all: every request goes to the one model, and no adapter
     // path is loaded. A release that names them is still read and still routed -- the lines above are that rule.
     assert.equal(native.params[n].adapter, '', 'VERA v4 answers everything with the model itself')
-    assert.deepEqual(LOCAL_MODEL.adapters, [], 'VERA v4 is one file')
-    assert.equal(native.initConfig.n_ctx, LOCAL_MODEL.nCtx, 'loaded with the context local-model.json gives')
-    assert.ok(native.initConfig.model_path.endsWith('/models/' + LOCAL_MODEL.name + '.gguf'))
+    assert.deepEqual(release.adapters, [], 'VERA v4 is one file')
+    assert.equal(native.initConfig.n_ctx, release.nCtx, 'loaded with the context local-model.json gives')
+    assert.ok(native.initConfig.model_path.endsWith('/models/' + release.name + '.gguf'))
     assert.equal(native.initConfig.refine_path, undefined, 'no adapter to load')
   }
   console.log('local-model: a change and a repair are sent to their adapters, and this release has none')
@@ -432,8 +537,8 @@ const run = async () => {
     const shownOf = async text => {
       let shown = ''
       native.replies.push({text})
-      const c = await local.localChat({messages: [{role: 'user', content: 'q'}]}, p => { shown += p })
-      return [shown, c.content]
+      const c = await local.localModelRuntime.chat({messages: [{role: 'user', content: 'q'}]}, p => { shown += p })
+      return [shown, c.text]
     }
     assert.deepEqual(await shownOf('<think>\n\n</think>\n\nhello there'), ['hello there', 'hello there'])
     assert.deepEqual(await shownOf('\n<think>abc</think>{"a": 1}'), ['{"a": 1}', '{"a": 1}'])
@@ -447,19 +552,19 @@ const run = async () => {
   // A caller with a person waiting is told in time, while the queue is busy or its own reply is slow; what it asked is dropped.
   {
     native.replies.push({text: 'y'.repeat(300), slow: true})
-    const busy = local.localChat({messages: [{role: 'user', content: 'long'}]}, () => {})
+    const busy = local.localModelRuntime.chat({messages: [{role: 'user', content: 'long'}]}, () => {})
     const before = native.prompts.length
     const started = Date.now()
-    await assert.rejects(local.localChatBodyWithin({messages: [{role: 'user', content: 'waits'}]}, 30), /did not answer/)
+    await assert.rejects(localChatBodyWithin({messages: [{role: 'user', content: 'waits'}]}, 30), /did not answer/)
     assert.ok(Date.now() - started < 150, 'given up while the one before still writes')
     await busy
     assert.equal(native.prompts.length, before + 1, 'the request given up never reached the model')
     native.replies.push({text: 'z'.repeat(600), slow: true})
     const stops = native.stopped
-    await assert.rejects(local.localChatBodyWithin({messages: [{role: 'user', content: 'slow'}]}, 30), /did not answer/)
+    await assert.rejects(localChatBodyWithin({messages: [{role: 'user', content: 'slow'}]}, 30), /did not answer/)
     assert.equal(native.stopped, stops + 1, 'a reply being written is stopped')
     native.replies.push({text: 'quick'})
-    const body = JSON.parse(await local.localChatBodyWithin({messages: [{role: 'user', content: 'q'}]}, 5000))
+    const body = JSON.parse(await localChatBodyWithin({messages: [{role: 'user', content: 'q'}]}, 5000))
     assert.equal(body.choices[0].message.content, 'quick')
   }
   console.log('local-model: Vera.Ask and Vera.Live are answered in time or told no')
@@ -468,39 +573,90 @@ const run = async () => {
   {
     native.replies.push({text: 'w'.repeat(60), slow: true})
     const inits = native.inits
-    const last = local.localChat({messages: [{role: 'user', content: 'last'}]}, () => {})
-    await local.releaseLocalModel()
+    const last = local.localModelRuntime.chat({messages: [{role: 'user', content: 'last'}]}, () => {})
+    await local.localModelRuntime.release(() => true)
     assert.equal(native.frees, 0, 'on: kept')
     settings.localModel = ''
-    const freed = local.releaseLocalModel()
+    const kept = local.localModelRuntime.release(() => settings.useLocalModel())
+    settings.localModel = '1'
+    await kept
+    assert.equal(native.frees, 0, 'switched on again before release: kept')
+    settings.localModel = ''
+    const freed = local.localModelRuntime.release(() => settings.useLocalModel())
     await last
     await freed
     assert.equal(native.frees, 1)
-    await local.releaseLocalModel()
+    await local.localModelRuntime.release(() => settings.useLocalModel())
     assert.equal(native.frees, 1, 'nothing to let go twice')
     settings.localModel = '1'
     native.replies.push({text: 'again'})
-    await local.localChatBody({messages: [{role: 'user', content: 'q'}]})
+    await localChatBody({messages: [{role: 'user', content: 'q'}]})
     assert.equal(native.inits, inits + 1, 'loaded anew')
   }
   console.log('local-model: switched off, the memory is let go')
 
+  // Cancelling a caller does not wait for native loading or for its turn in the queue.
+  {
+    await local.localModelRuntime.release(() => false)
+    const init = native.llamaChatInit
+    let notifyLoading, finishLoad
+    const loading = new Promise(resolve => { notifyLoading = resolve })
+    const loadGate = new Promise(resolve => { finishLoad = resolve })
+    native.llamaChatInit = async config => {
+      notifyLoading()
+      await loadGate
+      return init(config)
+    }
+    const before = native.prompts.length
+    const stops = native.stopped
+    try {
+      const loadingCaller = new OperationController()
+      const queuedCaller = new OperationController()
+      const a = localComplete({messages: [{role: 'user', content: 'cancel during load'}]}, null, loadingCaller)
+      await loading
+      const b = localComplete({messages: [{role: 'user', content: 'cancel while queued'}]}, null, queuedCaller, 60000)
+      const rejected = Promise.all([a, b].map(call => assert.rejects(call, {name: 'OperationCancelledError'})))
+      loadingCaller.cancel()
+      queuedCaller.cancel()
+      await Promise.race([rejected, new Promise((_, reject) => setImmediate(() => {
+        reject(new Error('cancelled callers did not reject while native loading remained blocked'))
+      }))])
+      assert.equal(native.prompts.length, before, 'no inference started during loading')
+      assert.equal(native.stopped, stops, 'neither cancellation stops the shared model load')
+    } finally {
+      finishLoad()
+      native.llamaChatInit = init
+    }
+    native.replies.push({text: 'after loading'})
+    const next = await localComplete({messages: [{role: 'user', content: 'after cancelled callers'}]})
+    assert.equal(next.text, 'after loading')
+    assert.equal(native.prompts.length, before + 1, 'neither cancelled request reached native inference')
+    assert.match(native.prompts.at(-1), /after cancelled callers/)
+  }
+  console.log('local-model: cancelling callers rejects before native loading or queue completion')
+
   // A release is asked as it was trained: data v1's form without signatures, data v2's with them (VERA v2, the one the phone uses).
   {
-    const {localRequest} = loadVera('LocalRequest')
-    const S = loadVera('LocalSignatures')
-    const lp = loadVera('LocalPrompt')
+    const S = loadVera('codewriter/local/LocalSignatures')
+    const lp = loadVera('codewriter/local/LocalPrompt')
     const messages = [{role: 'system', content: lp.EDIT_SYSTEM}, {role: 'user', content: 'The program:\nx\n\nThe change asked for now: add a button to edit an entry'}]
-    S.setRequestIndexText('{"version":"v","names":["ui.Button"],"requests":[["let me edit an entry",[0]]]}')
-    assert.equal(modelConfig.LOCAL_MODEL.requestsV2, true)
-    assert.equal(modelConfig.LOCAL_MODEL.requestIndex, JSON.parse(rawfile('local-requests.json')).version,
+    S.localSignatures.setRequestIndexText('{"version":"v","names":["ui.Button"],"requests":[["let me edit an entry",[0]]]}')
+    assert.equal(modelConfig.localModelConfig.release.requestsV2, true)
+    assert.equal(modelConfig.localModelConfig.release.requestIndex, JSON.parse(rawfile('local-requests.json')).version,
       'trained with the request index this build ships')
     const v1 = JSON.parse(rawfile('local-model.json'))
     delete v1.requestsV2; delete v1.requestIndex; delete v1.formOnly
-    assert.equal(modelConfig.parseLocalModelConfig(JSON.stringify(v1)).requestsV2, false, 'a model trained on data v1 says nothing')
-    assert.equal(localRequest(messages, false)[1].content, messages[1].content)
-    assert.ok(localRequest(messages, true)[1].content.includes('ui.Button('))
-    S.setRequestIndex(null)
+    assert.equal(loadLocalModelConfig(JSON.stringify(v1)), '')
+    assert.equal(modelConfig.localModelConfig.release.requestsV2, false, 'a model trained on data v1 says nothing')
+    let prepared = lp.localMessages(messages, [], modelConfig.localModelConfig.release.formOnly)
+    if (modelConfig.localModelConfig.release.requestsV2) prepared = S.localSignatures.withSignatures(prepared)
+    assert.ok(!JSON.stringify(prepared).includes('ui.Button('), 'a data v1 model is not shown signatures')
+    assert.equal(prepared[1].content, messages[1].content, 'its request is sent unchanged')
+    assert.equal(loadLocalModelConfig(rawfile('local-model.json')), '')
+    prepared = lp.localMessages(messages, [], modelConfig.localModelConfig.release.formOnly)
+    if (modelConfig.localModelConfig.release.requestsV2) prepared = S.localSignatures.withSignatures(prepared)
+    assert.ok(JSON.stringify(prepared).includes('ui.Button('), 'a data v2 model is shown signatures')
+    S.localSignatures.setRequestIndexText('')
   }
   console.log('local-model: the release decides the form of its requests')
 
@@ -511,40 +667,54 @@ const run = async () => {
     const statSync = fsStub.statSync
     fsStub.statSync = () => { throw Error('absent') }
     downloads.push = t => { tasks.push(t) }
-    local.setDownloadStallMs(30)
-    assert.equal(await local.downloadLocalModel({}, () => {}), false, 'nothing came')
-    assert.equal(tasks.length, 1)
-    assert.equal(tasks[0].config.enableMetered, false)
-    assert.ok(tasks[0].deleted, 'the task is not left running')
-    const removed = local.downloadLocalModel({}, () => {})
-    await new Promise(r => setTimeout(r, 5))
-    tasks[1].on_.remove()
-    assert.equal(await removed, false)
-    assert.ok(/was removed/.test(local.localModelStatus()))
-    const paused = local.downloadLocalModel({}, () => {})
-    await new Promise(r => setTimeout(r, 5))
-    tasks[2].on_.pause()
-    assert.equal(await paused, false)
-    assert.ok(/paused/.test(local.localModelStatus()))
-    local.setDownloadStallMs(local.DOWNLOAD_STALL_MS)
-    fsStub.statSync = statSync
+    const realSetTimeout = global.setTimeout
+    const stalls = []
+    global.setTimeout = (fn, ms, ...args) => {
+      if (ms === 60000) { stalls.push(fn); return -1 }
+      return realSetTimeout(fn, ms, ...args)
+    }
+    try {
+      const stalled = local.localModelRuntime.download({}, () => {})
+      for (let i = 0; i < 5 && stalls.length === 0; i++) await new Promise(r => realSetTimeout(r, 0))
+      assert.equal(stalls.length, 1)
+      stalls[0]()
+      assert.equal(await stalled, false, 'nothing came')
+      assert.equal(tasks.length, 1)
+      assert.equal(tasks[0].config.enableMetered, false)
+      assert.ok(tasks[0].deleted, 'the task is not left running')
+      const removed = local.localModelRuntime.download({}, () => {})
+      await new Promise(r => realSetTimeout(r, 5))
+      tasks[1].on_.remove()
+      assert.equal(await removed, false)
+      assert.ok(/was removed/.test(local.localModelRuntime.status()))
+      const paused = local.localModelRuntime.download({}, () => {})
+      await new Promise(r => realSetTimeout(r, 5))
+      tasks[2].on_.pause()
+      assert.equal(await paused, false)
+      assert.ok(/paused/.test(local.localModelRuntime.status()))
+    } finally {
+      global.setTimeout = realSetTimeout
+      fsStub.statSync = statSync
+    }
   }
   console.log('local-model: a stalled download is given up')
 
   // The description: every value the code cannot use is refused whole, naming it, and the phone then has no model and says why.
   {
     const good = rawfile('local-model.json')
-    const m = modelConfig.parseLocalModelConfig(good)
+    assert.equal(loadLocalModelConfig(good), '')
+    const m = modelConfig.localModelConfig.release
     assert.deepEqual([m.name, m.template, m.nCtx, m.rewrites, m.adapters.length], ['vera-v4-e2-qwen3.5-2b-base', 'qwen3.5', 8192, false, 0])
     // A release that does name adapters is read whole: this one simply has none.
     const withAdapters = JSON.parse(good)
     withAdapters.files.refine = Object.assign({}, withAdapters.files.base)
     withAdapters.files.repair = Object.assign({}, withAdapters.files.base)
-    assert.deepEqual(modelConfig.parseLocalModelConfig(JSON.stringify(withAdapters)).adapters.map(a => a.name), ['refine', 'repair'])
+    assert.equal(loadLocalModelConfig(JSON.stringify(withAdapters)), '')
+    assert.deepEqual(modelConfig.localModelConfig.release.adapters.map(a => a.name), ['refine', 'repair'])
     const bad = (change, why) => {
       const o = JSON.parse(good)
       change(o)
-      assert.throws(() => modelConfig.parseLocalModelConfig(JSON.stringify(o)), why)
+      assert.match(loadLocalModelConfig(JSON.stringify(o)), why)
     }
     bad(o => { o.template = 'llama3' }, /template "llama3" is not one of qwen2.5, qwen3.5/)
     bad(o => { o.files.style = o.files.base }, /files has "style": the adapters are refine, repair/)
@@ -560,20 +730,21 @@ const run = async () => {
     bad(o => { o.formOnly = 1 }, /formOnly must be true or false/)
     bad(o => { delete o.requestIndex; o.requestsV2 = false; o.formOnly = true }, /formOnly is for a model with requestsV2/)
     bad(o => { o.rewrites = 'yes' }, /rewrites must be true or false/)
-    assert.throws(() => modelConfig.parseLocalModelConfig('{'), /not JSON/)
+    assert.match(loadLocalModelConfig('{'), /not JSON/)
     const adapterless = JSON.parse(good)
     delete adapterless.files.refine; delete adapterless.files.repair
-    assert.deepEqual(modelConfig.parseLocalModelConfig(JSON.stringify(adapterless)).adapters, [], 'the model alone answers everything')
+    assert.equal(loadLocalModelConfig(JSON.stringify(adapterless)), '')
+    assert.deepEqual(modelConfig.localModelConfig.release.adapters, [], 'the model alone answers everything')
 
-    assert.match(modelConfig.useLocalModelConfig('{"name": "x"}'), /^local-model.json: /)
-    assert.equal(modelConfig.LOCAL_MODEL.name, '')
-    assert.equal(local.localModelPresent(), false)
+    assert.match(loadLocalModelConfig('{"name": "x"}'), /^local-model.json: /)
+    assert.equal(modelConfig.localModelConfig.release.name, '')
+    assert.equal(local.localModelRuntime.present(), false)
     assert.equal(settings.getModel(), '')
     let said = ''
-    assert.equal(await local.downloadLocalModel({}, s => { said = s }), false)
+    assert.equal(await local.localModelRuntime.download({}, s => { said = s }), false)
     assert.match(said, /^No on-device model: local-model.json: /)
-    assert.equal(modelConfig.useLocalModelConfig(good), '')
-    assert.equal(modelConfig.localModelConfigError(), '')
+    assert.equal(loadLocalModelConfig(good), '')
+    assert.equal(modelConfig.localModelConfig.error(), '')
     assert.equal(settings.getModel(), 'vera-v4-e2-qwen3.5-2b-base')
   }
   console.log('local-model: the model is the one local-model.json describes, and only one the code can use')

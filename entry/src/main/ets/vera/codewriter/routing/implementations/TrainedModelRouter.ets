@@ -8,7 +8,6 @@ import { TrainedSurfacePipeline } from '../../pipelines/program/surface/Trained'
 import { TrainedProgramRewritePipeline } from '../../pipelines/program/rewrite/Trained'
 import { TrainedWidgetInitialPipeline } from '../../pipelines/widget/initial/Trained'
 import { TrainedWidgetRepairPipeline } from '../../pipelines/widget/repair/Trained'
-import { TrainedConversationTurnPipeline } from '../../pipelines/conversation/turn/Trained'
 import { TrainedProgramEditPipeline } from '../../pipelines/program/edit/Trained'
 import { TrainedProgramRepairPipeline } from '../../pipelines/program/repair/Trained'
 /** `formOnly`: the section, app and widget writers send the answer's form alone (LocalPrompt.localForm), for a model trained so. */
@@ -24,7 +23,6 @@ export function trainedModelPipelines(requestsV2: boolean, adapters: string[], u
   pipelines.programRewrite = new TrainedProgramRewritePipeline(requestsV2, adapters, unwrapSource)
   pipelines.widgetInitial = new TrainedWidgetInitialPipeline(requestsV2, adapters, unwrapSource, formOnly)
   pipelines.widgetRepair = new TrainedWidgetRepairPipeline(requestsV2, adapters, unwrapSource, formOnly)
-  pipelines.conversationTurn = new TrainedConversationTurnPipeline(requestsV2, adapters)
   pipelines.programEdit = new TrainedProgramEditPipeline(requestsV2, adapters, unwrapSource)
   pipelines.programRepair = new TrainedProgramRepairPipeline(requestsV2, adapters, unwrapSource)
   return pipelines

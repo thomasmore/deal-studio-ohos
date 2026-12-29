@@ -9,8 +9,7 @@ import type { WidgetActionTarget } from '../vera/FormUpdater'
 import { store } from '../vera/ProjectStore'
 import { formBindings } from '../vera/FormBindings'
 import { settings } from '../vera/SettingsStore'
-import { localJev } from '../vera/LocalJev'
-import { resetLogprobsProbe } from '../vera/JevProxy'
+import { localJev } from '../vera/harness/model/decision/LocalJev'
 import { AbilityContext, requestCalendarPermissions, requestMicrophonePermission } from '../vera/VeraPermissions'
 import { runProbe } from '../vera/IntentProbe'
 import { runSdkProbe, requestSdkSearch } from '../vera/VeraSdkProbe'
@@ -31,8 +30,8 @@ import { startedByApp, presentDevParameters, describeCaller } from '../component
 import { StageTrace, StateLifecycleDiag } from '../runtime/trace/StageTrace'
 import { InProcessHost } from '../runtime/InProcessHost'
 import { widgetBackground, WidgetBackgroundGrant, BackgroundEvent, BackgroundOutcome } from '../runtime/WidgetBackground'
-import { initLocalModel, localModelPresent, downloadLocalModel, releaseLocalModel } from '../vera/LocalModel'
-import { loadLocalModelConfig } from '../vera/LocalModelConfig'
+import { localModelRuntime } from '../vera/harness/model/local/LocalModel'
+import { localModelConfig } from '../vera/harness/model/local/LocalModelConfig'
 import { runCodewriterBenchmarksDevice } from '../vera/benchmarks/DeviceBenchmarkAdapter'
 import { registerWidgetActionCall } from '../vera/WidgetActionCall'
 
@@ -132,8 +131,8 @@ export default class EntryAbility extends UIAbility {
     this.uiInitialized = true
     this.initialCallBackgroundPending = false
     loadCatalogFile(this.context.filesDir)
-    loadLocalModelConfig(this.context)
-    initLocalModel(this.context.filesDir)
+    localModelConfig.load(this.context)
+    localModelRuntime.init(this.context.filesDir)
     startPowerKeyProbe()
     if (want !== undefined) {
       this.extractProjectId(want)
@@ -331,8 +330,9 @@ export default class EntryAbility extends UIAbility {
    *     --ps apiBase https://api.openai.com/v1
    *
    * Omitted, the default is DeepSeek's. Persisted, so a provider switch survives
-   * a restart. When this is not DeepSeek's host, the request builders omit the
-   * DeepSeek-only `thinking` and `reasoning_effort` fields (SettingsStore.isDeepSeek).
+   * a restart. The request dialect follows the endpoint/model
+   * (SettingsStore.cloudDialect): DeepSeek fields for DeepSeek, `enable_thinking`
+   * for DashScope/Alibaba/GLM, and standard OpenAI fields otherwise.
    */
   private extractApiBase(want: Want): void {
     let params = want.parameters as Record<string, Object>
@@ -362,9 +362,6 @@ export default class EntryAbility extends UIAbility {
     if (text.length === 0) { return }
     settings.init(this.context.filesDir)
     settings.setModel(text)
-    // A model changed via launch param: drop any cached logprobs rejection so the
-    // proxy re-probes under the new model (support is per model, not per provider).
-    resetLogprobsProbe()
     hilog.info(DOMAIN, 'VERA', 'API model updated from launch parameter')
   }
 
@@ -469,15 +466,15 @@ export default class EntryAbility extends UIAbility {
     settings.init(this.context.filesDir)
     settings.setLocalModel(on)
     hilog.info(DOMAIN, 'VERA', 'On-device model ' + (on ? 'on' : 'off') + ' from launch parameter')
-    if (!on) { releaseLocalModel() }
+    if (!on) { localModelRuntime.release((): boolean => settings.useLocalModel()) }
     this.fetchLocalModel()
   }
 
   /** While the on-device model is on and its file is not here yet, it is downloaded once in the background. */
   private fetchLocalModel(): void {
     settings.init(this.context.filesDir)
-    if (!settings.useLocalModel() || localModelPresent()) { return }
-    downloadLocalModel(this.context, (status: string): void => { hilog.info(DOMAIN, 'VERA', status) })
+    if (!settings.useLocalModel() || localModelRuntime.present()) { return }
+    localModelRuntime.download(this.context, (status: string): void => { hilog.info(DOMAIN, 'VERA', status) })
   }
 
   /**

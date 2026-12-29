@@ -24,9 +24,11 @@ tap.install()
 const {loadVera} = require('./source-loader')
 const {settings} = loadVera('SettingsStore')
 Object.assign(settings, {hasExaKey: () => Boolean(process.env.EXA_API_KEY), getExaKey: () => process.env.EXA_API_KEY || '', hasApiKey: () => true,
-  getApiKey: () => process.env.ARKESTR_API_KEY || '', getBaseUrl: () => 'https://api.deepseek.com', getModel: () => 'deepseek-flash'})
+  getApiKey: () => process.env.ARKESTR_API_KEY || '', getBaseUrl: () => 'https://api.deepseek.com', getCloudModel: () => 'deepseek-flash'})
 const {findSource} = loadVera('VeraSourceFind')
 const {appSourceCalls} = loadVera('SourceAppCalls')
+const {ModelGateway, ModelSettings} = loadVera('harness/model/ModelGateway')
+const newGateway = () => new ModelGateway(new ModelSettings(settings))
 const {liveNeed} = loadVera('LiveBlock')
 const {SketchLive} = loadVera('VeraCompose')
 const {liveFetch} = loadVera('VeraLive')
@@ -38,10 +40,10 @@ const items = fs.readFileSync(itemFile, 'utf8').split('\n').filter(l => l.trim()
 async function live(log, figure) {
   const want = Object.assign(new SketchLive(), {id: 'figure', label: figure, means: figure, query: figure})
   log.task = 'source-find'
-  const found = await tap.run(log, () => findSource(liveNeed('Show ' + figure + ' as it is now', [want]), appSourceCalls()))
+  const found = await tap.run(log, () => findSource(liveNeed('Show ' + figure + ' as it is now', [want]), appSourceCalls(newGateway())))
   log.asks.push({kind: 'source', seq: log.seq++, ok: found.spec !== null, spec: found.spec, tried: found.tried})
   log.task = 'live-read'
-  const answer = await tap.run(log, () => liveFetch(new Map([['query', figure], ['labels', figure]])))
+  const answer = await tap.run(log, () => liveFetch(new Map([['query', figure], ['labels', figure]]), newGateway()))
   log.asks.push({kind: 'live', seq: log.seq++, labels: [figure], answer})
   return (found.spec !== null ? 'source found' : 'no source') + ', live ' + answer.split('\n')[0].slice(0, 60)
 }
@@ -50,7 +52,7 @@ async function words(log, maxWords, prompt) {
   log.task = 'ask-text'
   // The per-minute cap is the person's key guarded against one program; the harness asks for many programs at once.
   resetAsk()
-  const answer = await tap.run(log, () => askText(new Map([['prompt', prompt], ['maxWords', String(maxWords)]])))
+  const answer = await tap.run(log, () => askText(new Map([['prompt', prompt], ['maxWords', String(maxWords)]]), newGateway()))
   log.asks.push({kind: 'ask-result', seq: log.seq++, prompt, maxWords: Number(maxWords), answer})
   return answer.startsWith('error') ? answer : answer.split(/\s+/).length + ' words'
 }

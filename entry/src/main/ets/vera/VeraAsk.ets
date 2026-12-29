@@ -11,9 +11,9 @@
  * later, it is asked anew: "Another idea" that gave the same words looked broken.
  */
 
-import { http } from '@kit.NetworkKit'
 import { settings } from './SettingsStore'
-import { localChatBodyWithin } from './LocalModel'
+import { InferenceOptions, InferencePrompt } from './harness/model/Inference'
+import { ModelGateway, ModelSettings } from './harness/model/ModelGateway'
 
 /** The program's address for this function; the compiler lets the `Vera.` prefix through without the SDK index. */
 export const ASK_TARGET: string = 'Vera.Ask.text'
@@ -64,60 +64,21 @@ function askAllowed(now: number): boolean {
 /** How long the model on the phone has, behind what it is already writing: up to 1200 tokens, slower than the cloud's 30 s. */
 const LOCAL_ASK_MS: number = 120000
 
-async function askModel(prompt: string, maxWords: number): Promise<string | null> {
-  let client = http.createHttp()
-  try {
-    let messages: Record<string, Object>[] = []
-    let sys: Record<string, Object> = {}
-    sys['role'] = 'system'
-    sys['content'] = SYSTEM + ' Keep to ' + maxWords.toString() + ' words at most.'
-    messages.push(sys)
-    let usr: Record<string, Object> = {}
-    usr['role'] = 'user'
-    usr['content'] = prompt
-    messages.push(usr)
-    let payload: Record<string, Object> = {}
-    payload['model'] = settings.getModel()
-    payload['messages'] = messages
-    payload['stream'] = false
-    payload['temperature'] = 0.7
-    payload['max_tokens'] = Math.min(1200, Math.ceil(maxWords * 2.5) + 40)
-    if (settings.isDeepSeek()) {
-      let thinking: Record<string, Object> = {}
-      thinking['type'] = 'disabled'
-      payload['thinking'] = thinking
-    }
-    let resultText = ''
-    if (settings.useLocalModel()) {
-      resultText = await localChatBodyWithin(payload, LOCAL_ASK_MS)
-    } else {
-      let headers: Record<string, string> = {}
-      headers['Content-Type'] = 'application/json'
-      headers['Authorization'] = 'Bearer ' + settings.getApiKey()
-      let response = await client.request(settings.getBaseUrl() + '/chat/completions', {
-        method: http.RequestMethod.POST,
-        header: headers,
-        extraData: JSON.stringify(payload),
-        connectTimeout: 5000,
-        readTimeout: 30000
-      })
-      if ((response.responseCode as number) !== 200) { return null }
-      resultText = response.result as string
-    }
-    let parsed = JSON.parse(resultText) as Record<string, Object>
-    let choices = parsed['choices'] as Object[]
-    let message = (choices[0] as Record<string, Object>)['message'] as Record<string, Object>
-    let content = message['content']
-    return typeof content === 'string' ? (content as string).trim() : null
-  } catch (_e) {
-    return null
-  } finally {
-    try { client.destroy() } catch (_e2) {}
-  }
+async function askModel(prompt: string, maxWords: number, gateway: ModelGateway): Promise<string | null> {
+  let system = SYSTEM + ' Keep to ' + maxWords.toString() + ' words at most.'
+  let options = new InferenceOptions(Math.min(1200, Math.ceil(maxWords * 2.5) + 40), false)
+  options.temperature = 0.7
+  options.connectTimeoutMs = 5000
+  options.readTimeoutMs = 30000
+  options.deadlineMs = LOCAL_ASK_MS
+  let result = await gateway.complete(InferencePrompt.withSystemUser(system, prompt), options)
+  if (result.error !== undefined || result.suffix.text === null) { return null }
+  return result.suffix.text.trim()
 }
 
-/** The answer to one `Vera.Ask.text` call. Never throws. */
-export async function askText(params: Map<string, string>): Promise<string> {
+/** One plain request through the injected gateway (or a fresh one over current settings). */
+export async function askText(params: Map<string, string>, gateway?: ModelGateway): Promise<string> {
+  let model = gateway !== undefined ? gateway : new ModelGateway(new ModelSettings(settings))
   let prompt = (params.get('prompt') ?? '').trim()
   if (prompt.length === 0) { return 'error: nothing was asked' }
   if (prompt.length > PROMPT_CHARS) { prompt = prompt.substring(0, PROMPT_CHARS) }
@@ -128,9 +89,9 @@ export async function askText(params: Map<string, string>): Promise<string> {
   let now = Date.now()
   let kept = answers.get(key)
   if (kept !== undefined && now - kept.at < ASK_REUSE_MS) { return kept.text }
-  if (!settings.hasApiKey()) { return 'error: no model key on this phone' }
+  if (!model.available()) { return 'error: no model key on this phone' }
   if (!askAllowed(now)) { return 'error: asked too often, try again in a minute' }
-  let text = await askModel(prompt, words)
+  let text = await askModel(prompt, words, model)
   if (text === null || text.length === 0) { return 'error: the model did not answer' }
   // An answer that happened to begin with the failure word would read as one.
   if (/^(error|declined)/i.test(text)) { text = '- ' + text }

@@ -1,15 +1,19 @@
 import { BlockCalls } from './SectionFill'
 import { CodeRequest, CodeRequestHandler, CodeResponse } from './codewriter/routing/CodeRequestRouter'
-import { deepseek, discoveryToolResult } from './DeepSeekEngine'
+import { discoveryToolResult, SEARCH_MIN_SCORE } from './harness/Discovery'
+import { InferenceOptions, InferencePrompt, ModelInvocation } from './harness/model/Inference'
+import { ModelGateway } from './harness/model/ModelGateway'
+import { extractVeraSource } from './codewriter/pipelines/SourceText'
+import { createCodeWriter } from './codewriter/routing/CodeWriter'
 import { webSearch } from './VeraWebSearch'
 import { OperationCancellation, PredicateCancellation, throwIfCancelled } from './OperationCancellation'
 import { findSource, SourceFound } from './VeraSourceFind'
 import { appSourceCalls } from './SourceAppCalls'
 import { traceLookup } from './VeraTiming'
 
-export function appBlockCalls(canSearch: boolean, status: (text: string) => void = (_text: string): void => {},
-    cancelled: () => boolean = (): boolean => false, cancellation?: OperationCancellation,
-    handleCodeRequest?: CodeRequestHandler): BlockCalls {
+export function appBlockCalls(canSearch: boolean, status: (text: string) => void,
+    cancelled: () => boolean, cancellation: OperationCancellation | undefined,
+    handleCodeRequest: CodeRequestHandler | undefined, gateway: ModelGateway): BlockCalls {
   let calls = new BlockCalls()
   /** This step's own status line, put back after a search has waited for its model. */
   let shown = ''
@@ -31,7 +35,7 @@ export function appBlockCalls(canSearch: boolean, status: (text: string) => void
     calls.source = async (need: string): Promise<SourceFound> => {
       check()
       try {
-        return await findSource(need, appSourceCalls(operation))
+        return await findSource(need, appSourceCalls(gateway, operation, calls.invocations))
       } finally {
         check()
       }
@@ -40,15 +44,25 @@ export function appBlockCalls(canSearch: boolean, status: (text: string) => void
   calls.content = async (system: string, user: string, budget: number): Promise<string | null> => {
     check()
     try {
-      return await deepseek.extractTemplateContent(system, user, budget, 'Text for the blocks', false, operation)
+      let options = new InferenceOptions(budget, false)
+      options.label = 'Text for the blocks'
+      options.traceSource = 'template'
+      let result = await gateway.complete(InferencePrompt.withSystemUser(system, user), options, operation)
+      calls.invocations.push(result.suffix.invocation.clone())
+      if (result.error !== undefined || result.suffix.text === null) { return null }
+      return extractVeraSource(result.suffix.text)
     } finally {
       check()
     }
   }
-  let ask = handleCodeRequest !== undefined ? handleCodeRequest : deepseek.codeRequestHandler(operation)
+  let ask = handleCodeRequest !== undefined ? handleCodeRequest : createCodeWriter(gateway, operation)
   calls.handleCodeRequest = async <R extends CodeResponse>(request: CodeRequest<R>): Promise<R> => {
     check()
-    try { return await ask(request) } finally { check() }
+    try {
+      let response = await ask(request)
+      for (let invocation of response.metadata.invocations) { calls.invocations.push(invocation.clone()) }
+      return response
+    } finally { check() }
   }
   calls.sdkContext = async (prompt: string): Promise<string> => {
     check()
@@ -60,7 +74,7 @@ export function appBlockCalls(canSearch: boolean, status: (text: string) => void
         (waiting: string): void => {
           if (calls.cancelled()) { return }
           if (waiting.length > 0) { waited = true; status(waiting) } else if (waited) { waited = false; status(shown) }
-        })
+        }, undefined, SEARCH_MIN_SCORE, gateway.usesLocal())
       traceLookup('find_sdk_function', prompt.substring(0, 300), reply)
       return reply.substring(0, 2500)
     } finally {

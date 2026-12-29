@@ -20,7 +20,7 @@ const {compileVeraSource} = loadVera('VeraCompiler')
 const {holesOf, holeValues, fillHoles} = loadVera('VeraHoles')
 const {parseFunctionHoleResponse} = loadVera('codewriter/pipelines/function/FunctionBodyFormat')
 const {createCodeRequestHandler} = loadVera('codewriter/CodeRequestHandlers')
-const {HttpInferenceServer} = loadVera('codewriter/inference/implementations/HttpInferenceServer')
+const {FakeInferenceServer: HttpInferenceServer} = require('./source-loader')
 const {VirtualMachine, deserializeVbc2, decodeRuntimeValue} = loadVera('VeraInterpreter')
 const {UiHostEnvironment, decodeVeraUi} = loadVera('VeraUi')
 const {foundTargets} = loadVera('codewriter/pipelines/section/SectionRules')
@@ -126,7 +126,7 @@ async function one([family, label, hole, prompt]) {
     finally { Object.assign(entry, meta); events.push(entry) }
   }
   const build = builder(kinds)
-  const fill = await fillHoles(prompt, kinds, createCodeRequestHandler('hole-run', new HttpInferenceServer(async prefix => ({
+  const fill = await fillHoles(prompt, kinds, createCodeRequestHandler(new HttpInferenceServer(async prefix => ({
     text: await ask(prefix.messages[0].content, prefix.messages[1].content), finishReason: ''
   }))), build, baseValues(kinds), sdkContext)
   const kept = fill.bodies.size > 0 ? behaviour(hole, build(fill.bodies), Object.fromEntries(fill.bodies), sdkContext) : 'nothing kept'

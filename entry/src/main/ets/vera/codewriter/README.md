@@ -12,7 +12,6 @@ codewriter/
     function/{bodies,repair}/
     widget/{initial,repair}/
     program/{edit,rewrite,repair,surface}/
-    conversation/turn/
   inference/
     InferenceServer.ets
     implementations/
@@ -25,9 +24,8 @@ codewriter/
 
 The public router contract owns all concrete requests, responses and their
 operation data. It also defines a generic pipeline interface and typed aliases for each operation.
-There are twelve slots: section initial/edit/rewrite, function bodies/repair,
-widget initial/repair, program edit/rewrite/repair/surface and
-conversation turn. Shared prompt helpers live under their operation family;
+There are eleven slots: section initial/edit/rewrite, function bodies/repair,
+widget initial/repair and program edit/rewrite/repair/surface. Shared prompt helpers live under their operation family;
 callers construct operation requests directly from
 `routing/CodeRequestRouter.ets`. Each operation directory identifies its typed
 contract; filenames identify concrete implementations (Default.ets, Trained.ets, Compact.ets).
@@ -43,8 +41,8 @@ type SectionEditPipeline = Pipeline<SectionEditRequest, SectionEditResponse>
 The generic `CodeRequestHandler` preserves the request/response association.
 Concrete response identity is nominal at type level and class-based at runtime.
 The base response carries text, finish reason and separate metadata. Operation
-outputs such as function bodies, conversation tool calls and program repair
-format belong on the corresponding specialized responses.
+outputs such as function bodies and program repair format belong on the
+corresponding specialized responses.
 
 A pipeline receives its semantic request and an abstract inference executor.
 Its implementation shows the logical messages, options, each inference call,
@@ -84,12 +82,11 @@ Router implementations in `routing/implementations/` compose concrete pipeline s
 
 Benchmark profile selection lives in `vera/benchmarks/BenchmarkWriters.ets`, outside the router implementation directory.
 
-The concrete composed router checks semantic request controls. Application handlers in `CodeRequestHandlers.ets` attach
-provider provenance. The application error policy converts inference execution
-failures into correctly typed unavailable responses. It does not suppress
+The concrete composed router checks semantic request controls. Application handlers in `CodeRequestHandlers.ets`
+apply the application error policy: inference execution failures become correctly typed unavailable responses. It does not suppress
 unsupported capabilities, invalid inputs or cancellation. Source extraction is
 an explicit pipeline option; production cloud and its benchmark default
-composition both enable it for source-producing operations. Conversation turns always preserve the raw response.
+composition both enable it for source-producing operations.
 
 ## Inference
 
@@ -100,18 +97,20 @@ sampling, grammar, tools, tool choice and model adapter. Observation labels are
 diagnostic. Executors apply model framing and transport serialization; they
 must honor supported controls or reject explicitly.
 
-- `HttpInferenceServer`: delegates HTTP execution to its endpoint adapter.
-- `LlamaChatInferenceServer`: upstream queued trained llama.cpp chat execution,
-  using prepared messages and an explicit adapter. The fixed trained release
-  uses thinking off; unsupported prefill/grammar reject.
+- `ChatCompletionsTransport` (`vera/harness/model/cloud/ChatCompletionsTransport.ets`): the one
+  always-streamed HTTP/SSE executor.
+- `LocalInferenceServer` (`vera/harness/model/local/LocalInferenceServer.ets`): upstream queued
+  trained llama.cpp chat execution; prepared messages and an explicit adapter
+  use the trained template, while ordinary requests use the same transport.
+  The fixed trained release uses thinking off; unsupported prefill/grammar/
+  logprobs reject.
 
 Trained pipelines explicitly construct their messages, cut language context,
 add signatures and call hints for the selected model release, and select
 an available adapter before the inference call. No shared pipeline policy
-object or other pipeline renderer is involved. Typed operations select refine/repair
-intent explicitly; only generic legacy conversation turns retain upstream
-textual intent classification. Trained plain-program edit/repair transforms
-model-relative edits back into canonical program source before returning it.
+object or other pipeline renderer is involved. Typed operations select refine/repair intent explicitly. Trained plain-program
+edit/repair transforms model-relative edits back into canonical program source
+before returning it.
 The executor never performs that workflow transformation.
 
 ## Benchmarks

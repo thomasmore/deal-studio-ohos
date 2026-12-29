@@ -4,13 +4,15 @@
  * which sections are chosen, and a failure here never falls through to normal generation -- each field just
  * keeps its literal default.
  *
- * The call is DeepSeekEngine.extractTemplateContent (thinking off, small maxTokens, defensive JSON extraction,
- * never throws), unless the caller passes a content model of its own.
+ * The call is one small model request (thinking off, small maxTokens, defensive JSON extraction, never throws),
+ * unless the caller passes a content model of its own.
  */
 
 import { OperationCancellation, throwIfCancelled } from './OperationCancellation'
 import { ContentFieldSpec, ListFieldSpec, FragmentSpec, fragments } from './VeraTemplates'
-import { deepseek } from './DeepSeekEngine'
+import { InferenceOptions, InferencePrompt, ModelInvocation } from './harness/model/Inference'
+import { ModelGateway } from './harness/model/ModelGateway'
+import { extractVeraSource } from './codewriter/pipelines/SourceText'
 
 export class ContentFillResult {
   /** token -> final, already-escaped string; one entry per field, always present. */
@@ -341,10 +343,12 @@ export class SectionContentFillResult {
   /** One map per slot (same order as the caller's chosen kinds), tokens still containing "IDX". */
   instanceValues: Map<string, string>[]
   note: string
-  constructor(globalValues: Map<string, string>, instanceValues: Map<string, string>[], note: string) {
+  invocations: ModelInvocation[] = []
+  constructor(globalValues: Map<string, string>, instanceValues: Map<string, string>[], note: string, invocations: ModelInvocation[] = []) {
     this.globalValues = globalValues
     this.instanceValues = instanceValues
     this.note = note
+    this.invocations = invocations
   }
 }
 
@@ -381,8 +385,9 @@ export function blockDefaults(kind: string): Map<string, string> {
 }
 
 /** `ask`, when given, is the content model to ask instead of the app's DeepSeek engine (the host harness passes its own). */
-export async function fillSectionsContent(chosenKinds: string[], userPrompt: string, searchText: string = '',
-    ask: ContentAsk | null = null, cancellation?: OperationCancellation): Promise<SectionContentFillResult> {
+export async function fillSectionsContent(chosenKinds: string[], userPrompt: string, searchText: string,
+    ask: ContentAsk | null, cancellation: OperationCancellation | undefined,
+    gateway: ModelGateway | null): Promise<SectionContentFillResult> {
   throwIfCancelled(cancellation)
   let flat: FlatContentField[] = []
   flat.push(new FlatContentField(-1, '__TITLE__', 'title', 'Demo Screen', 'Short title for the whole screen (2-4 words)', 24))
@@ -412,8 +417,17 @@ export async function fillSectionsContent(chosenKinds: string[], userPrompt: str
   let prompt = buildContentPrompt(asSpecs, searchText, lists)
   let budget = 220 + 160 * lists.length
   throwIfCancelled(cancellation)
-  let raw: string | null = ask !== null ? await ask(prompt, userPrompt, budget) :
-    await deepseek.extractTemplateContent(prompt, userPrompt, budget, 'Text for the blocks', false, cancellation)
+  let raw: string | null = ask !== null ? await ask(prompt, userPrompt, budget) : null
+  let invocations: ModelInvocation[] = []
+  if (ask === null) {
+    if (gateway === null) { throw new Error('fillSectionsContent requires a model gateway when no ask callback is given') }
+    let options = new InferenceOptions(budget, false)
+    options.label = 'Text for the blocks'
+    options.traceSource = 'template'
+    let result = await gateway.complete(InferencePrompt.withSystemUser(prompt, userPrompt), options, cancellation)
+    invocations = [result.suffix.invocation.clone()]
+    raw = result.error === undefined && result.suffix.text !== null ? extractVeraSource(result.suffix.text) : null
+  }
   throwIfCancelled(cancellation)
 
   let parsed: Record<string, Object> = {}
@@ -452,5 +466,5 @@ export async function fillSectionsContent(chosenKinds: string[], userPrompt: str
     notes.push(list.jsonKey.replace('section', 's') + '=' + expansion.note.substring(list.spec.key.length + 1))
   }
   let note = ok ? ('content: ' + notes.join(' ')) : (raw === null ? 'content=default(no response)' : 'content=default(bad json)')
-  return new SectionContentFillResult(globalValues, instanceValues, note)
+  return new SectionContentFillResult(globalValues, instanceValues, note, invocations)
 }

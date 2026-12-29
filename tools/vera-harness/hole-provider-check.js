@@ -54,16 +54,16 @@ async function main() {
   assert.match(cloudSeen[0][0], /strict JSON/)
   assert.deepEqual(cloudSeen[0], buildFunctionHolePrompt(core.holeRequest('recipes', core.holesOf(kinds))))
   // Production holes use the exact same common provider as sections/programs, including compiler-driven subset repair.
-  for (const id of ['cloud-fixture', 'local-fixture']) {
+  for (let round = 0; round < 2; round++) {
     const attempts = []
-    const {HttpInferenceServer} = loadVera('codewriter/inference/implementations/HttpInferenceServer')
+    const {FakeInferenceServer: HttpInferenceServer} = require('./source-loader')
     const {createCodeRequestHandler} = loadVera('codewriter/CodeRequestHandlers')
     const server = new HttpInferenceServer(async (prefix, options) => {
       assert.equal(options.maxOutputTokens, 500); assert.equal(options.thinking, false)
       assert.deepEqual(prefix.messages.map(m => m.content), buildFunctionHolePrompt(attempts.at(-1).functionHoles))
       return {text: JSON.stringify({holes: {rowMatches2: attempts.length > 1 ? good : 'return label;'}}), finishReason: 'stop'}
     })
-    const ask = createCodeRequestHandler(id, server)
+    const ask = createCodeRequestHandler(server)
     const provider = async request => {
       attempts.push(request)
       assert.ok(request instanceof loadVera('codewriter/routing/CodeRequestRouter').FunctionBodiesRequest || request instanceof loadVera('codewriter/routing/CodeRequestRouter').FunctionBodiesRepairRequest)

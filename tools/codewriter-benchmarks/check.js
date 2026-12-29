@@ -5,7 +5,7 @@ const os=require('node:os')
 const {loadVera}=require('../vera-harness/source-loader')
 const {execute}=require('./production-adapter')
 const {editTask,editedCounter,screenTask,screenDependency,counterSection}=require('./fixture')
-const {InferenceSuffix,InferenceOptions,inferencePrompt:chatPrefix}=loadVera('codewriter/inference/InferenceServer')
+const {InferenceSuffix,InferenceOptions,InferencePrompt}=loadVera('harness/model/Inference')
 const {CodeRequestPipelines,SectionInitialRequest,SectionInitialResponse}=loadVera('codewriter/routing/CodeRequestRouter')
 const {OperationController}=loadVera('OperationCancellation')
 ;(async()=>{
@@ -23,7 +23,7 @@ const {OperationController}=loadVera('OperationCancellation')
     assert(!('frontier' in checkpoint));assert.deepEqual(checkpoint.responses,[])
     let calls=0
     const reply='```vera\n'+editedCounter+'\n```'
-    const server={complete:async(prefix)=>{calls++;assert.equal(prefix.assistantPrefill,null);return Object.assign(new InferenceSuffix(),{text:reply,finishReason:'stop',inputTokens:7,outputTokens:2})}}
+    const server={complete:async(prefix)=>{calls++;assert.equal(prefix.assistantPrefill,null);const suffix=Object.assign(new InferenceSuffix(),{text:reply,finishReason:'stop'}); suffix.invocation.usage.inputTokens=7; suffix.invocation.usage.outputTokens=2; return suffix}}
     const dir=directory('edit-resume')
     const result=await execute({mode:'resume',task,workflowLock:settings,checkpoint,writer:{id:'edit',pipelines:'default'},directory:dir,inferenceServer:server,dependencyAdapter:dep})
     assert.equal(result.requestInvocations,1);assert.equal(result.inferenceCalls,1);assert.equal(result.served,true);assert.equal(calls,1)
@@ -43,7 +43,7 @@ const {OperationController}=loadVera('OperationCancellation')
     assert.equal(response.inferenceCalls,1)
     assert.equal(suffix.suffix.text,reply)
     assert.equal(response.response.text,editedCounter)
-    assert.equal(response.response.metadata.inputTokens,7)
+    assert.equal(response.response.metadata.invocations[0].usage.inputTokens,7)
     await assert.rejects(execute({mode:'resume',task,workflowLock:settings,checkpoint,directory:directory('missing-pipeline'),
       pipelines:new CodeRequestPipelines(),inferenceServer:{complete:async()=>assert.fail('Missing pipeline must not infer')},dependencyAdapter:dep}),/Unsupported code request slot: programEdit/)
     const tampered=JSON.parse(JSON.stringify(checkpoint));tampered.responses=[{role:'plan',key:'',value:'{}'}]
@@ -63,8 +63,8 @@ const {OperationController}=loadVera('OperationCancellation')
     const pipelines=new CodeRequestPipelines()
     const sectionResponse=()=>Object.assign(new SectionInitialResponse(),{text:counterSection,finishReason:'stop'})
     pipelines.sectionInitial={handle:async(_request,inference,owner)=>{
-      await inference.complete(chatPrefix('stage one','derive'),new InferenceOptions(10),owner)
-      await inference.complete(chatPrefix('stage two','implement'),new InferenceOptions(20),owner)
+      await inference.complete(InferencePrompt.withSystemUser('stage one','derive'),new InferenceOptions(10,false),owner)
+      await inference.complete(InferencePrompt.withSystemUser('stage two','implement'),new InferenceOptions(20,false),owner)
       return sectionResponse()
     }}
     const multiDir=directory('multi')
@@ -96,16 +96,16 @@ const {OperationController}=loadVera('OperationCancellation')
       assert.equal(body.temperature,.7);assert.equal(body.max_tokens,10)
       return {model:'fake',choices:[{message:{content:'answer'},finish_reason:'stop'}],usage:{prompt_tokens:3,completion_tokens:1}}
     }})
-    const options=new InferenceOptions(10);options.temperature=.7
-    assert.equal((await http.complete(chatPrefix('s','u'),options)).text,'answer')
+    const options=new InferenceOptions(10,false);options.temperature=.7
+    assert.equal((await http.complete(InferencePrompt.withSystemUser('s','u'),options)).text,'answer')
     await assert.rejects(http.complete({kind:'text',text:'literal',messages:[]},options),/ordered messages/)
-    await assert.rejects(http.complete(chatPrefix('s','u','code prefill'),options),/assistant prefill/)
-    options.maxOutputTokens=40;await assert.rejects(http.complete(chatPrefix('s','u'),options),/overflow/)
-    const cancelled=new OperationController();cancelled.cancel();await assert.rejects(http.complete(chatPrefix('s','u'),new InferenceOptions(10),cancelled),/cancelled/)
+    await assert.rejects(http.complete(InferencePrompt.withSystemUser('s','u','code prefill'),options),/assistant prefill/)
+    options.maxOutputTokens=40;await assert.rejects(http.complete(InferencePrompt.withSystemUser('s','u'),options),/overflow/)
+    const cancelled=new OperationController();cancelled.cancel();await assert.rejects(http.complete(InferencePrompt.withSystemUser('s','u'),new InferenceOptions(10,false),cancelled),/cancelled/)
     // Parallel request invocations keep their inference parent, independent of resolution order.
     const parallelDir=directory('parallel'),parallelPipelines=new CodeRequestPipelines()
     parallelPipelines.sectionInitial={handle:async(request,inference)=>{
-      const suffix=await inference.complete(chatPrefix('parallel',request.section.prompt),new InferenceOptions(10))
+      const suffix=await inference.complete(InferencePrompt.withSystemUser('parallel',request.section.prompt),new InferenceOptions(10,false))
       return Object.assign(new SectionInitialResponse(),{text:suffix.text})
     }}
     const runner=require('./pipeline-runner').pipelineRunner({server:{complete:async prefix=>{

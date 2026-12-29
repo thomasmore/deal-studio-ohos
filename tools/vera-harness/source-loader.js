@@ -124,4 +124,56 @@ function loadSource(file) {
   return mod.exports
 }
 function loadVera(name) { return loadSource(path.join(sourceRoot, 'vera', name + '.ets')) }
-module.exports = {loadVera, loadSource, sourceRoot}
+/** Host-only InferenceServer over a closure. Keeps the existing checks on the same seam as the real server. */
+class FakeInferenceServer {
+  constructor(execute) { this.execute = execute }
+  async complete(prompt, options, cancellation) {
+    const {InferenceExecutionError, InferenceUnsupportedError, InferenceSuffix} = loadVera('harness/model/Inference')
+    const {throwIfCancelled} = loadVera('OperationCancellation')
+    throwIfCancelled(cancellation)
+    if (prompt && typeof prompt.validate === 'function') prompt.validate()
+    else if (!prompt || Object.keys(prompt).indexOf('kind') >= 0 || Object.keys(prompt).indexOf('text') >= 0 || !Array.isArray(prompt.messages)) {
+      throw new InferenceUnsupportedError('Expected ordered messages and optional assistant prefill')
+    }
+    if (!Number.isInteger(options.maxOutputTokens) || options.maxOutputTokens < 1) throw new Error('Invalid inference output allowance')
+    try {
+      const answer = await this.execute(prompt, options, cancellation)
+      throwIfCancelled(cancellation)
+      if (answer && answer.invocation === undefined) {
+        const suffix = new InferenceSuffix()
+        suffix.text = answer.text === undefined ? null : answer.text
+        suffix.finishReason = answer.finishReason || ''
+        suffix.toolCalls = answer.toolCalls || []
+        if (answer.model !== undefined) suffix.invocation.model = answer.model
+        if (answer.inputTokens !== undefined) suffix.invocation.usage.inputTokens = answer.inputTokens
+        if (answer.outputTokens !== undefined) suffix.invocation.usage.outputTokens = answer.outputTokens
+        if (answer.cacheHitTokens !== undefined) suffix.invocation.usage.cachedTokens = answer.cacheHitTokens
+        if (answer.usage !== undefined) {
+          const usage = answer.usage
+          if (typeof usage.prompt_tokens === 'number') suffix.invocation.usage.inputTokens = usage.prompt_tokens
+          if (typeof usage.completion_tokens === 'number') suffix.invocation.usage.outputTokens = usage.completion_tokens
+          if (typeof usage.prompt_cache_hit_tokens === 'number') suffix.invocation.usage.cachedTokens = usage.prompt_cache_hit_tokens
+        }
+        return suffix
+      }
+      return answer
+    } catch (e) {
+      throwIfCancelled(cancellation)
+      if ((e && e.name === 'OperationCancelledError') || e instanceof InferenceExecutionError || e instanceof InferenceUnsupportedError) throw e
+      throw new InferenceExecutionError(e.message)
+    }
+  }
+}
+
+function requirePlainChatCompletion(prompt, options) {
+  const {InferenceUnsupportedError} = loadVera('harness/model/Inference')
+  if (prompt && typeof prompt.validate === 'function') prompt.validate()
+  else if (!prompt || Object.keys(prompt).indexOf('kind') >= 0 || Object.keys(prompt).indexOf('text') >= 0 || !Array.isArray(prompt.messages)) {
+    throw new InferenceUnsupportedError('Expected ordered messages and optional assistant prefill')
+  }
+  if (prompt.assistantPrefill !== null) throw new InferenceUnsupportedError('Configured chat endpoint does not support assistant prefill')
+  if (options.modelAdapter !== null && options.modelAdapter !== undefined) throw new InferenceUnsupportedError('Configured chat endpoint does not support model adapter selection')
+  if (options.grammar.length > 0 || options.topP !== null || options.seed !== null) throw new InferenceUnsupportedError('Configured chat endpoint does not support constrained decoding/sampler controls')
+}
+
+module.exports = {loadVera, loadSource, sourceRoot, FakeInferenceServer, requirePlainChatCompletion}

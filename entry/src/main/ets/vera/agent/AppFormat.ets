@@ -3,7 +3,7 @@
  * and the on-device model's system prompt (LocalPrompt.ets) share, as SectionFormat.ets holds a section's.
  *
  * It is kept apart from AgentAppContract.ets for the same reason: that file imports NeedsPlan and VeraInterpreter, and
- * NeedsPlan reaches DeepSeekEngine through VeraCompose and so back to LocalPrompt. Importing it from LocalPrompt.ets
+ * NeedsPlan reaches the model layer through VeraCompose and so back to LocalPrompt. Importing it from LocalPrompt.ets
  * would close that ring. This file imports only the catalogue, which reaches neither.
  */
 

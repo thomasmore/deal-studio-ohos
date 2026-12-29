@@ -17,6 +17,7 @@ import { StateIoError } from '../runtime/StateIo'
 import type { LoadResult, StateHeader, CommitResult, StateCleanupScope } from '../runtime/StateIo'
 import { canonicalPayload, validateEncodedState, statePayloadBytes } from '../runtime/StateFileFormat'
 import { BytecodeModule, VirtualMachine, EmptyHostEnvironment, NULL_VALUE, decodeRuntimeValue } from './VeraInterpreter'
+import { VersionMetrics } from './VersionMetrics'
 import type { RuntimeValue } from './VeraInterpreter'
 
 export const STATE_MAX_BYTES: number = 1048576
@@ -41,19 +42,6 @@ export class ProjectSummary {
   request: string = ''
   /** When it was last worked on: its latest version, or its creation when it has none. */
   updatedAt: number = 0
-}
-
-export class VersionMetrics {
-  provider: string = ''
-  model: string = ''
-  elapsedMs: number = 0
-  runs: number = 0
-  attempts: number = 0
-  inputTokens: number = -1
-  cacheHitTokens: number = -1
-  outputTokens: number = -1
-  estimatedUsd: number = -1
-  partial: boolean = true
 }
 
 export class Version {

@@ -1,10 +1,10 @@
 // The platform http module on node's fetch, for a harness that runs the app's own model calls as the phone makes them
-// (VeraChat.ets's chat, DeepSeekEngine.ets's generate, VeraAsk.ets, VeraLive.ets): request() and requestInStream() with its
+// (VeraChat.ets's chat, harness/Discovery.ets's generate, VeraAsk.ets, VeraLive.ets): request() and requestInStream() with its
 // 'dataReceive' chunks. Every request to /chat/completions is recorded, the body exactly as the app built it and the
 // answer as it came back (the stream read into one message), into the log of the async context it runs in.
 //
 //   const tap = require('./model-tap'); tap.install()          // after host-lookup's install, before the first loadVera
-//   await tap.run(log, () => chat.chatReply(...))               // log.asks gets {kind: 'ask', task: log.task, request, reply}
+//   await tap.run(log, () => new ChatHarness(gateway, proposalTool).run(...))               // log.asks gets {kind: 'ask', task: log.task, request, reply}
 'use strict'
 const {AsyncLocalStorage} = require('node:async_hooks')
 

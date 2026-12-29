@@ -3,20 +3,39 @@
 'use strict'
 const assert = require('node:assert/strict')
 const {loadVera} = require('./source-loader')
-const {deepseek} = loadVera('DeepSeekEngine')
-const {settings} = loadVera('SettingsStore')
+const {ModelGateway, ModelSettings} = loadVera('harness/model/ModelGateway')
+const {SettingsStore, settings} = loadVera('SettingsStore')
+let contentAsked = 0
+let contentReply = JSON.stringify(Object.assign({holes: {rowMatches2: 'return query.length() === 0 || strings.contains(strings.toLowerCase(label), strings.toLowerCase(query));'}}, {title: 'Books', section2_items: [['Dune', 'Sand.'], ['Emma', 'Manners.'], ['Ulysses', 'Dublin.']], section1_items: [['Milk', '2 L'], ['Eggs', '12'], ['Bread', '']]}))
+function fakeGateway() {
+  globalThis.__veraHttp = () => {
+    const client = {data: null, on(event, callback) { if (event === 'dataReceive') client.data = callback }, off() {}, destroy() {}}
+    client.requestInStream = async () => {
+      contentAsked++
+      const payload = 'data: ' + JSON.stringify({choices: [{delta: {content: contentReply}, finish_reason: 'stop'}], usage: {prompt_tokens: 4, completion_tokens: 2}}) +
+        '\n\ndata: [DONE]\n\n'
+      const bytes = Buffer.from(payload)
+      client.data(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length))
+      return 200
+    }
+    return client
+  }
+  const store = new SettingsStore()
+  store.setBaseUrl('https://fixture.invalid')
+  store.setApiKey('k')
+  store.setModel('m')
+  return new ModelGateway(new ModelSettings(store))
+}
 const C = loadVera('VeraComposition')
 const T = loadVera('VeraTemplates')
 const {compileVeraSource} = loadVera('VeraCompiler')
 const {VirtualMachine, deserializeVbc2} = loadVera('VeraInterpreter')
 const {UiHostEnvironment, decodeVeraUi} = loadVera('VeraUi')
-const selector = loadVera('VeraSelector')
+const selector = loadVera('harness/model/DecisionModel')
 
 settings.getSelectorKey = () => 'test-key'
 settings.hasExaKey = () => false
-const rowsAnswer = {title: 'Books', section2_items: [['Dune', 'Sand.'], ['Emma', 'Manners.'], ['Ulysses', 'Dublin.']], section1_items: [['Milk', '2 L'], ['Eggs', '12'], ['Bread', '']]}
 const lower = 'return query.length() === 0 || strings.contains(strings.toLowerCase(label), strings.toLowerCase(query));'
-deepseek.extractTemplateContent = async () => JSON.stringify(Object.assign({holes: {rowMatches2: lower}}, rowsAnswer))
 
 // The blocks of a screen in order, 'none' for an empty slot, as the removed section pick handed them over.
 function blocks(kinds, layout) {
@@ -63,7 +82,8 @@ const runs = src => { const r = compileVeraSource(src); const vm = new VirtualMa
   let lastBody = ''
   selector.askSelector = async body => { lastBody = body; return selectorReply }
   const selectWith = reply => { selectorReply = reply; return (request, record, cancellation) => C.selectEdit(request, record, '', cancellation) }
-  const change = (record, ...choice) => C.editComposition('Edit the screen', record, selectWith(answer(...choice)))
+  const gateway = fakeGateway()
+  const change = (record, ...choice) => C.editComposition('Edit the screen', record, selectWith(answer(...choice)), undefined, gateway)
   const updated = async (...args) => {
     const result = await change(...args)
     assert.equal(result.applied, true, result.note)
@@ -124,15 +144,15 @@ const runs = src => { const r = compileVeraSource(src); const vm = new VirtualMa
   assert.equal((await C.selectEdit('add a summary', check, '')).op, 'none')
 
   // end to end with a stub selector: the added block gets its own text, the screen rebuilds, a "none" falls through
-  let asked = 0
-  deepseek.extractTemplateContent = async () => { asked++; return JSON.stringify({section1_done_label: 'Ticked', section1_total_label: 'All', section1_left_label: 'To go'}) }
+  contentAsked = 0
+  contentReply = JSON.stringify({section1_done_label: 'Ticked', section1_total_label: 'All', section1_left_label: 'To go'})
   let r = await change(check, C.OP_ADD, 'none', 'list_summary')
-  assert.equal(r.applied, true); assert.equal(asked, 1); assert.match(r.source, /"Ticked"/); assert.ok(r.vbc2.length > 0)
+  assert.equal(r.applied, true); assert.equal(contentAsked, 1); assert.match(r.source, /"Ticked"/); assert.ok(r.vbc2.length > 0)
   assert.deepEqual(r.composition.kinds(), ['checklist', 'list_summary'])
   r = await change(check, C.OP_NONE, 'none', 'none')
-  assert.equal(r.applied, false); assert.equal(r.source, ''); assert.equal(asked, 1)
+  assert.equal(r.applied, false); assert.equal(r.source, ''); assert.equal(contentAsked, 1)
   selectorReply = answer('add_block', 'none', 'list_summary')
-  r = await C.editComposition('x', check, async () => { throw Error('selector down') })
+  r = await C.editComposition('x', check, async () => { throw Error('selector down') }, undefined, gateway)
   assert.equal(r.applied, false); assert.match(r.note, /selector down/)
   r = await change(check, C.OP_REMOVE, 'checklist')
   assert.equal(r.applied, false, 'the last block stays: the model refines instead')

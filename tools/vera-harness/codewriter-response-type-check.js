@@ -6,29 +6,15 @@ const path = require('node:path')
 const ts = process.env.VERA_TYPESCRIPT_PATH ? require(process.env.VERA_TYPESCRIPT_PATH) : require('typescript')
 const root = path.resolve(__dirname, '../../entry/src/main/ets/vera/codewriter')
 const fixture = path.join(root, '__response_contract_check.ts')
-const pageSource = fs.readFileSync(path.resolve(root, '../../pages/GeneratePage.ets'), 'utf8')
-const callModel = pageSource.match(/^  private async callModel\([\s\S]*?^  \}/m)[0]
 const source = `
-import { CodeResponse, CodeRequestHandler, CodeRequestRouter, CodeRequestPipelines, FunctionBodiesRequest, FunctionBodiesResponse, FunctionBodiesRepairRequest, FunctionBodiesRepairResponse, SectionInitialRequest, SectionInitialResponse, WidgetInitialRequest, WidgetInitialResponse, ConversationTurnRequest, ConversationTurnResponse, ProgramEditRequest, ProgramEditResponse, ProgramRepairRequest, ProgramRepairResponse } from './routing/CodeRequestRouter'
+import { CodeRequestHandler, CodeRequestRouter, CodeRequestPipelines, FunctionBodiesRequest, FunctionBodiesResponse, FunctionBodiesRepairRequest, FunctionBodiesRepairResponse, SectionInitialRequest, SectionInitialResponse, WidgetInitialRequest, WidgetInitialResponse, ProgramEditRequest, ProgramEditResponse, ProgramRepairRequest, ProgramRepairResponse } from './routing/CodeRequestRouter'
 import { createDefaultRouter } from './routing/implementations/DefaultCodeRequestRouter'
 import { createApplicationCodeRequestHandler } from './CodeRequestHandlers'
-import { InferenceServer } from './inference/InferenceServer'
-import { GenerateRequest, GenerateResult } from '../LlamaEngine'
-import type { GenerateProgress } from '../DeepSeekEngine'
-import { OperationController, throwIfCancelled } from '../OperationCancellation'
-declare const DEEPSEEK_GENERATION_MAX_TOKENS: number
-declare const ensureCapabilities: (host: any) => Promise<void>
-declare const deepseek: any
-class GenerateCallModel {
-  [key: string]: any
-  handleCodeRequest?: CodeRequestHandler
-  ${callModel}
-}
+import { InferenceServer } from '../harness/model/Inference'
 declare const inference: InferenceServer
 async function check(router: CodeRequestRouter, handler: CodeRequestHandler) {
   const bodies: FunctionBodiesResponse = await router.handleCodeRequest(new FunctionBodiesRequest(100))
   const repaired: FunctionBodiesRepairResponse = await handler(new FunctionBodiesRepairRequest(100))
-  const conversation: ConversationTurnResponse = await handler(new ConversationTurnRequest(100))
   const widget: WidgetInitialResponse = await handler(new WidgetInitialRequest(100))
   const section: SectionInitialResponse = await handler(new SectionInitialRequest(100))
   const edit: ProgramEditResponse = await handler(new ProgramEditRequest(2048))
@@ -36,8 +22,8 @@ async function check(router: CodeRequestRouter, handler: CodeRequestHandler) {
   edit.format; repair.format
   // @ts-expect-error Edit and repair are different operation results.
   const wrongProgramResponse: ProgramRepairResponse = edit
-  bodies.holeBodies; repaired.holeBodies; conversation.reasoning; conversation.toolCalls
-  section.metadata.inputTokens
+  bodies.holeBodies; repaired.holeBodies
+  section.metadata.invocations[0].usage.inputTokens
   // @ts-expect-error Widgets do not expose function bodies.
   widget.holeBodies
   // @ts-expect-error Sections do not expose tool calls.
@@ -60,7 +46,7 @@ async function check(router: CodeRequestRouter, handler: CodeRequestHandler) {
   const configured: CodeRequestRouter = new CodeRequestRouter(inference, slots)
   const defaults: CodeRequestRouter = createDefaultRouter(inference)
   const typedDefault: FunctionBodiesResponse = await defaults.handleCodeRequest(new FunctionBodiesRequest(100))
-  const typedCompatibility: ConversationTurnResponse = await createApplicationCodeRequestHandler(inference)(new ConversationTurnRequest(100))
+  const typedCompatibility: WidgetInitialResponse = await createApplicationCodeRequestHandler(inference)(new WidgetInitialRequest(100))
 }
 `
 const options = {noEmit: true, strict: true, target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS,

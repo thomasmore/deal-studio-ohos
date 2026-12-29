@@ -1,5 +1,5 @@
 import { CodeRequestPipelines, CodeRequestRouter } from '../CodeRequestRouter'
-import { InferenceServer } from '../../inference/InferenceServer'
+import { InferenceServer } from '../../../harness/model/Inference'
 import { OperationCancellation } from '../../../OperationCancellation'
 import { PromptSectionInitialPipeline } from '../../pipelines/section/initial/Default'
 import { PromptSectionEditPipeline } from '../../pipelines/section/edit/Default'
@@ -12,7 +12,6 @@ import { PromptProgramEditPipeline } from '../../pipelines/program/edit/Default'
 import { PromptProgramRewritePipeline } from '../../pipelines/program/rewrite/Default'
 import { PromptWidgetInitialPipeline } from '../../pipelines/widget/initial/Default'
 import { PromptWidgetRepairPipeline } from '../../pipelines/widget/repair/Default'
-import { PromptConversationTurnPipeline } from '../../pipelines/conversation/turn/Default'
 
 /** Existing prompt implementations. This is wiring, not a second routing strategy. */
 export function promptCodeRequestPipelines(unwrapSource: boolean = false): CodeRequestPipelines {
@@ -28,7 +27,6 @@ export function promptCodeRequestPipelines(unwrapSource: boolean = false): CodeR
   pipelines.programRewrite = new PromptProgramRewritePipeline(unwrapSource)
   pipelines.widgetInitial = new PromptWidgetInitialPipeline(unwrapSource)
   pipelines.widgetRepair = new PromptWidgetRepairPipeline(unwrapSource)
-  pipelines.conversationTurn = new PromptConversationTurnPipeline()
   return pipelines
 }
 

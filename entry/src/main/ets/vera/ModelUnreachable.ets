@@ -7,7 +7,7 @@
 
 const MODEL_UNREACHABLE: string = 'ModelUnreachableError'
 
-/** `message` is what the request failed with, already naming the provider (DeepSeekEngine.streamOnce). */
+/** `message` is what the request failed with, already naming the provider (ModelGateway.complete). */
 export function modelUnreachableError(message: string): Error {
   let e = new Error(message)
   e.name = MODEL_UNREACHABLE

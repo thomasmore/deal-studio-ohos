@@ -7,6 +7,10 @@ const sourceRoot = path.resolve(process.env.VERA_SOURCE_ROOT || path.join(__dirn
 const sources = Object.fromEntries(['GeneratePage', 'ChatPage'].map(name =>
   [name, fs.readFileSync(path.join(sourceRoot, 'pages', name + '.ets'), 'utf8')]))
 const parsed = []
+const {loadVera} = require('./source-loader')
+const {ModelGateway, ModelSettings} = loadVera('harness/model/ModelGateway')
+const {SettingsStore} = loadVera('SettingsStore')
+const settings = new SettingsStore()
 
 function method(source, name) {
   const start = source.search(new RegExp('^  (?:private )?(?:async )?' + name + '\\(', 'm'))
@@ -71,14 +75,37 @@ function generate() {
 const runAt = sources.ChatPage.indexOf('class ChatRunContext')
 assert(runAt >= 0, 'ChatRunContext must exist')
 const runClass = sources.ChatPage.slice(runAt, sources.ChatPage.indexOf('@Component', runAt))
+class WidgetProposalOutcome { accepted = false; result = '' }
+class ProposeWidgetTool {
+  constructor(handler) { this.handler = handler }
+  async run(call, context) {
+    const args = JSON.parse(call.arguments)
+    const proposal = Object.assign(new Data(), args)
+    const outcome = this.handler(proposal)
+    if (outcome.accepted) context.stopLoop = true
+    return outcome.result
+  }
+}
 const Chat = load('ChatPage', ['isPageActive', 'isRunActive', 'createRun', 'releaseRunIfIdle', 'cancelActiveRuns',
-  'stopChat', 'aboutToDisappear', 'flushReferenceFields', 'referenceSnapshots', 'send'], {
+  'stopChat', 'aboutToDisappear', 'flushReferenceFields', 'referenceSnapshots', 'showReplyText', 'handleWidgetProposal', 'send'], {
   APP_READY: 'ready', APP_DESCRIBING: 'describing', APP_BUILDING: 'building', APP_FAILED: 'failed', APP_NONE: 'none',
   WidgetReference: Data, ChatMessage: Data, WidgetBuildContext: Data, ReplyStats: Data, SearchedTurn: Data,
+  ProposeWidgetTool, WidgetProposal: Data, WidgetProposalOutcome, ModelGateway, ModelSettings, settings,
   recentWidgetConversation: () => '', earlierSearchResults: () => [],
   ensureCapabilities: async context => { context.calls.capabilities++ }, logStep() {}, logMark() {},
-  chatReply: async turns => { turns.calls.model++; return 'reply' },
-  parseReply: () => ({error: '', appDescription: 'card'}), console: {info() {}}
+  ChatHarness: class {
+    constructor(gateway, proposalTool) { this.gateway = gateway; this.proposalTool = proposalTool }
+    async run(turns) {
+      turns.calls.model++
+      turns.calls.replyModel = this.gateway.cloudModel()
+      if (this.proposalTool) {
+        await this.proposalTool.run({ name: 'propose_widget', arguments: JSON.stringify({request: 'card', description: 'card', mode: 'refine', targetMessageId: 4}) },
+          { round: 1, stopLoop: false })
+      }
+      return 'reply'
+    }
+  },
+  console: {info() {}}
 }, runClass)
 
 function chat() {
@@ -89,11 +116,13 @@ function chat() {
     originalRequest: 'original', appDescription: 'brief', before: '', after: '', searchResults: [],
     previewVbc2: '', answerQuestion: null
   }
+  const originalReferences = Chat.prototype.referenceSnapshots
   const page = Object.assign(new Chat(), {
     disposed: false, lifecycleGeneration: 1, nextRunId: 1, activeRuns: [], chatId: 'chat', messages: [msg],
     busy: false, canStop: false, status: 'Ready', draft: 'change', nextId: 5, title: 'chat', resourcesLoaded: true,
-    history: () => Object.assign([], {calls}), hostContext: () => ({calls}), scrollDown() {}, persist() {}, apply() {},
-    startWidget(reply, result, references) { calls.compile++; this.captured = references }
+    history: () => Object.assign([], {calls}), hostContext: () => ({calls}), scrollDown() {}, persist() {},
+    referenceSnapshots(...args) { const references = originalReferences.apply(this, args); this.captured = references; return references },
+    queueBuild(...args) { calls.compile++; calls.buildModel = args.at(-1).cloudModel() }
   })
   return {page, gate, calls, msg}
 }
@@ -232,6 +261,24 @@ async function check(name, work) {
     assert.equal(calls.model, 1); assert.equal(calls.compile, 1)
     assert.equal(page.captured[0].latestState, 'barrier-state'); assert.equal(msg.latestState, 'old')
     assert.equal(page.draft, ''); idleChat(page)
+  })
+  await check('Chat pins send-start model settings through snapshot and widget handoff; the next send picks up changes', async () => {
+    settings.model = 'send-start-model'
+    try {
+      const first = chat(), sending = first.page.send()
+      settings.model = 'next-send-model'
+      first.gate.resolve('first state'); await sending
+      assert.equal(first.calls.replyModel, 'send-start-model')
+      assert.equal(first.calls.buildModel, 'send-start-model')
+      const nextGate = deferred()
+      first.msg.previewController.flushAndSnapshot = () => nextGate.promise
+      first.page.draft = 'another change'
+      const sendingNext = first.page.send()
+      nextGate.resolve('next state'); await sendingNext
+      assert.equal(first.calls.model, 2)
+      assert.equal(first.calls.replyModel, 'next-send-model')
+      assert.equal(first.calls.buildModel, 'next-send-model')
+    } finally { settings.model = '' }
   })
   await check('Chat rejection resets busy/run ownership and retains draft without model/build', async () => {
     const {page, gate, calls} = chat(), pending = page.send()

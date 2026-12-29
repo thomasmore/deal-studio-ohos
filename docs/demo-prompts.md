@@ -178,12 +178,10 @@ I need to boil an egg, soft, the way I like it.
 My room is pitch dark and I cannot find my keys. Give me a button to turn the flashlight on and one to turn it off.
 ```
 
-**How it works.** Each turn is a streamed chat completion (`vera/VeraChat.ets`
-`chatReply`: the words appear as they arrive) whose system prompt lets the assistant end a reply with
-`<<app: ...>>`, a one-line English description of a widget, anywhere in the
-reply: before the text, between two parts of it, or after it. The text streams in
-and the widget starts building the moment its line is closed, while the rest of
-the reply is still arriving. The description then goes through the same pipeline as the Generate screen
+**How it works.** Each turn is a streamed chat completion (`vera/harness/ChatHarness.ets`
+`ChatHarness.run`: the words appear as they arrive). When a widget would serve better than prose, the assistant calls
+`propose_widget` with its request, description and mode; ChatPage accepts it, ends the
+chat turn, and queues the build. The description then goes through the same pipeline as the Generate screen
 (skill prompt plus `rawfile/vera-widget.txt`, a widget-mode section that asks
 for one purpose, no title block, results first and no scrolling, and shows money
 through a `money()` helper rather than as raw cents; `find_sdk_function` /

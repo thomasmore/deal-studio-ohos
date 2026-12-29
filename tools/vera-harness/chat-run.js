@@ -1,4 +1,4 @@
-// The phone's chat (VeraChat.ets's chatReply) live on the host: the app's own requests, its tool rounds (find_sdk_function and
+// The phone's chat (harness/ChatHarness.ets's ChatHarness.run) live on the host: the app's own requests, its tool rounds (find_sdk_function and
 // find_intent_function on the host lookup, web_search on Exa), streamed as on the phone, each recorded by model-tap.js. The
 // person's messages are DeepSeek playing one from a seed line (not trained on): the first message, then up to N-1 more, each
 // a reply to what the chat said. $ARKESTR_API_KEY, $EXA_API_KEY (optional: without it the chat offers no search).
@@ -7,7 +7,7 @@
 //
 // SEEDS.tsv: label<TAB>what the person is about (a topic and its examples). Writes OUTDIR/<label>/asks.jsonl: every model
 // request with its answer (kind ask, task chat), and one `turn` event per person message with the chat's whole reply and
-// whether parseReply read it (a widget marker cut or malformed is an error).
+// any propose_widget calls the model made.
 'use strict'
 const fs = require('node:fs')
 const path = require('node:path')
@@ -29,8 +29,10 @@ tap.install()
 const {loadVera} = require('./source-loader')
 const {settings} = loadVera('SettingsStore')
 Object.assign(settings, {getApiKey: () => process.env.ARKESTR_API_KEY || '', getBaseUrl: () => 'https://api.deepseek.com',
-  getModel: () => 'deepseek-flash', getExaKey: () => process.env.EXA_API_KEY || ''})
-const chat = loadVera('VeraChat')
+  getCloudModel: () => 'deepseek-flash', getExaKey: () => process.env.EXA_API_KEY || ''})
+const chatHarnessMod = loadVera('harness/ChatHarness')
+const widgetProposal = loadVera('harness/tools/ProposeWidgetTool')
+const {ModelGateway, ModelSettings} = loadVera('harness/model/ModelGateway')
 const {ReplyStats} = loadVera('VeraChatStats')
 
 const seeds = fs.readFileSync(seedFile, 'utf8').split('\n').filter(l => l.trim() && !l.startsWith('#')).map(l => l.split('\t'))
@@ -78,17 +80,25 @@ async function one([label, seed]) {
     for (let t = 0; t < turns; t++) {
       const message = await person(seed, history, style)
       if (!message) break
-      history.push(Object.assign(new chat.ChatTurn(), {messageId: history.length + 1, role: 'user', text: message}))
-      const reply = await tap.run(log, () => chat.chatReply(history, () => {}, () => {}, new ReplyStats()))
-      const parsed = chat.parseReply(reply, true)
-      log.asks.push({kind: 'turn', seq: log.seq++, turn: t, message, reply, error: parsed.error, widget: parsed.appDescription.length > 0})
-      history.push(Object.assign(new chat.ChatTurn(), {messageId: history.length + 1, role: 'assistant', text: reply}))
+      history.push(Object.assign(new chatHarnessMod.ChatTurn(), {messageId: history.length + 1, role: 'user', text: message}))
+      const proposals = []
+      const tool = new widgetProposal.ProposeWidgetTool(proposal => {
+        proposals.push({mode: proposal.mode, targetMessageId: proposal.targetMessageId, request: proposal.request, description: proposal.description})
+        const outcome = new widgetProposal.WidgetProposalOutcome()
+        outcome.accepted = true
+        outcome.result = 'queued'
+        return outcome
+      })
+      const gateway = new ModelGateway(new ModelSettings(settings))
+      const reply = await tap.run(log, () => new chatHarnessMod.ChatHarness(gateway, tool).run(history, () => {}, () => {}, new ReplyStats()))
+      log.asks.push({kind: 'turn', seq: log.seq++, turn: t, message, reply, proposals, widget: proposals.length > 0})
+      history.push(Object.assign(new chatHarnessMod.ChatTurn(), {messageId: history.length + 1, role: 'assistant', text: reply}))
       said++
     }
   } catch (e) { log.asks.push({kind: 'error', seq: log.seq++, error: e.message}) }
   fs.writeFileSync(path.join(dir, 'asks.jsonl'), log.asks.map(a => JSON.stringify(Object.assign({label}, a)) + '\n').join(''))
   const calls = log.asks.filter(a => a.kind === 'ask').length
-  const errors = log.asks.filter(a => a.kind === 'error' || (a.kind === 'turn' && a.error)).length
+  const errors = log.asks.filter(a => a.kind === 'error').length
   console.log(label.padEnd(28), said + ' turn(s), ' + calls + ' model call(s)' + (errors ? ', ' + errors + ' error(s)' : ''))
 }
 

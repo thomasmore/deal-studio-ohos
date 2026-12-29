@@ -10,12 +10,12 @@ fallbacks, not a cloud selector fallback.
 
 ## Boundaries
 
-- `VeraSelector.ets` is the application's transport boundary. `AgentAppHost` calls
-  `VeraSelector.askSelector` directly for generation and component selection;
+- `harness/model/DecisionModel.ets` is the application's transport boundary. `AgentAppHost` calls
+  `DecisionModel.askSelector` directly for generation and component selection;
   `VeraComposition.selectEdit` uses it directly as well.
 - Local takes precedence over both existing selector backends. `SettingsStore.hasSelector`
   checks actual loaded-model readiness in this mode, not presence of a TypeSafe key.
-- `LocalJev.ets` loads asynchronously, reports readiness and discards cancelled results.
+- `harness/model/decision/LocalJev.ets` loads asynchronously, reports readiness and discards cancelled results.
   A failed initial load stays unavailable for that process; restart after fixing the build.
 - `napi_local_jev.cpp` copies input before queueing async work, bounds native work to
   one operation, and frees Rust-owned replies. In-flight model execution is not
@@ -59,7 +59,7 @@ ARKESTR_API_KEY="$DEEPSEEK_API_KEY" node tools/vera-harness/agent-run.js \
 
 No `TYPESAFE_API_KEY` is required. The standalone harness installs the application
 adapter (`tools/local-jev/host-selector.js`), keeping the Rust model warm. Other host
-entry points can install the same adapter, then call `VeraSelector.askSelector` or
+entry points can install the same adapter, then call `DecisionModel.askSelector` or
 `VeraComposition.selectEdit`; close it when finished. The playground retains its
 persistent-worker IPC for comparisons. Both transports use Rust's same policy.
 
@@ -101,7 +101,7 @@ hdc shell aa start -a EntryAbility -b com.vera.probe.dyn --ps localJev 0
 ```
 
 The phone's **Settings > 2 Blocks** now offers **jev-latest** (Cloud · TypeSafe), the configured
-cloud model (Cloud, through JevProxy), and the **Local Jev model** (On the phone · Experimental; named once loaded).
+cloud model (Cloud, through harness/model/decision/JevProxy), and the **Local Jev model** (On the phone · Experimental; named once loaded).
 This explicit choice persists across restarts and applies to generation and structural
 edits. The page shows missing credentials and local loading/readiness; the local option
 is labeled uncalibrated. Generation-provider settings are separate. There is no automatic

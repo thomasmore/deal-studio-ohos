@@ -19,10 +19,10 @@
  * so a number the model made up or took from memory is dropped, and the screen keeps the figure it had.
  */
 
-import { http } from '@kit.NetworkKit'
 import { hilog } from '@kit.PerformanceAnalysisKit'
 import { settings } from './SettingsStore'
-import { localChatBodyWithin } from './LocalModel'
+import { InferenceOptions, InferencePrompt } from './harness/model/Inference'
+import { ModelGateway, ModelSettings } from './harness/model/ModelGateway'
 import { webSearchHits, SearchHit, SearchHits } from './VeraWebSearch'
 
 const DOMAIN = 0x0000
@@ -149,56 +149,16 @@ function promptFor(labels: string[], asked: number[], hits: SearchHit[]): string
 /** How long the model on the phone has, behind what it is already writing: 200 tokens, slower than the cloud's 15 s. */
 const LOCAL_LIVE_MS: number = 60000
 
-/** One plain, non-streaming call with its own connection (DeepSeekEngine keeps one set of state and may be busy). null when it did not answer. */
-async function askModel(system: string, user: string): Promise<string | null> {
-  if (!settings.hasApiKey()) { return null }
-  let client = http.createHttp()
-  try {
-    let messages: Record<string, Object>[] = []
-    let sys: Record<string, Object> = {}
-    sys['role'] = 'system'
-    sys['content'] = system
-    messages.push(sys)
-    let usr: Record<string, Object> = {}
-    usr['role'] = 'user'
-    usr['content'] = user
-    messages.push(usr)
-    let thinking: Record<string, Object> = {}
-    thinking['type'] = 'disabled'
-    let payload: Record<string, Object> = {}
-    payload['model'] = settings.getModel()
-    payload['messages'] = messages
-    payload['stream'] = false
-    payload['thinking'] = thinking
-    payload['temperature'] = 0
-    payload['max_tokens'] = 200
-    let resultText = ''
-    if (settings.useLocalModel()) {
-      resultText = await localChatBodyWithin(payload, LOCAL_LIVE_MS)
-    } else {
-      let headers: Record<string, string> = {}
-      headers['Content-Type'] = 'application/json'
-      headers['Authorization'] = 'Bearer ' + settings.getApiKey()
-      let response = await client.request(settings.getBaseUrl() + '/chat/completions', {
-        method: http.RequestMethod.POST,
-        header: headers,
-        extraData: JSON.stringify(payload),
-        connectTimeout: 5000,
-        readTimeout: 15000
-      })
-      if ((response.responseCode as number) !== 200) { return null }
-      resultText = response.result as string
-    }
-    let parsed = JSON.parse(resultText) as Record<string, Object>
-    let choices = parsed['choices'] as Object[]
-    let message = (choices[0] as Record<string, Object>)['message'] as Record<string, Object>
-    let content = message['content']
-    return typeof content === 'string' ? content as string : null
-  } catch (_e) {
-    return null
-  } finally {
-    try { client.destroy() } catch (_e2) {}
-  }
+/** One plain streamed request through the injected gateway; null when it did not answer. */
+async function askModel(system: string, user: string, gateway: ModelGateway): Promise<string | null> {
+  let options = new InferenceOptions(200, false)
+  options.temperature = 0
+  options.connectTimeoutMs = 5000
+  options.readTimeoutMs = 15000
+  options.deadlineMs = LOCAL_LIVE_MS
+  let result = await gateway.complete(InferencePrompt.withSystemUser(system, user), options)
+  if (result.error !== undefined || result.suffix.text === null) { return null }
+  return result.suffix.text
 }
 
 /**
@@ -215,7 +175,8 @@ class LiveAnswer {
 const liveAnswers: Map<string, LiveAnswer> = new Map<string, LiveAnswer>()
 
 /** The answer to one `Vera.Live.fetch` call. Never throws. */
-export async function liveFetch(params: Map<string, string>): Promise<string> {
+export async function liveFetch(params: Map<string, string>, gateway?: ModelGateway): Promise<string> {
+  let model = gateway !== undefined ? gateway : new ModelGateway(new ModelSettings(settings))
   let started = Date.now()
   let query = (params.get('query') ?? '').trim()
   let labelText = params.get('labels') ?? ''
@@ -229,7 +190,7 @@ export async function liveFetch(params: Map<string, string>): Promise<string> {
   }
   if (query.length === 0 || asked.length === 0) { return 'error: nothing to look up' }
   if (!settings.hasExaKey()) { return 'error: no search key on this phone' }
-  if (!settings.hasApiKey()) { return 'error: no model key on this phone' }
+  if (!model.available()) { return 'error: no model key on this phone' }
   let key = query + '\n' + labels.join('|')
   let kept = liveAnswers.get(key)
   if (kept !== undefined && started - kept.at < LIVE_REUSE_MS) { return kept.text }
@@ -240,7 +201,7 @@ export async function liveFetch(params: Map<string, string>): Promise<string> {
     return 'error: ' + found.error
   }
   let modelStart = Date.now()
-  let reply = await askModel(SYSTEM, promptFor(labels, asked, found.hits))
+  let reply = await askModel(SYSTEM, promptFor(labels, asked, found.hits), model)
   let modelMs = Date.now() - modelStart
   if (reply === null) {
     hilog.info(DOMAIN, 'VERA', 'VERA-LIVE query="' + query + '" hits=' + found.hits.length.toString() + ' model gave no answer searchMs=' + searchMs.toString())
