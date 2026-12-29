@@ -24,8 +24,7 @@ than something applied silently.
 Usage:
     python3 tools/select-sdk-backend-candidates.py \
         --index entry/src/main/resources/rawfile/sdk-index.json \
-        --out-json tools/sdk-backend-selected.json \
-        --out-doc docs/sdk-backend-500.md \
+        --out-json /tmp/sdk-backend-selected.json \
         --limit 500
 """
 
@@ -135,16 +134,108 @@ GRANTED_PERMISSIONS = (
 )
 
 
+GRANTED_PERMISSION_SET = frozenset(GRANTED_PERMISSIONS)
+
+# These targets are intentionally absent from VeraSdkBackend.ets: the timer
+# ids only come from createTimer with a callback no generated program can pass;
+# rows here made find_sdk_function offer a timer that does nothing.
+EXCLUDED_TARGETS = frozenset((
+    'BasicServicesKit.systemTimer.destroyTimer',
+    'BasicServicesKit.systemTimer.startTimer',
+    'BasicServicesKit.systemTimer.stopTimer',
+    # Nested under @ohos.request's `request.agent`, not the kit's top-level
+    # export; a generated `agent.remove(...)` cannot be imported that way.
+    'BasicServicesKit.agent.deleteGroup',
+    'BasicServicesKit.agent.remove',
+))
+
+# The search index deliberately keeps one overload per name. These adapters
+# were shipped with a different signature; preserve their sdk.call argument
+# keys and return shape. The generator verifies each against the installed SDK.
+COMPATIBLE_SIGNATURES = {
+    'ArkTS.taskpool.cancel': ('taskId: number', 'void'),
+    'BasicServicesKit.emitter.emit': ('eventId: string', 'void'),
+    'DrmKit.drm.isMediaKeySystemSupported': ('name: string', 'boolean'),
+    'NotificationKit.notificationManager.isNotificationEnabled': ('', 'Promise<boolean>'),
+}
+
+PERMISSION_TOKEN_RE = re.compile(r'ohos\.permission\.[A-Za-z0-9_.]+|\band\b|\bor\b|\(|\)')
+
+
+def permission_expression(permission_text, granted=GRANTED_PERMISSION_SET):
+    """Parse the index's permission prose as a boolean expression.
+
+    The declarations use `and`, `or`, parentheses and trailing `[since ...]`
+    notes. A truncated expression (the index sometimes cuts it mid-clause)
+    is rejected: an adapter must not be selected on an incomplete permission
+    requirement."""
+    text = re.sub(r'\[[^\]]*\]', ' ', permission_text)
+    tokens = []
+    pos = 0
+    for match in PERMISSION_TOKEN_RE.finditer(text):
+        between = text[pos:match.start()]
+        if between.strip():
+            raise ValueError('unexpected permission text: ' + between)
+        tokens.append(match.group())
+        pos = match.end()
+    if text[pos:].strip():
+        raise ValueError('unexpected permission text: ' + text[pos:])
+    if not tokens:
+        raise ValueError('empty permission expression')
+    i = 0
+
+    def expression():
+        nonlocal i
+        value = conjunction()
+        while i < len(tokens) and tokens[i] == 'or':
+            i += 1
+            right = conjunction()
+            value = value or right
+        return value
+
+    def conjunction():
+        nonlocal i
+        value = factor()
+        while i < len(tokens) and tokens[i] == 'and':
+            i += 1
+            right = factor()
+            value = value and right
+        return value
+
+    def factor():
+        nonlocal i
+        if i >= len(tokens):
+            raise ValueError('incomplete permission expression')
+        token = tokens[i]
+        if token == '(':
+            i += 1
+            value = expression()
+            if i >= len(tokens) or tokens[i] != ')':
+                raise ValueError('unclosed permission parenthesis')
+            i += 1
+            return value
+        if token in ('and', 'or', ')'):
+            raise ValueError('incomplete permission expression')
+        i += 1
+        return token in granted
+
+    result = expression()
+    if i != len(tokens):
+        raise ValueError('unexpected permission token: ' + tokens[i])
+    return result
+
+
 def already_granted_permission(permission_text):
-    """Empty, or already covered by one of the six permissions this app's
-    manifest and signing profile carry -- see module.json5's own comment for
-    why a seventh can't be added silently by a bulk script. Substring match
-    because the JSDoc text sometimes trails a version note, e.g.
-    "ohos.permission.STORAGE_MANAGER [since 10 - 14]"."""
+    """Empty, or an expression true for the permissions this app's manifest
+    and signing profile carry. The expression is parsed, not substring
+    matched: `X and Y` requires both X and Y."""
     text = permission_text.strip()
     if text == '':
         return True
-    return any(p in text for p in GRANTED_PERMISSIONS)
+    try:
+        return permission_expression(text)
+    except ValueError:
+        return False
 
 
 def recognizability_score(entry):
@@ -152,37 +243,27 @@ def recognizability_score(entry):
     return sum(1 for w in RECOGNIZABLE_WORDS if w in text)
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__,
-                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--index', default='entry/src/main/resources/rawfile/sdk-index.json')
-    ap.add_argument('--out-json', default='tools/sdk-backend-selected.json')
-    ap.add_argument('--out-doc', default='docs/sdk-backend-500.md')
-    ap.add_argument('--limit', type=int, default=500)
-    ap.add_argument('--exclude', default='',
-                     help='comma-separated kit.module.name targets to always skip '
-                          '(fed back in by generate/build iteration when one fails to compile)')
-    args = ap.parse_args()
-
-    excluded = set(t.strip() for t in args.exclude.split(',') if t.strip())
-    data = json.load(open(args.index, encoding='utf-8'))
-
+def select_entries(data, limit=500, excluded=()):
+    excluded = set(excluded) | set(EXCLUDED_TARGETS)
     candidates = []
     for e in data:
         if e.get('scopeKind') != 'namespace':
             continue
-        if e['deprecated']:
-            continue
-        if not already_granted_permission(e.get('permission', '')):
-            continue
-        ok_params, params = param_info(e['params'])
-        if not ok_params:
-            continue
-        ok_return, base_return, is_promise = return_info(e['returnType'])
-        if not ok_return:
-            continue
         target = e['kit'] + '.' + e['module'] + '.' + e['name']
         if target in excluded:
+            continue
+        signature = COMPATIBLE_SIGNATURES.get(target)
+        if signature is None:
+            if e['deprecated'] or not already_granted_permission(e.get('permission', '')):
+                continue
+            signature = (e['params'], e['returnType'])
+        # Index permissions and deprecation belong to the indexed overload,
+        # not to a compatibility signature. The generator checks the latter.
+        ok_params, params = param_info(signature[0])
+        if not ok_params:
+            continue
+        ok_return, base_return, is_promise = return_info(signature[1])
+        if not ok_return:
             continue
         candidates.append({
             'target': target,
@@ -190,7 +271,7 @@ def main():
             'module': e['module'],
             'name': e['name'],
             'file': e['file'],
-            'params': params,          # [(name, type, optional), ...]
+            'params': [[name, ptype, optional] for name, ptype, optional in params],
             'returnType': base_return,
             'isPromise': is_promise,
             'description': e['description'],
@@ -217,19 +298,36 @@ def main():
               f'collapsed to their simplest signature', file=sys.stderr)
     candidates = list(by_target.values())
 
-    # Highest recognisability first; stable tie-break by target so re-running
-    # with a few --exclude entries doesn't reshuffle everything else.
-    candidates.sort(key=lambda c: (-c['score'], c['target']))
+    # Reserve room for previously shipped signatures before applying the caps.
+    # Rank the rest by recognisability, breaking ties by target.
+    candidates.sort(key=lambda c: (c['target'] not in COMPATIBLE_SIGNATURES, -c['score'], c['target']))
 
     per_kit = Counter()
     selected = []
     for c in candidates:
-        if len(selected) >= args.limit:
+        if len(selected) >= limit:
             break
         if per_kit[c['kit']] >= PER_KIT_CAP:
             continue
         per_kit[c['kit']] += 1
         selected.append(c)
+    return selected
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('--index', default='entry/src/main/resources/rawfile/sdk-index.json')
+    ap.add_argument('--out-json', default='tools/sdk-backend-selected.json')
+    ap.add_argument('--out-doc', default=None, help='optional Markdown summary path')
+    ap.add_argument('--limit', type=int, default=500)
+    ap.add_argument('--exclude', default='',
+                     help='comma-separated kit.module.name targets to always skip '
+                          '(fed back in by generate/build iteration when one fails to compile)')
+    args = ap.parse_args()
+
+    excluded = set(t.strip() for t in args.exclude.split(',') if t.strip())
+    data = json.load(open(args.index, encoding='utf-8'))
+    selected = select_entries(data, args.limit, excluded)
 
     with open(args.out_json, 'w', encoding='utf-8') as f:
         json.dump(selected, f, indent=1)
@@ -242,7 +340,7 @@ def main():
         f'# {len(selected)} real sdk.call targets',
         '',
         f'Selected by `tools/select-sdk-backend-candidates.py` from '
-        f'{len(candidates)} candidates that a generator can safely turn into a '
+        f'{len(selected)} selected that a generator can safely turn into a '
         f'real backend call: a namespace-level function (not a class/interface '
         f'method needing an instance), at most {MAX_PARAMS} simple-typed '
         f'parameters, a primitive or void return. Implemented by '
@@ -263,11 +361,12 @@ def main():
             lines.append(f'- `{c["target"]}({param_str}): {ret}` -- {desc}')
         lines.append('')
 
-    with open(args.out_doc, 'w', encoding='utf-8') as f:
-        f.write('\n'.join(lines))
+    if args.out_doc is not None:
+        with open(args.out_doc, 'w', encoding='utf-8') as f:
+            f.write('\n'.join(lines))
 
     print(f'selected {len(selected)} across {len(by_kit)} kits', file=sys.stderr)
-    print(f'wrote {args.out_json} and {args.out_doc}', file=sys.stderr)
+    print(f'wrote {args.out_json}' + (f' and {args.out_doc}' if args.out_doc else ''), file=sys.stderr)
 
 
 if __name__ == '__main__':

@@ -12,7 +12,7 @@ function fixture(options = {}) {
   const events = [], statuses = [], cache = new Map(), state = {indexFails: !!options.indexFails}; let exists = !options.missingModel, downloads = 0, loads = 0
   let release; const gate = new Promise(resolve => { release = resolve })
   const sdk = [{kit:'Kit',module:'camera',name:'setTorchMode',params:'enabled: boolean',returnType:'void',description:'Control flashlight',since:'1',file:'camera',permission:'',deprecated:false,systemapi:false}]
-  const rawfiles = {'sdk-index.json':JSON.stringify(sdk),'celia-intent-index.json':'[]','intent-summaries.json':'{}'}
+  const rawfiles = {'sdk-index.json':JSON.stringify(sdk),'celia-intent-index.json':'{}','intent-summaries.json':'{}'}
   const stubs = {
     '@kit.PerformanceAnalysisKit': {hilog:{info(){},warn(){}}},
     '@kit.NetworkKit': {connection:{getAddressesByName:async()=>[]},http:{RequestMethod:{POST:'POST',GET:'GET'},HttpProtocol:{HTTP1_1:'http1.1'},HttpDataType:{STRING:0,OBJECT:1},createHttp(){return {on(){},destroy(){},request(){return Promise.reject(Object.assign(Error('network is not available in the host harness'),{code:2300028}))}}}}},

@@ -1,10 +1,10 @@
 """
-Second pass over tools/intent-summaries.json: a reviewer model reads each
+Second pass over rawfile/intent-summaries.json: a reviewer model reads each
 summary next to the facts it was written from (and the other intents of the
 same app, so "Get...Option" and "Set...Option" families can be told apart) and
 either keeps it or rewrites it.
 
-Output goes to --out (default: rewrites tools/intent-summaries.json in place
+Output goes to --file (default: rewrites rawfile/intent-summaries.json in place
 and keeps the previous text under "previous"); each reviewed row gains
 "reviewed": true. A row already reviewed is skipped, so a rerun only does the
 rest. The key is read from a file (~/.deepseek-key), never printed.
@@ -91,7 +91,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--db', required=True, type=Path)
     ap.add_argument('--celia', required=True, type=Path)
-    ap.add_argument('--file', default=HERE / 'intent-summaries.json', type=Path)
+    ap.add_argument('--file', default=HERE.parent / 'entry/src/main/resources/rawfile/intent-summaries.json', type=Path)
     ap.add_argument('--report', default=None, type=Path, help='write a verdict log (key, verdict, old, new, reason)')
     ap.add_argument('--key-file', default='~/.deepseek-key')
     ap.add_argument('--batch', type=int, default=8)

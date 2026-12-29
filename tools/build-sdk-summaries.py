@@ -18,7 +18,7 @@ line and never printed: this script's output and logs are safe to share.
 Usage:
     python3 tools/build-sdk-summaries.py --sdk-dir ~/work/ohos/interface/sdk-js/api \\
         --out /tmp/sdk-summaries.json --pilot 150
-    python3 tools/build-sdk-summaries.py --sdk-dir ... --out entry/src/main/resources/rawfile/sdk-summaries.json
+    python3 tools/build-sdk-summaries.py --sdk-dir ... --out /tmp/sdk-summaries.json
 """
 
 import argparse
@@ -237,10 +237,17 @@ def ask(key, batch, meter, timeout=120):
     return {}
 
 
+def write_summaries(path, summaries):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(summaries, indent=0, ensure_ascii=True, sort_keys=True))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--sdk-dir', required=True, type=Path)
     ap.add_argument('--out', required=True, type=Path)
+    ap.add_argument('--seed-index', default=HERE.parent / 'entry/src/main/resources/rawfile/sdk-index.json', type=Path,
+                    help='reuse summaries from this SDK index for selected functions; only missing ones are requested')
     ap.add_argument('--key-file', default='~/.deepseek-key')
     ap.add_argument('--pilot', type=int, default=0,
                     help='only this many functions: the gold targets first, then a seeded sample')
@@ -276,9 +283,18 @@ def main():
         return 0
 
     done = json.loads(args.out.read_text()) if args.out.exists() else {}
+    if args.seed_index and args.seed_index.is_file():
+        try:
+            for row in json.loads(args.seed_index.read_text(encoding='utf-8')):
+                key = f"{row['kit']}.{row['module']}.{row['name']}"
+                if key in todo and key not in done and row.get('summary'):
+                    done[key] = row['summary']
+        except (ValueError, KeyError, TypeError):
+            pass
     todo = {k: e for k, e in todo.items() if k not in done}
     print(f'{len(done)} already done, {len(todo)} to do', file=sys.stderr)
     if not todo:
+        write_summaries(args.out, done)
         return 0
 
     key = read_key(args.key_file)
@@ -291,8 +307,7 @@ def main():
         for n, f in enumerate(as_completed(futures), 1):
             done.update(f.result())
             if n % 10 == 0 or n == len(futures):
-                args.out.parent.mkdir(parents=True, exist_ok=True)
-                args.out.write_text(json.dumps(done, indent=0, ensure_ascii=True, sort_keys=True))
+                write_summaries(args.out, done)
                 print(f'{n}/{len(futures)} batches, {len(done)} summaries, '
                       f'~${meter.cost():.4f}, {time.time() - started:.0f}s', file=sys.stderr)
     print(f'calls={meter.calls} failed_batches={meter.failed} fresh_in={meter.fresh} '

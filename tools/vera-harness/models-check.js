@@ -9,16 +9,14 @@ const M = loadVera('VeraModels')
 const S = loadVera('VeraShapes')
 const root = path.resolve(__dirname, '../..')
 const directory = path.join(root, 'entry/src/main/resources/rawfile/models')
+const manifestDirectory = path.join(root, 'tools/models')
 const moduleFile = path.join(root, 'entry/src/main/ets/vera/VeraModels.ets')
-const catalog = JSON.parse(fs.readFileSync(path.join(directory, 'models.json'), 'utf8'))
+const catalog = JSON.parse(fs.readFileSync(path.join(manifestDirectory, 'models.json'), 'utf8'))
 const sha = bytes => crypto.createHash('sha256').update(bytes).digest('hex')
-// Text files are hashed as committed; a windows checkout may hold them with CRLF
+// LICENSE.txt is hashed as committed; a windows checkout may hold it with CRLF
 // while the manifest records LF (or the reverse), so accept either line ending.
 // .glb stays binary and is only ever hashed raw.
-const textFiles = new Set(['models.json', 'LICENSE.txt'])
 const lfBytes = bytes => Buffer.from(bytes.toString('utf8').replace(/\r\n/g, '\n'), 'utf8')
-const checksumMatches = (file, bytes, expected) =>
-  sha(bytes) === expected || (textFiles.has(file) && sha(lfBytes(bytes)) === expected)
 const near = (actual, expected, label, tolerance = 1e-8) => {
   assert.ok(Math.abs(actual - expected) <= tolerance, `${label}: ${actual} vs ${expected}`)
 }
@@ -140,24 +138,18 @@ for (const bad of [0, -1, NaN, Infinity, -Infinity]) assert.equal(M.modelShape('
 const detachedNames = M.modelNames()
 detachedNames.length = 0
 assert.equal(M.modelNames().length, names.length)
-const expectedFiles = [...names.map(n => n + '.glb'), 'LICENSE.txt', 'models.json', 'SHA256SUMS'].sort()
+const expectedFiles = [...names.map(n => n + '.glb'), 'LICENSE.txt'].sort()
 assert.deepEqual(fs.readdirSync(directory).sort(), expectedFiles)
-const checksumLines = fs.readFileSync(path.join(directory, 'SHA256SUMS'), 'utf8').replace(/\r\n/g, '\n').trim().split('\n')
-const checksums = new Map(checksumLines.map(line => {
-  assert.match(line, /^[a-f0-9]{64}  [A-Za-z0-9_.-]+$/)
-  const [digest, file] = line.split('  ')
-  return [file, digest]
-}))
-assert.deepEqual([...checksums.keys()].sort(), expectedFiles.filter(f => f !== 'SHA256SUMS'))
-assert.equal(checksumLines.length, checksums.size)
+assert.deepEqual(fs.readdirSync(manifestDirectory).sort(), ['models.json'])
 let totalBytes = 0, maxBytes = 0
-for (const file of expectedFiles) {
-  const bytes = fs.readFileSync(path.join(directory, file))
+for (const file of [...expectedFiles, 'models.json']) {
+  const bytes = fs.readFileSync(path.join(file === 'models.json' ? manifestDirectory : directory, file))
   totalBytes += bytes.length
-  if (checksums.has(file)) assert.ok(checksumMatches(file, bytes, checksums.get(file)), file + ': checksum')
 }
 assert.ok(totalBytes <= 3000000)
-assert.ok(checksumMatches('LICENSE.txt', fs.readFileSync(path.join(directory, 'LICENSE.txt')), catalog.provenance.licenseSha256), 'LICENSE.txt: provenance checksum')
+const licenseBytes = fs.readFileSync(path.join(directory, 'LICENSE.txt'))
+assert.ok(sha(licenseBytes) === catalog.provenance.licenseSha256 ||
+  sha(lfBytes(licenseBytes)) === catalog.provenance.licenseSha256, 'LICENSE.txt: provenance checksum')
 for (const model of catalog.models) {
   const spec = M.modelSpec(model.name)
   assert.ok(spec)

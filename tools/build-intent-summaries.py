@@ -24,7 +24,7 @@ Rerunning skips what is done; the API key is read from a file (default
 
 Usage:
     python3 tools/build-intent-summaries.py --db ~/work/celia/insight_intent.db \\
-        --celia ~/work/celia/rawfile --out tools/intent-summaries.json --pilot 40
+        --celia ~/work/celia/rawfile --out entry/src/main/resources/rawfile/intent-summaries.json --pilot 40
 """
 
 import argparse

@@ -1,5 +1,5 @@
 """
-Precomputes EmbeddingGemma vectors for every intent in tools/intent-summaries.json,
+Precomputes EmbeddingGemma vectors for every intent in rawfile/intent-summaries.json,
 host-side, and writes the rawfile VeraIntentEmbeddingCache.ets reads first, so a
 fresh install does not spend ~90 s embedding ~640 intents on the phone; the phone
 embeds only what this file lacks (the catalogue rows, apps this phone did not
@@ -55,7 +55,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--model', required=True, type=Path)
     ap.add_argument('--llama-embedding', required=True, type=Path)
-    ap.add_argument('--summaries', default=HERE / 'intent-summaries.json', type=Path)
+    ap.add_argument('--summaries', default=HERE.parent / 'entry/src/main/resources/rawfile/intent-summaries.json', type=Path)
     ap.add_argument('--out', default=HERE.parent / 'entry/src/main/resources/rawfile/intent-embeddings.json', type=Path)
     ap.add_argument('--chunk-size', default=400, type=int)
     ap.add_argument('--threads', default=8, type=int)

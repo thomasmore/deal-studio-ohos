@@ -70,9 +70,17 @@ export function loadIntentSummaries(mgr: resourceManager.ResourceManager): Promi
 }
 
 async function loadIntentSummariesRead(mgr: resourceManager.ResourceManager): Promise<number> {
-  let obj = JSON.parse(await loadRawfileText(mgr, 'intent-summaries.json')) as Record<string, string>
+  let obj = JSON.parse(await loadRawfileText(mgr, 'intent-summaries.json')) as Record<string, Object>
   summaries.clear()
-  for (let key of Object.keys(obj)) { summaries.set(key, obj[key]) }
+  for (let key of Object.keys(obj)) {
+    let value = obj[key]
+    if (typeof value === 'string') {
+      summaries.set(key, value as string)
+    } else if (value !== null && typeof value === 'object') {
+      let summary = (value as Record<string, Object>)['summary']
+      if (typeof summary === 'string') { summaries.set(key, summary as string) }
+    }
+  }
   hilog.info(DOMAIN, 'VERA', 'VERA-INTENT-SUMMARIES loaded ' + summaries.size.toString())
   return summaries.size
 }

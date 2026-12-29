@@ -1,6 +1,9 @@
 # vera-harness
 
 The harness runs the current VERA-L compiler, VM, UI host, and decoder under Node.
+`sdk-data-check.js` also verifies that the bundled SDK, Celia and intent indexes match their
+precomputed vector caches (and that the SDK index still carries its summaries).
+
 It requires no device, native build, or installation.
 `source-loader.js` transpiles `entry/src/main/ets` in memory in each process;
 there are no copied sources to refresh or build outputs to regenerate.
@@ -198,11 +201,11 @@ therefore means smaller opaque cubes. Live particles switch both ways on the nex
 independent imported BLEND/unlit no-shadow materials. This is a workaround for the confirmed native-to-Canvas
 sRGB/premultiplication boundary, not global alpha support; TEXTURE does not fix it. It remains until a platform fix.
 
-Model names/descriptions are the generated `VeraModels.ets` catalogue and `rawfile/models/models.json`, not a
+Model names/descriptions are the generated `VeraModels.ets` catalogue and the host-side `tools/models/models.json`, not a
 second handwritten list here. The 36 static CC0 Kenney Racing Kit 2.0 models keep their materials; size is the
 largest side, y the support bottom, and the host converts source +z forward to body +x. Motion, mark and rings work;
 paint/glow/group-part use/split do not. Collision is a convex hull, so visible openings are not passable.
-The asset directory includes `LICENSE.txt` and `SHA256SUMS`. Provenance is the public extracted-file mirror
+The packaged asset directory includes `LICENSE.txt`; `tools/models/models.json` holds provenance and asset hashes. Provenance is the public extracted-file mirror
 `Tiddybub/3d-assets`, pinned at `11ff7082e566a6278553bf7623980cb93dd41e27`, **not an official ZIP**.
 `python3 tools/model-catalog.py --check --source /path/to/pinned-extracted-inputs` additionally compares reproducible
 outputs against supplied source inputs and their manifest; `--check` alone verifies the local packaged set.

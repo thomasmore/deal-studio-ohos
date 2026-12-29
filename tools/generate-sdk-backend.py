@@ -1,6 +1,6 @@
 """
-Turns tools/sdk-backend-selected.json (tools/select-sdk-backend-candidates.py's
-output) into real ADAPTERS entries in VeraSdkBackend.ets.
+Turns a selected JSON from tools/select-sdk-backend-candidates.py into real
+ADAPTERS entries in VeraSdkBackend.ets.
 
 Every selected candidate is one of two mechanical shapes -- call a namespace
 function with 0-2 simple-typed arguments, return a primitive or void -- so
@@ -26,13 +26,14 @@ each one individually. What it generates:
 
 Usage:
     python3 tools/generate-sdk-backend.py \
-        --selected tools/sdk-backend-selected.json \
+        --sdk-dir <path-to-ets/api> \
+        --selected <selected.json> \
         --out entry/src/main/ets/vera/VeraSdkBackend.ets
 """
 
 import argparse
+import difflib
 import json
-import os
 import re
 import runpy
 import sys
@@ -88,6 +89,7 @@ function paramBigInt(params: Map<string, string>, name: string, fallback: bigint
 '''.strip('\n')
 
 HELPER_MARKER = '// -- generated helpers below (tools/generate-sdk-backend.py) --'
+HELPER_END_MARKER = '// -- generated helpers end --'
 
 
 def import_path(file_name):
@@ -323,24 +325,82 @@ def arg_expr(name, ptype):
     return f"{helper}(params, '{name}', {fallback})"
 
 
-def sdk_api26():
-    variable = next((name for name in ('OHOS_BASE_SDK_HOME', 'DEVECO_SDK_HOME')
-                     if name in os.environ), None)
-    if variable is None or not os.environ[variable]:
-        raise SystemExit('set OHOS_BASE_SDK_HOME or DEVECO_SDK_HOME to the installed API 26 SDK root')
-    root = Path(os.environ[variable]).expanduser().resolve()
-    version = root if root.name == '26.0.0' else root / '26.0.0'
-    ets = version / 'ets'
-    manifest = ets / 'oh-uni-package.json'
-    if not manifest.is_file():
-        raise SystemExit(f'{variable}: API 26 Ets manifest not found: {manifest}')
-    metadata = json.loads(manifest.read_text(encoding='utf-8'))
-    if str(metadata.get('apiVersion')) != '26' or metadata.get('platformVersion') != '26.0.0':
-        raise SystemExit(f'{variable}: expected API 26.0.0 Ets declarations')
-    api = ets / 'dynamic' / 'api'
+ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_MODULE = ROOT / 'entry/src/main/module.json5'
+SDK_VERSION = r'\d+(?:\.\d+){0,2}'
+PERMISSION_TAG = re.compile(
+    rf'(?P<expr>[^\[\]]+?)'
+    rf'(?:\s*\[since\s*(?P<start>{SDK_VERSION})'
+    rf'(?:\s*-\s*(?P<end>{SDK_VERSION}))?\s*\])?'
+)
+
+
+def version_tuple(version):
+    if not isinstance(version, str) or not re.fullmatch(SDK_VERSION, version):
+        raise ValueError(f'unrecognized SDK version: {version!r}')
+    parts = tuple(map(int, version.split('.')))
+    return parts + (0,) * (3 - len(parts))
+
+
+def active_permission(tag, platform_version):
+    match = PERMISSION_TAG.fullmatch(tag.strip())
+    if not match or not match['expr'].strip():
+        raise ValueError(f'unrecognized @permission tag: {tag!r}')
+    start, end = match['start'], match['end']
+    if start and platform_version < version_tuple(start):
+        return None
+    if end:
+        # [since 9 - 26] includes all of API 26; a dotted end version
+        # constrains the corresponding components instead.
+        width = len(end.split('.'))
+        if platform_version[:width] > version_tuple(end)[:width]:
+            return None
+    return match['expr'].strip()
+
+
+def manifest_permissions(path):
+    # Tokenize just enough JSON5 to isolate requestPermissions, ignoring
+    # comments and preserving brackets inside strings and nested arrays.
+    string = r"\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*'"
+    tokens = re.findall(rf'{string}|/\*[\s\S]*?\*/|//[^\n]*|[\w$]+|[^\s]',
+                        Path(path).read_text(encoding='utf-8'))
+    tokens = [token for token in tokens if not token.startswith(('/*', '//'))]
+    for i, token in enumerate(tokens):
+        if token.strip('"\'') != 'requestPermissions' or tokens[i + 1:i + 3] != [':', '[']:
+            continue
+        permissions = set()
+        depth = 1
+        for j in range(i + 3, len(tokens)):
+            value = tokens[j]
+            if value in ('[', '{'):
+                depth += 1
+            elif value in (']', '}'):
+                depth -= 1
+                if depth == 0:
+                    return permissions
+            elif depth == 2 and value.strip('"\'') == 'name' and tokens[j + 1:j + 2] == [':']:
+                name = tokens[j + 2].strip('"\'')
+                if re.fullmatch(r'ohos\.permission\.[A-Za-z0-9_.]+', name):
+                    permissions.add(name)
+        raise ValueError(f'{path}: unterminated requestPermissions')
+    return set()
+
+
+def sdk_api(sdk_dir):
+    api = Path(sdk_dir).expanduser().resolve()
     if not api.is_dir():
-        raise SystemExit(f'{variable}: dynamic API declarations not found: {api}')
-    return api
+        raise SystemExit(f'--sdk-dir: API declarations directory not found: {api}')
+    for manifest in (api / 'oh-uni-package.json', api.parent / 'oh-uni-package.json',
+                     api.parent.parent / 'oh-uni-package.json'):
+        if manifest.is_file():
+            metadata = json.loads(manifest.read_text(encoding='utf-8'))
+            if str(metadata.get('apiVersion')) != '26':
+                raise SystemExit(f'{manifest}: expected API 26 Ets declarations')
+            try:
+                return api, version_tuple(metadata.get('platformVersion'))
+            except ValueError as exc:
+                raise SystemExit(f'{manifest}: {exc}') from exc
+    raise SystemExit(f'SDK oh-uni-package.json not found near {api}')
 
 
 def numeric_type(ptype):
@@ -374,7 +434,7 @@ def attach_namespace_syscaps(declarations, code, comments, index):
     return declarations
 
 
-def attach_syscaps(selected, api):
+def attach_syscaps(selected, api, *, platform_version, granted):
     tools = Path(__file__).resolve().parent
     index = runpy.run_path(str(tools / 'build-sdk-index.py'))
     selection = runpy.run_path(str(tools / 'select-sdk-backend-candidates.py'))
@@ -392,6 +452,7 @@ def attach_syscaps(selected, api):
                 code, comments, index)
         matches = []
         deprecated_match = False
+        famodel_match = False
         for d in declarations[file]:
             if (d['module'], d['name'], d['scopeKind']) != (e['module'], e['name'], 'namespace'):
                 continue
@@ -411,18 +472,35 @@ def attach_syscaps(selected, api):
             ok, return_type, promise = selection['return_info'](d['returnType'])
             if not ok or promise != e['isPromise']:
                 continue
-            if e['returnType'] != 'void' and numeric_type(return_type) != numeric_type(e['returnType']):
+            if numeric_type(return_type) != numeric_type(e['returnType']):
+                continue
+            if d.get('famodelonly') or 'SystemCapability.Ability.AbilityRuntime.FAModel' in (
+                    d['namespaceSyscaps'] + d['syscaps']):
+                famodel_match = True
                 continue
             if d['deprecated']:
                 deprecated_match = True
                 continue
-            matches.append(tuple(dict.fromkeys(d['namespaceSyscaps'] + d['syscaps'])))
-        if not matches and deprecated_match:
-            print(f"{e['target']}: skipped deprecated SDK signature; no adapter generated", file=sys.stderr)
+            matches.append(d)
+        if not matches and (deprecated_match or famodel_match):
+            if not famodel_match:
+                print(f"{e['target']}: skipped deprecated SDK signature; no adapter generated", file=sys.stderr)
             continue
-        capabilities = set(matches)
+        capabilities = {tuple(dict.fromkeys(d['namespaceSyscaps'] + d['syscaps'])) for d in matches}
         if len(capabilities) != 1 or not next(iter(capabilities), ()):
             raise SystemExit(f"{e['target']}: missing or ambiguous @syscap for the selected SDK signature")
+        # Do not let a less restrictive declaration mask missing permissions
+        # if multiple declarations can accept the adapter's call.
+        try:
+            required = {expr for d in matches for tag in d['permissionTags']
+                        if (expr := active_permission(tag, platform_version)) is not None}
+            missing = sorted(expr for expr in required if not selection['permission_expression'](expr, granted))
+        except ValueError as exc:
+            raise SystemExit(f"{e['target']}: {exc}") from exc
+        if missing:
+            print(f"{e['target']}: skipped SDK signature; permission not covered: {'; '.join(missing)}",
+                  file=sys.stderr)
+            continue
         e['syscaps'] = list(next(iter(capabilities)))
         supported.append(e)
     selected[:] = supported
@@ -472,19 +550,37 @@ def find_line(lines, predicate, start=0):
     raise SystemExit(f'expected a matching line from index {start} onward, found none')
 
 
+def print_diff(expected, actual):
+    lines = list(difflib.unified_diff(expected.splitlines(), actual.splitlines(),
+                                      fromfile='current', tofile='generated', lineterm=''))
+    for line in lines[:80]:
+        print(line, file=sys.stderr)
+    if len(lines) > 80:
+        print(f'... ({len(lines) - 80} more diff lines)', file=sys.stderr)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                   formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--selected', default='tools/sdk-backend-selected.json')
+    ap.add_argument('--sdk-dir', required=True,
+                    help='path to the installed SDK ets/api declarations directory')
+    ap.add_argument('--selected', required=True,
+                    help='JSON from tools/select-sdk-backend-candidates.py')
     ap.add_argument('--out', default='entry/src/main/ets/vera/VeraSdkBackend.ets')
+    ap.add_argument('--module', default=DEFAULT_MODULE, type=Path,
+                    help='app module.json5 containing requested permissions')
     ap.add_argument('--entries-only', action='store_true',
                     help='preserve imports, helpers and all hand-written code verbatim')
+    ap.add_argument('--check', action='store_true',
+                    help='fail unless the generated output already matches --out; write nothing')
     args = ap.parse_args()
 
     selected = json.loads(Path(args.selected).read_text(encoding='utf-8'))
     selected.sort(key=lambda e: e['target'])
-    api = sdk_api26()
-    attach_syscaps(selected, api)
+    api, platform_version = sdk_api(args.sdk_dir)
+    selection = runpy.run_path(str(ROOT / 'tools/select-sdk-backend-candidates.py'))
+    granted = manifest_permissions(args.module) & selection['GRANTED_PERMISSION_SET']
+    attach_syscaps(selected, api, platform_version=platform_version, granted=granted)
     exports = sdk_kit_exports(api)
 
     lines = Path(args.out).read_text(encoding='utf-8').split('\n')
@@ -496,21 +592,25 @@ def main():
         import_table, _ = resolve_imports(
             selected, '\n'.join(lines[:map_open_idx]), '', exports, entries_only=True)
         entries = [gen_entry(e, import_table) for e in selected]
-        with open(args.out, 'r+b') as output:
-            current = output.read()
-            boundary = (MARKER + '\n').encode('utf-8')
-            if current.count(boundary) != 1:
-                raise SystemExit('--entries-only requires exactly one generated marker')
-            start = current.index(boundary) + len(boundary)
-            end = current.index(b'\n])', start - 1) + 1
-            expected = '\n'.join(lines[marker_idx + 1:close_idx])
-            if close_idx > marker_idx + 1:
-                expected += '\n'
-            if current[start:end] != expected.encode('utf-8'):
-                raise SystemExit('--entries-only: generated entries changed during generation; retry')
-            output.seek(start)
-            output.write(('\n'.join(entries) + '\n').encode('utf-8') + current[end:])
-            output.truncate()
+        current = Path(args.out).read_bytes()
+        boundary = (MARKER + '\n').encode('utf-8')
+        if current.count(boundary) != 1:
+            raise SystemExit('--entries-only requires exactly one generated marker')
+        start = current.index(boundary) + len(boundary)
+        end = current.index(b'\n])', start - 1) + 1
+        expected = '\n'.join(lines[marker_idx + 1:close_idx])
+        if close_idx > marker_idx + 1:
+            expected += '\n'
+        if current[start:end] != expected.encode('utf-8'):
+            raise SystemExit('--entries-only: generated entries changed during generation; retry')
+        updated = current[:start] + ('\n'.join(entries) + '\n').encode('utf-8') + current[end:]
+        if args.check:
+            if updated != current:
+                print_diff(current.decode('utf-8'), updated.decode('utf-8'))
+                raise SystemExit(f'{args.out} is not up to date; run tools/generate-sdk-backend.py')
+            print(f'{args.out} matches {len(selected)} generated adapters')
+            return
+        Path(args.out).write_bytes(updated)
         print(f'wrote {len(selected)} SysCap-guarded adapters to {args.out}; hand-written code unchanged')
         return
     try:
@@ -524,35 +624,38 @@ def main():
     pre = lines[:map_open_idx + 1]
     post = lines[close_idx + 1:]
 
-    pre_text = '\n'.join(pre)
-    imports = parse_imports(pre_text)
-    safe_zone_end = pre_text.find(HELPER_MARKER)
-    if safe_zone_end < 0:
-        safe_zone_end = len(pre_text)
-    safe_zone_text = pre_text[imports[-1][1]:safe_zone_end] if imports else pre_text[:safe_zone_end]
-    reference_text = '\n'.join(hand_written + post) + '\n' + safe_zone_text
-    import_table, pre_text = resolve_imports(selected, pre_text, reference_text, exports)
-    pre = pre_text.split('\n')
+    if lines.count(HELPER_MARKER) != 1 or lines.count(HELPER_END_MARKER) != 1:
+        raise SystemExit('full generation requires exactly one start and one end marker for generated helpers')
+    helper_start = lines.index(HELPER_MARKER)
+    helper_end = lines.index(HELPER_END_MARKER)
+    if not helper_start < helper_end < map_open_idx:
+        raise SystemExit('generated helper markers must be in order and precede the ADAPTERS map')
 
-    # Helper functions: inserted once, right before the ADAPTERS map, kept
-    # out of the way of the map literal itself so hand-written entries above
-    # the marker never see them.
-    helper_marker_idx = None
-    for i, l in enumerate(pre):
-        if l == HELPER_MARKER:
-            helper_marker_idx = i
-            break
-    if helper_marker_idx is not None:
-        map_open_idx_in_pre = len(pre) - 1
-        pre = pre[:helper_marker_idx] + pre[map_open_idx_in_pre:]
-    map_open_line = pre[-1]
-    pre = pre[:-1] + [HELPER_MARKER, ''] + HELPER_BLOCK.split('\n') + ['', map_open_line]
+    # Keep handwritten code on both sides of the helper block, including
+    # its SDK imports. The old helper body can differ from the current template.
+    before_helpers = '\n'.join(pre[:helper_start])
+    imports = parse_imports(before_helpers)
+    reference_text = '\n'.join(hand_written + post + pre[helper_end + 1:]) + '\n' + (
+        before_helpers[imports[-1][1]:] if imports else before_helpers) + '\n' + HELPER_BLOCK
+    pre[helper_start + 1:helper_end] = [''] + HELPER_BLOCK.split('\n')
+    import_table, pre_text = resolve_imports(selected, '\n'.join(pre), reference_text, exports)
+    pre = pre_text.split('\n')
 
     generated_entries = [gen_entry(e, import_table) for e in selected]
 
     out_lines = pre + hand_written + [MARKER] + generated_entries + ['])'] + post
 
-    Path(args.out).write_text('\n'.join(out_lines), encoding='utf-8')
+    expected = '\n'.join(out_lines)
+
+    if args.check:
+        current = Path(args.out).read_text(encoding='utf-8')
+        if current != expected:
+            print_diff(current, expected)
+            raise SystemExit(f'{args.out} is not up to date; run tools/generate-sdk-backend.py')
+        print(f'{args.out} matches {len(selected)} generated adapters')
+        return
+
+    Path(args.out).write_text(expected, encoding='utf-8')
     print(f'wrote {len(selected)} generated adapters to {args.out}')
 
 

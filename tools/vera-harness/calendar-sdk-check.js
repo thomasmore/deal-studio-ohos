@@ -7,7 +7,7 @@ const root = path.resolve(__dirname, '../..')
 const file = path.join(root, 'entry/src/main/ets/vera/VeraCalendarSdk.ets')
 const source = fs.readFileSync(file, 'utf8')
 function sdkApiPath() {
-  if (process.env.VERA_CALENDAR_SDK_PATH) return path.resolve(process.env.VERA_CALENDAR_SDK_PATH)
+  if (process.env.VERA_OHOS_SDK_API) return path.resolve(process.env.VERA_OHOS_SDK_API)
   let ancestor = path.dirname(require.resolve(process.env.VERA_TYPESCRIPT_PATH || 'typescript'))
   while (true) {
     const api = path.join(ancestor, 'api')
@@ -230,7 +230,7 @@ async function nativeFailures(cases) {
   if (sdkRoot) {
     await test('strict SDK typecheck', () => typecheck(sdkRoot))
   } else {
-    console.log('SKIP SDK declaration check (set VERA_CALENDAR_SDK_PATH to enable)')
+    console.log('SKIP SDK declaration check (set VERA_OHOS_SDK_API to enable)')
   }
   const f = fixture()
   await test('all 20 catalogue targets and wire contracts', async () => {

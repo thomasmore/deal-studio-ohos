@@ -32,9 +32,11 @@ import { hilog } from '@kit.PerformanceAnalysisKit'
 import { nativeEmbedInit, nativeEmbedBatch, nativeBuildInfo } from './LlamaEngine'
 
 const DOMAIN = 0x0000
-/** Exported so VeraSdkEmbeddingCache.ets can bind its bundled cache to this
+/** Exported so VeraEmbeddingCache.ets can bind the bundled vector caches to this
  * exact model, not just the corpus -- one string, not two copies to drift. */
 export const MODEL_FILE = 'embeddinggemma-300m-q4_k_m.gguf'
+/** Full vector width of this model; keep sdk-data-check.js in sync. */
+export const EMBED_MODEL_DIMENSION: number = 768
 
 /** Where VeraCapabilities.ets's downloader fetches the model from. */
 export const EMBED_MODEL_URL = 'https://huggingface.co/second-state/embeddinggemma-300m-GGUF/resolve/' +
