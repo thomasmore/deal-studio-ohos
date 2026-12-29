@@ -2,7 +2,6 @@
 'use strict'
 const fs = require('node:fs')
 const path = require('node:path')
-const os = require('node:os')
 const crypto = require('node:crypto')
 const sourceRoot = path.resolve(process.env.VERA_SOURCE_ROOT || path.join(__dirname, '../../entry/src/main/ets'))
 const cache = new Map()
@@ -36,20 +35,19 @@ function loadTypeScript() {
   if (loadedTs === null) loadedTs = tsEntry ? require(tsEntry) : require('typescript')
   return loadedTs
 }
-const cacheDir = (() => {
-  const configured = process.env.VERA_TRANSPILE_CACHE
-  if (configured === '0' || configured === 'off' || configured === 'false') return null
-  if (configured) return path.resolve(configured)
-  const uid = typeof process.getuid === 'function' ? process.getuid() : 'user'
-  return path.join(os.tmpdir(), 'vera-harness-transpile-cache-' + uid)
-})()
+const cacheDir = process.env.VERA_RUN_TRANSPILE_CACHE ? path.resolve(process.env.VERA_RUN_TRANSPILE_CACHE) : null
+function cacheFileKey(file) {
+  const relative = path.relative(sourceRoot, file)
+  if (relative && relative !== '..' && !relative.startsWith('..' + path.sep) && !path.isAbsolute(relative)) return relative
+  return file
+}
 function transpile(file, source) {
   const identity = typescriptIdentity()
   const cacheable = cacheDir !== null && identity !== 'unavailable'
   const key = cacheable ? crypto.createHash('sha256').update(JSON.stringify({
     schema: 1,
     typescript: identity,
-    file: file,
+    file: cacheFileKey(file),
     options: {module: 'commonjs', target: 'es2020', experimentalDecorators: true},
     source: source,
   })).digest('hex') : ''
@@ -63,12 +61,18 @@ function transpile(file, source) {
   const errors = (compiled.diagnostics || []).filter(d => d.category === ts.DiagnosticCategory.Error)
   if (errors.length) throw Error(ts.formatDiagnosticsWithColorAndContext(errors, {getCurrentDirectory: () => sourceRoot, getCanonicalFileName: f => f, getNewLine: () => '\n'}))
   if (cached) {
+    let temporary
     try {
       fs.mkdirSync(path.dirname(cached), {recursive: true, mode: 0o700})
-      const temporary = cached + '.' + process.pid + '.' + Math.random().toString(36).slice(2) + '.tmp'
+      temporary = cached + '.' + process.pid + '.' + Math.random().toString(36).slice(2) + '.tmp'
       fs.writeFileSync(temporary, compiled.outputText, {mode: 0o600})
       fs.renameSync(temporary, cached)
-    } catch (_) {}
+      temporary = undefined
+    } catch (_) {
+      if (temporary) {
+        try { fs.unlinkSync(temporary) } catch (_) {}
+      }
+    }
   }
   return compiled
 }

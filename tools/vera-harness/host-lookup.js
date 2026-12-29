@@ -96,13 +96,15 @@ function embed(texts) {
       throw Error('host-lookup: asked to embed ' + missing.length + ' texts at once, a corpus rebuild; pull the phone\'s caches again')
     }
     const file = path.join(os.tmpdir(), 'host-lookup-' + process.pid + '-' + crypto.randomBytes(4).toString('hex') + '.txt')
-    // llama-embedding reads one prompt per line.
-    fs.writeFileSync(file, missing.map(i => texts[i].split('\n').join(' ')).join('\n'))
     let stdout
     try {
+      // llama-embedding reads one prompt per line.
+      fs.writeFileSync(file, missing.map(i => texts[i].split('\n').join(' ')).join('\n'))
       stdout = execFileSync(llamaEmbedding, ['-m', modelPath, '-f', file, '--pooling', 'mean', '--embd-normalize', '2',
         '--embd-output-format', 'array', '-c', '512', '-t', '4'], {encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 28})
-    } finally { fs.unlinkSync(file) }
+    } finally {
+      try { fs.unlinkSync(file) } catch (_) {}
+    }
     const line = stdout.split('\n').find(l => l.trim().startsWith('['))
     if (!line) throw Error('host-lookup: no vectors from llama-embedding')
     const vecs = JSON.parse(line)

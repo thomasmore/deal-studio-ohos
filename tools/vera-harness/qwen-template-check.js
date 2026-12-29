@@ -110,6 +110,7 @@ if (tuning) {
   const py = path.join(tuning, '.venv', 'bin', 'python')
   const limit = process.env.QWEN_TEMPLATE_LIMIT || '0'
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'qwen-template-'))
+  try {
   const formats = [
     ['qwen2.5', q.renderQwenPrompt, (answer, tools) => q.parseQwenReply(answer)],
     ['qwen3.5', q.renderQwen35Prompt, (answer, tools) => q.parseQwen35Reply(answer, tools)],
@@ -150,5 +151,8 @@ if (tuning) {
         withTools + ' with tools, ' + withCalls + ' with tool calls in the history, ' + answersWithCalls +
         ' answers with calls read back)')
     }
+  }
+  } finally {
+    try { fs.rmSync(tmp, {recursive: true, force: true}) } catch (_) {}
   }
 }

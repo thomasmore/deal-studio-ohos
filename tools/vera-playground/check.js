@@ -2,11 +2,11 @@
 'use strict'
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
-const os = require('node:os')
 const path = require('node:path')
 const cp = require('node:child_process')
 const http = require('node:http')
 const {createPlayground} = require('./server')
+const {withTempDir} = require('../vera-harness/temp')
 
 async function until(state, condition, timeoutMessage = 'state timeout') {
   for (let i = 0; i < 100; i++) {
@@ -17,8 +17,7 @@ async function until(state, condition, timeoutMessage = 'state timeout') {
   throw Error(timeoutMessage)
 }
 
-async function check() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vera-playground-check-'))
+async function check(dir, retained) {
   const seen = []
   let release
   let fail = false
@@ -78,11 +77,12 @@ async function check() {
     const report = {revision: cp.execFileSync('git', ['rev-parse', 'HEAD'], {encoding: 'utf8'}).trim(),
       command: 'node tools/vera-playground/check.js', inputs: 'isolated runner, exact prompt, manual comparison, stop, transport failure',
       expected: 'no initial calls, no overlap, same prompt, stop before another pair, preserve artifacts, critical failure halts',
-      observed: {status: 'pass', comparisons: history.length, calls: seen.length, exactCjk: unicode.history[0].prompt === exact}, artifactRoot: dir,
+      observed: {status: 'pass', comparisons: history.length, calls: seen.length, exactCjk: unicode.history[0].prompt === exact}, artifactRoot: retained ? dir : null,
       scopedStatus: cp.execFileSync('git', ['status', '--porcelain', '--', 'tools/vera-playground', 'tools/vera-harness/agent-run.js'], {encoding: 'utf8'}),
       sourceHashes: Object.fromEntries(['server.js','check.js','pipeline-check.js','public/app.js','public/index.html','public/style.css','README.md'].map(file => [file, require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(__dirname, file))).digest('hex')]))}
-    fs.writeFileSync(path.join(dir, 'report.json'), JSON.stringify(report, null, 2))
-    console.log(JSON.stringify({status: 'pass', artifact: path.join(dir, 'report.json')}))
+    const reportFile = retained ? path.join(dir, 'report.json') : null
+    if (reportFile) fs.writeFileSync(reportFile, JSON.stringify(report, null, 2))
+    console.log(JSON.stringify({status: 'pass', artifact: reportFile}))
   } finally { app.close(); await new Promise(resolve => app.server.close(resolve)) }
 }
 const hostEnvReadError = /Cannot read service credentials from ~\/\.env/
@@ -315,8 +315,8 @@ async function checkModelConfiguration(dir) {
 }
 
 async function main() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vera-playground-home-check-'))
-  try {
+  const keep = process.argv.includes('--keep')
+  await withTempDir('vera-playground-home-check-', async dir => {
     const home = path.join(dir, 'home')
     fs.mkdirSync(path.join(home, '.env'), {recursive: true})
     const env = {HOME: home, USERPROFILE: home, VERA_LAYA_MANIFEST: path.join(dir, 'no-model.json')}
@@ -325,12 +325,12 @@ async function main() {
     const modelsHome = fs.mkdtempSync(path.join(dir, 'models-home-'))
     cp.execFileSync(process.execPath, [__filename, '--model-configuration', dir], {
       env: {...env, HOME: modelsHome, USERPROFILE: modelsHome}, stdio: 'inherit', timeout: 30000})
-  } finally { fs.rmSync(dir, {recursive: true, force: true}) }
+  })
   const modes = {VERA_SELECTOR: '', VERA_WRITER: 'deepseek', VERA_CODER_PROVIDER: 'cloud', VERA_CODER_MODE: 'production'}
   const previous = Object.entries(modes).map(([name]) => [name, process.env[name]])
   try {
     Object.assign(process.env, modes)
-    await check()
+    await withTempDir('vera-playground-check-', dir => check(dir, keep), {keep})
   } finally {
     for (const [name, value] of previous) {
       if (value === undefined) delete process.env[name]

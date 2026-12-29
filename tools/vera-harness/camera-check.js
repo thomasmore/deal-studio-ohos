@@ -8,6 +8,8 @@
 // No phone, no kit, no network: the @kit imports are stubbed by source-loader.
 'use strict'
 const assert = require('node:assert/strict')
+const os = require('node:os')
+const path = require('node:path')
 const {loadVera} = require('./source-loader')
 
 const np = loadVera('NeedsPlan')
@@ -124,7 +126,7 @@ cam.capturing = false
 // AbilityContext.value must be non-null for capture() to proceed past its guard; it is only
 // read on the success path, which the fast reject never reaches.
 const VeraPermissions = loadVera('VeraPermissions')
-VeraPermissions.AbilityContext.value = { filesDir: '/tmp/vera-cam-test' }
+VeraPermissions.AbilityContext.value = { filesDir: path.join(os.tmpdir(), 'vera-cam-test') }
 
 cam.capture().then(
   () => { throw new Error('capture should have rejected on host') },

@@ -3,7 +3,6 @@
 // what cannot be inferred: extra arguments, required environment, platform skips,
 // and which family a check belongs to (matched by name prefix, first rule wins).
 
-const os = require('node:os')
 const path = require('node:path')
 
 const root = path.resolve(__dirname, '../..')
@@ -72,22 +71,23 @@ const families = [
 ]
 
 const overrides = {
+  // Report paths come from VERA_REPORT_DIR inside the per-check temp directory
+  // that run-all.js creates; standalone invocations take an explicit path or
+  // print the report to stdout.
   'prompt-check.js': {
-    args: [root, path.join(os.tmpdir(), 'vera-prompt-verification.json')],
+    args: [root],
     family: 'prompt',
     timeout: 600000,
   },
   'chat-handoff-check.js': {
-    args: [root, path.join(os.tmpdir(), 'vera-chat-handoff-verification.json')],
+    args: [root],
     family: 'prompt',
     timeout: 600000,
   },
   'capability-check.js': {
-    args: [path.join(os.tmpdir(), 'vera-capability-verification.json')],
     family: 'runtime',
   },
   'visual-check.js': {
-    args: [path.join(os.tmpdir(), 'vera-visual-verification.json')],
     family: 'visual',
   },
 }

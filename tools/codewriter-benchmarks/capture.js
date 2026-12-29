@@ -24,17 +24,21 @@ function run(jobFile,logFile) {return new Promise(resolve=>{const fd=fs.openSync
     // Raw request bodies, duplicate source locks and worker logs are capture
     // diagnostics, not the suite. Store them only in an isolated scratch job.
     const scratch=fs.mkdtempSync(path.join(os.tmpdir(),'codewriter-capture-'))
-    const job=path.join(scratch,'capture-job.json');save(job,{mode:'capture',task,workflowLock,directory:scratch})
-    const exit=await run(job,path.join(scratch,'capture.log'))
-    const captured=path.join(scratch,'checkpoint.json')
-    if(exit.code!==0||!fs.existsSync(captured)) {manifest.cases.push({id:task.id,status:'capture-error'});save(path.join(out,'manifest.json'),manifest);throw Error('Capture failed '+task.id+'; retained partial suite; diagnostics: '+scratch)}
-    const checkpoint=read(captured);requireCheckpoint(checkpoint)
-    const cpFile=path.join(directory,'checkpoint.json')
-    fs.copyFileSync(captured,cpFile,fs.constants.COPYFILE_EXCL)
-    fs.rmSync(scratch,{recursive:true})
-    manifest.cases.push({id:checkpoint.id,directory:'cases/'+task.id,checkpointSha256:sha(fs.readFileSync(cpFile))})
-    save(path.join(out,'manifest.json'),manifest)
-    console.log(task.id,checkpoint.responses.length+' frozen preparation responses')
+    let retain=false
+    try {
+      const job=path.join(scratch,'capture-job.json');save(job,{mode:'capture',task,workflowLock,directory:scratch})
+      const exit=await run(job,path.join(scratch,'capture.log'))
+      const captured=path.join(scratch,'checkpoint.json')
+      if(exit.code!==0||!fs.existsSync(captured)) {retain=true;manifest.cases.push({id:task.id,status:'capture-error'});save(path.join(out,'manifest.json'),manifest);throw Error('Capture failed '+task.id+'; retained partial suite; diagnostics: '+scratch)}
+      const checkpoint=read(captured);requireCheckpoint(checkpoint)
+      const cpFile=path.join(directory,'checkpoint.json')
+      fs.copyFileSync(captured,cpFile,fs.constants.COPYFILE_EXCL)
+      manifest.cases.push({id:checkpoint.id,directory:'cases/'+task.id,checkpointSha256:sha(fs.readFileSync(cpFile))})
+      save(path.join(out,'manifest.json'),manifest)
+      console.log(task.id,checkpoint.responses.length+' frozen preparation responses')
+    } finally {
+      if(!retain){try{fs.rmSync(scratch,{recursive:true,force:true})}catch(_){}}
+    }
   }
   await require('./check-suite').verifySuitePreparation(path.join(out,'manifest.json'),manifest,workflowLock)
   manifest.captureComplete=true;save(path.join(out,'manifest.json'),manifest)

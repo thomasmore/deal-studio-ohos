@@ -107,7 +107,6 @@ jobs:
               - 'entry/src/main/resources/rawfile/vera-particle.glb'
               - 'tools/vera-harness/examples/**'
               - 'tools/vera-harness/fixtures/**'
-              - 'tools/vera-harness/proofs/**'
               - 'tools/vera-harness/compatibility/**'
               - 'tools/vera-harness/gfx-*.js'
               - 'tools/vera-harness/world-*.js'
@@ -240,7 +239,6 @@ jobs:
         shell: bash
         env:
           VERA_TYPESCRIPT_PATH: ${{ runner.temp }}/vera-tools/node_modules/typescript/lib/typescript.js
-          VERA_TRANSPILE_CACHE: ${{ runner.temp }}/vera-transpile-cache
         run: |
           for family in compiler prompt ui live agent composition widget other; do
             node tools/vera-harness/run-all.js --family="$family" \
@@ -281,7 +279,6 @@ jobs:
         shell: bash
         env:
           VERA_TYPESCRIPT_PATH: ${{ runner.temp }}/vera-tools/node_modules/typescript/lib/typescript.js
-          VERA_TRANSPILE_CACHE: ${{ runner.temp }}/vera-transpile-cache
         run: |
           node tools/vera-harness/run-all.js --family=runtime \
             --json="$RUNNER_TEMP/vera-runtime.json"
@@ -313,7 +310,6 @@ jobs:
         shell: bash
         env:
           VERA_TYPESCRIPT_PATH: ${{ runner.temp }}/vera-tools/node_modules/typescript/lib/typescript.js
-          VERA_TRANSPILE_CACHE: ${{ runner.temp }}/vera-transpile-cache
         run: |
           node tools/vera-harness/run-all.js --family=visual \
             --json="$RUNNER_TEMP/vera-visual.json"

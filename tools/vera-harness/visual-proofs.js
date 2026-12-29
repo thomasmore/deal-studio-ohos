@@ -1,11 +1,11 @@
 // Repeatable proof matrix. SVGs approximate native measurements; sharp rasterizes them.
 'use strict'
 const fs=require('node:fs'), path=require('node:path'), cp=require('node:child_process'), crypto=require('node:crypto')
+if(!process.argv[2]||!process.argv[3])throw Error('usage: node visual-proofs.js OUTPUT BASELINE_ETS_ROOT')
 const sharp=require('sharp')
 const {loadVera}=require('./source-loader')
 const C=loadVera('VeraCompiler'), V=loadVera('VeraInterpreter'), U=loadVera('VeraUi')
-const dest=path.resolve(process.argv[2] || 'visual-proofs'), baselineRoot=process.argv[3]
-if(!baselineRoot)throw Error('usage: node visual-proofs.js OUTPUT BASELINE_ETS_ROOT')
+const dest=path.resolve(process.argv[2]), baselineRoot=process.argv[3]
 fs.mkdirSync(dest,{recursive:true})
 const presets={clean:'counter',soft:'countdown',expressive:'counter',editorial:'reading',technical:'expense',playful:'habit'}
 const manifest={revision:cp.execFileSync('git',['rev-parse','HEAD'],{cwd:path.join(__dirname,'../..'),encoding:'utf8'}).trim(),command:process.argv.join(' '),sourceHashes:{},approximation:'Host SVG layout uses estimated text widths; not native ArkUI screenshots.',images:[],sheets:[]}

@@ -2,6 +2,13 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const zlib = require('node:zlib')
+
+const [outputDir, ...extra] = process.argv.slice(2)
+if (!outputDir || outputDir.startsWith('-') || extra.length) {
+  console.error('usage: node tools/vera-harness/texture-proofs.js OUTPUT_DIR')
+  process.exit(2)
+}
+
 const {loadVera} = require('./source-loader')
 const T = loadVera('VeraTextures')
 const G = loadVera('VeraShapes')
@@ -124,7 +131,7 @@ const header = Buffer.alloc(13)
 header.writeUInt32BE(width, 0); header.writeUInt32BE(height, 4); header[8] = 8; header[9] = 6
 const rows = Buffer.alloc(height * (width * 4 + 1))
 for (let y = 0; y < height; y++) pixels.copy(rows, y * (width * 4 + 1) + 1, y * width * 4, (y + 1) * width * 4)
-const output = path.resolve(process.argv[2] || '/tmp/opencode/texture-proofs.png')
-if (!fs.statSync(path.dirname(output)).isDirectory()) throw Error('output directory must exist')
+const output = path.resolve(outputDir, 'texture-proofs.png')
+fs.mkdirSync(path.dirname(output), {recursive: true})
 fs.writeFileSync(output, Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', header), chunk('IDAT', zlib.deflateSync(rows)), chunk('IEND', Buffer.alloc(0))]))
 console.log(output + ': ' + width + 'x' + height + ', 11 patterns on cube/cylinder/floor, actual UV geometry and RGBA, repeat bilinear sampling')

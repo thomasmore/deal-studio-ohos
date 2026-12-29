@@ -3,6 +3,7 @@ build/
 .vscode/
 node_modules/
 oh_modules/
+.transpile-cache/
 /tmp/
 /entry/.cxx/
 local.properties

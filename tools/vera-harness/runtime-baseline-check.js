@@ -5,8 +5,8 @@ const path = require('node:path')
 const {spawnSync} = require('node:child_process')
 const {canonical, json, difference, parseArgs, corpusInputs} = require('./runtime-baseline')
 
-fs.mkdirSync('/tmp/vera', {recursive: true})
-const temporary = fs.mkdtempSync('/tmp/vera/runtime-baseline-check-')
+const os = require('node:os')
+const temporary = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'vera-runtime-baseline-check-'))
 const cli = path.join(__dirname, 'runtime-baseline.js')
 const output = path.join(temporary, 'golden.json')
 function run(args, status = 0, env = {}) {
@@ -119,7 +119,7 @@ try {
   }
   const preload = path.join(temporary, 'nondeterministic.cjs')
   write(preload, 'Math.sin = () => process.pid\n')
-  assert.match(run(['--capture', '--output', output], 1, {NODE_OPTIONS: '--require=' + preload}), /Nondeterministic independent repeats/)
+  assert.match(run(['--capture', '--output', output], 1, {NODE_OPTIONS: '--require=' + JSON.stringify(preload)}), /Nondeterministic independent repeats/)
   assert.equal(fs.readFileSync(output, 'utf8'), baselineBytes)
 
   const corpus = path.join(temporary, 'corpus')
