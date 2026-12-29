@@ -14,6 +14,7 @@ import { SEARCH_CHARS, SEARCH_CHARS_DATA } from './VeraWebSearch'
 import { SketchLive } from './VeraCompose'
 import { SourceFound } from './VeraSourceFind'
 import { LIVE_KIND } from './VeraTemplates'
+import { ModelInvocation } from './harness/model/Inference'
 import { fillLive, LiveFill } from './LiveBlock'
 
 /** Blocks that show facts of the real world: filled from a search whatever the pick said. A chart of invented round numbers is never what a chart request wants. */
@@ -74,6 +75,8 @@ export class BlockFill {
 }
 
 export class BlockCalls {
+  /** Model invocations returned by the calls made for this fill. */
+  invocations: ModelInvocation[] = []
   /** A web search for the request, with the budget of characters to keep: the results as text; null when there is no search to make. */
   search: ((query: string, chars: number) => Promise<string>) | null = null
   /** The live source finder (VeraSourceFind.ets's findSource with these calls); null when it cannot be run. */
@@ -179,7 +182,7 @@ export async function prepareSections(request: BlockRequest, calls: BlockCalls):
 
   let contentStart = Date.now()
   throwIfCancelled(cancellation)
-  let content = await fillSectionsContent(request.kinds, work, searchText, calls.content, cancellation)
+  let content = await fillSectionsContent(request.kinds, work, searchText, calls.content, cancellation, null)
   throwIfCancelled(cancellation)
   fill.contentMs = Date.now() - contentStart
   fill.contentNote = content.note

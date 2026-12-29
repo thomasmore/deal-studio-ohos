@@ -17,7 +17,7 @@ const path = require('node:path')
 const {AsyncLocalStorage} = require('node:async_hooks')
 const {askCortex, writerIdentity} = require('./host-writer')
 const {askCortexSelector} = require('./cortex-selector')
-const {readHostEnv, cortexNames, resolvedHostEnv} = require('./host-env')
+const {readHostEnv, cortexNames, resolvedHostEnv, isCoderProvider, isProductionCoderMode, isSelectorMode} = require('./host-env')
 const args = process.argv.slice(2)
 const option = (flag, fallback) => { const i = args.indexOf(flag); if (i < 0) return fallback; const v = args[i + 1]; args.splice(i, 2); return v }
 const flag = name => { const i = args.indexOf(name); if (i < 0) return false; args.splice(i, 1); return true }
@@ -31,7 +31,6 @@ if (rewritesFor && rewritesFor === out) {
 }
 const promptFile = option('-p', path.join(__dirname, '../vera-bench/prompts.tsv'))
 const inputFile = option('-i', '')
-const {isCoderProvider, isProductionCoderMode, isSelectorMode} = require('./host-env')
 const coder = option('--coder', process.env.VERA_CODER_PROVIDER || 'cloud')
 const writerBase = option('--coder-base', process.env.VERA_CODER_BASE)
 const writerModel = option('--coder-model', process.env.VERA_CODER_MODEL)
@@ -77,7 +76,10 @@ const writer = writerIdentity(cortexEnv)
 const hostLookupDir = option('--host-lookup', '')
 const hostLookup = hostLookupDir ? require('./host-lookup') : null
 if (hostLookup) hostLookup.install({phoneFiles: hostLookupDir})
-const {loadVera} = require('./source-loader')
+const {loadVera, FakeInferenceServer, requirePlainChatCompletion} = require('./source-loader')
+const {observedCodewriter} = require('./observed-codewriter')
+const {InferencePrompt, InferenceSuffix, InferenceExecutionError, InferenceUnsupportedError} = loadVera('harness/model/Inference')
+const {throwIfCancelled} = loadVera('OperationCancellation')
 const {AgentHost, lookupText} = loadVera('agent/AgentHost')
 const {BlockCalls, fillSections} = loadVera('SectionFill')
 const {AgentRequest, runAgent} = loadVera('agent/VeraAgent')
@@ -92,7 +94,6 @@ const surfaceGuide = fs.readFileSync(path.join(__dirname, '../../entry/src/main/
 const worldGuide = fs.readFileSync(path.join(__dirname, '../../entry/src/main/resources/rawfile/vera-world-skill.txt'), 'utf8')
 
 const localWriter = coder === 'local' ? require('./writer-transport').localInferenceServer({base: writerBase, model: writerModel}) : null
-const {InferenceSuffix, InferenceExecutionError, InferenceUnsupportedError} = loadVera('codewriter/inference/InferenceServer')
 const {LayaStream, localFailureMessage} = require('../vera-playground/laya-stream')
 const {askCloud} = require('../vera-playground/selector-comparison')
 const localStream = selector === 'local' && !relayLocal ? new LayaStream() : null
@@ -163,10 +164,11 @@ const prompts = inputFile ? [['request', JSON.parse(fs.readFileSync(inputFile, '
   .filter(l => l.trim() && !l.startsWith('#')).map(l => l.split('\t')).filter(([label]) => !args.length || args.includes(label))
 
 // The last reply's finish reason and token counts, for the record of each hole call (asks.jsonl).
-async function deepseekMessages(messages, maxTokens, json, think, temperature, meta) {
+async function deepseekMessages(messages, maxTokens, json, think, temperature, meta, signal) {
   try {
+    const timeout = selector ? AbortSignal.timeout(120000) : undefined
     const res = await fetch('https://api.deepseek.com/chat/completions', {method: 'POST',
-      signal: selector ? AbortSignal.timeout(120000) : undefined,
+      signal: timeout && signal ? AbortSignal.any([signal, timeout]) : timeout ?? signal,
       headers: {'Content-Type': 'application/json', Authorization: 'Bearer ' + process.env.ARKESTR_API_KEY},
       body: JSON.stringify(Object.assign({model: 'deepseek-flash', stream: false, temperature, max_tokens: maxTokens,
         thinking: {type: think ? 'enabled' : 'disabled'}, messages},
@@ -180,29 +182,65 @@ async function deepseekMessages(messages, maxTokens, json, think, temperature, m
     if (selector && typeof content !== 'string') throw Error('Invalid DeepSeek response')
     if (meta) Object.assign(meta, {model: body.model, finish: body.choices[0].finish_reason, usage: body.usage})
     return content
-  } catch (error) { if (!selector) throw error; throw providerFailure(/^DeepSeek HTTP \d+$/.test(error.message) ? error.message : 'DeepSeek transport or response failure') }
+  } catch (error) {
+    if (!selector || signal?.aborted) throw error
+    throw providerFailure(/^DeepSeek HTTP \d+$/.test(error.message) ? error.message : 'DeepSeek transport or response failure')
+  }
 }
 
 function askWriter(system, user, maxTokens, json, options) {
-  return writerMessages([{role: 'system', content: system}, {role: 'user', content: user}], maxTokens, json, options)
+  return writerMessages(InferencePrompt.withSystemUser(system, user).messages, maxTokens, json, options)
 }
 
-async function writerMessages(messages, maxTokens, json, {think = false, temperature = 0, meta, retryCodeOnLength = false, onAttempt} = {}) {
-  requireTransport()
-  if (!cortexWriter) {
-    onAttempt?.()
-    return deepseekMessages(messages, maxTokens, json, think, temperature, meta)
-  }
+async function withAbortSignal(cancellation, run) {
+  if (!cancellation) return run(undefined)
+  throwIfCancelled(cancellation)
+  const controller = new AbortController()
+  const unsubscribe = cancellation.onCancel(() => controller.abort())
   try {
-    const reply = await askCortex(cortexEnv, {messages, maxTokens, json, think, retryCodeOnLength, onAttempt})
-    if (meta) Object.assign(meta, {provider: reply.provider, model: reply.model, finish: reply.finish, usage: reply.usage})
-    return reply.content
+    const reply = await run(controller.signal)
+    throwIfCancelled(cancellation)
+    return reply
   } catch (error) {
-    if (meta && error.completion) Object.assign(meta, error.completion)
-    // Cancel this attempt. On the main route this also stops the whole-screen fallback.
-    requestLog.getStore().transport.failure = error.message
+    throwIfCancelled(cancellation)
     throw error
-  }
+  } finally { unsubscribe() }
+}
+
+async function writerMessages(messages, maxTokens, json, {think = false, temperature = 0, meta, retryCodeOnLength = false, onAttempt, cancellation} = {}) {
+  requireTransport()
+  return withAbortSignal(cancellation, async signal => {
+    if (!cortexWriter) {
+      onAttempt?.()
+      return deepseekMessages(messages, maxTokens, json, think, temperature, meta, signal)
+    }
+    try {
+      const reply = await askCortex(cortexEnv, {messages, maxTokens, json, think, signal, retryCodeOnLength, onAttempt})
+      if (meta) Object.assign(meta, {provider: reply.provider, model: reply.model, finish: reply.finish, usage: reply.usage})
+      return reply.content
+    } catch (error) {
+      if (signal?.aborted) throw error
+      if (meta && error.completion) Object.assign(meta, error.completion)
+      // Cancel this attempt. On the main route this also stops the whole-screen fallback.
+      requestLog.getStore().transport.failure = error.message
+      throw error
+    }
+  })
+}
+
+function writerSuffix(text, purpose, meta, location = 'cloud') {
+  const suffix = new InferenceSuffix()
+  suffix.text = text
+  suffix.finishReason = meta.finish || ''
+  const invocation = suffix.invocation
+  invocation.purpose = purpose
+  invocation.location = location
+  invocation.model = meta.model || ''
+  invocation.usage.inputTokens = meta.usage?.prompt_tokens ?? -1
+  invocation.usage.outputTokens = meta.usage?.completion_tokens ?? -1
+  invocation.usage.cachedTokens = meta.usage?.prompt_cache_hit_tokens ?? -1
+  invocation.usage.reasoningTokens = meta.usage?.completion_tokens_details?.reasoning_tokens ?? -1
+  return suffix
 }
 
 function askPlanning(log, system, user, maxTokens, think = false) {
@@ -229,19 +267,33 @@ async function search(query, chars = 400) {
 
 // The route's own network calls, for -r: the web search and the narrow content call, as the phone makes them.
 function liveBlocks() {
-  const ds = loadVera('DeepSeekEngine')
+  const discovery = loadVera('harness/Discovery')
   const {settings} = loadVera('SettingsStore')
-  settings.getSelectorKey = () => process.env.TYPESAFE_API_KEY
+  settings.getSelectorKey = () => process.env.TYPESAFE_API_KEY || ''
   settings.hasExaKey = () => Boolean(process.env.EXA_API_KEY)
   loadVera('VeraWebSearch').webSearch = search
   // The phone's SDK index is not on the host: a hole that may call the phone is shown no functions, or the phone's own
   // answers when --lookups gives them.
   // With --host-lookup the app's own discoveryToolResult answers (host-lookup.js calls it): replacing it would loop.
-  if (!hostLookup) ds.discoveryToolResult = async (name, query) => cachedLookup(requestLog.getStore().log, name, query)
-  ds.deepseek.extractTemplateContent = async (system, user, maxTokens, purpose = '', think = false) => {
-    const task = purpose === 'Function bodies for the blocks' ? 'catalogue-hole' : 'content'
-    const answer = await asked(requestLog.getStore().log, task, system, user, maxTokens, think)
-    return answer === null ? null : loadVera('codewriter/pipelines/SourceText').extractVeraSource(answer)
+  if (!hostLookup) discovery.discoveryToolResult = async (name, query) => cachedLookup(requestLog.getStore().log, name, query)
+  const {ModelGateway, InferenceResult} = loadVera('harness/model/ModelGateway')
+  const {extractVeraSource} = loadVera('codewriter/pipelines/SourceText')
+  const originalComplete = ModelGateway.prototype.complete
+  ModelGateway.prototype.complete = async function(prompt, options, cancellation) {
+    if (options.label !== 'Text for the blocks') return originalComplete.call(this, prompt, options, cancellation)
+    const system = prompt.messages[0]?.content || ''
+    const user = prompt.messages[1]?.content || ''
+    const meta = {}
+    const answer = await askContent(requestLog.getStore().log, system, user, options.maxOutputTokens, options.thinking, cancellation, meta)
+    const result = new InferenceResult()
+    result.suffix = writerSuffix(answer === null ? null : extractVeraSource(answer), options.label, meta, localUrl ? 'local' : 'cloud')
+    result.attempts = 1
+    if (answer === null) {
+      result.error = meta.localError || 'No template content'
+      result.suffix.invocation.outcome = 'failed'
+      result.suffix.invocation.error = result.error
+    } else result.status = 200
+    return result
   }
 }
 if (wholeRoute) liveBlocks()
@@ -249,38 +301,37 @@ const route = loadVera('agent/VeraBuildRoute')
 // Shared plans compare the component route. Surface design uses a different planning prompt and bypasses Jev.
 if (sharedPlanFile) loadVera('agent/AgentSurface').setSurfaceRouteEnabled(false)
 
-// One hole writer's call, recorded whole in log.asks in the order it was made, with the hole and fill events between them
-// (asks.jsonl): which reply was kept is read from those events afterwards (vera-tuning's export).
-// The model's own description (rawfile/local-model.json), as the phone reads it.
+// Read the release once through the same configuration service as the phone.
 const localModelRelease = () => {
-  const config = loadVera('LocalModelConfig')
-  const error = config.useLocalModelConfig(fs.readFileSync(path.join(__dirname, '../../entry/src/main/resources/rawfile/local-model.json'), 'utf8'))
+  const {localModelConfig, LOCAL_MODEL_CONFIG_FILE} = loadVera('harness/model/local/LocalModelConfig')
+  const error = localModelConfig.load({resourceManager: {getRawFileContentSync: name => {
+    if (name !== LOCAL_MODEL_CONFIG_FILE) throw Error('unexpected rawfile ' + name)
+    return fs.readFileSync(path.join(__dirname, '../../entry/src/main/resources/rawfile', name))
+  }}})
   if (error) throw Error(error)
-  return config.LOCAL_MODEL
+  return localModelConfig.release
 }
 const release = localUrl ? localModelRelease() : null
 const requestsV2 = localForm ? localForm !== 'v1' : release?.requestsV2
 const formOnly = localForm ? localForm === 'form' : release?.formOnly
-// The context the phone loads the model with (LocalModelRelease.nCtx), so a request this gives up on is one the phone
-// gives up on too: hardcoding it let a request the phone refuses pass here and count as a run.
+const adapters = localUrl ? JSON.parse(process.env.VERA_LOCAL_ADAPTERS || '{}') : null
+// Use the phone's context limit so requests it refuses are not counted as runs here.
 const LOCAL_CONTEXT = release?.nCtx
-if (localUrl) {
-  loadVera('LocalPrompt').noteLocalLanguage(language)
-  if (requestsV2) loadVera('LocalSignatures').setRequestIndexText(fs.readFileSync(path.join(__dirname, '../../entry/src/main/resources/rawfile/local-requests.json'), 'utf8'))
-}
-const localRequest = localUrl ? loadVera('LocalRequest').localRequest : null
-const qwen = localUrl ? loadVera('QwenTemplate') : null
+const localMessages = localUrl ? loadVera('codewriter/local/LocalPrompt').localMessages : null
+const localSignatures = localUrl && requestsV2 ? loadVera('codewriter/local/LocalSignatures').localSignatures : null
+if (localSignatures) localSignatures.setRequestIndexText(fs.readFileSync(path.join(__dirname, '../../entry/src/main/resources/rawfile/local-requests.json'), 'utf8'))
+const qwen = localUrl ? loadVera('harness/model/local/QwenTemplate') : null
 
 /** One request to the on-device model as the phone sends it; null when it does not fit its context, as the phone gives up. */
-async function localAsk(system, user, budget, meta, onAttempt) {
-  requireTransport()
-  const messages = localRequest([{role: 'system', content: system}, {role: 'user', content: user}], requestsV2, formOnly)
+async function localAsk(system, user, budget, meta, onAttempt, signal) {
+  let messages = localMessages(InferencePrompt.withSystemUser(system, user).messages, [language], formOnly)
+  if (localSignatures) messages = localSignatures.withSignatures(messages)
   const cut = messages[0].content
   const prompt = qwen.renderQwen35Prompt(messages, null)
   const temperature = temperatureGiven ? holeTemperature : 0.2
   Object.assign(meta, {model: 'local', localSystem: cut === system ? 'as sent' : cut.length < 200 ? cut : 'section rules (' + cut.length + ' chars)', temperature, requests: requestsV2 ? 'v2' : 'v1'})
   onAttempt()
-  const tok = await fetch(localUrl + '/tokenize', {method: 'POST', headers: {'Content-Type': 'application/json'},
+  const tok = await fetch(localUrl + '/tokenize', {method: 'POST', signal, headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({content: prompt, add_special: false, parse_special: true})})
   const n = ((await tok.json()).tokens || []).length
   if (n >= LOCAL_CONTEXT) {
@@ -288,7 +339,7 @@ async function localAsk(system, user, budget, meta, onAttempt) {
       localError: 'the request is ' + n + ' tokens, the model\'s context ' + LOCAL_CONTEXT})
     return null
   }
-  const res = await fetch(localUrl + '/completion', {method: 'POST', headers: {'Content-Type': 'application/json'},
+  const res = await fetch(localUrl + '/completion', {method: 'POST', signal, headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({prompt, n_predict: Math.min(budget, LOCAL_CONTEXT - n), temperature, top_p: 0.95,
       seed: Math.floor(Math.random() * 2147483647), cache_prompt: true, special: false})})
   const body = await res.json()
@@ -299,25 +350,18 @@ async function localAsk(system, user, budget, meta, onAttempt) {
   return qwen.parseQwen35Reply(body.content, null).content
 }
 
-async function asked(log, task, system, user, budget, think) {
-  const meta = {}
+// Catalogue text is not code. Function bodies (including repairs) go through handleCodeRequest instead.
+async function askContent(log, system, user, budget, think, cancellation, meta = {}) {
+  requireTransport()
   const t = Date.now()
-  const entry = {kind: 'ask', task, seq: undefined, budget, think, system, user}
+  const entry = {kind: 'ask', task: 'content', seq: undefined, budget, think, system, user}
   const onAttempt = () => { entry.seq = log.seq++ }
   try {
-    if (localUrl) entry.reply = await localAsk(system, user, budget, meta, onAttempt)
-    else if (task !== 'content' && localWriter) {
-      requireTransport()
-      const {inferencePrompt, InferenceOptions} = loadVera('codewriter/inference/InferenceServer')
-      entry.temperature = holeTemperature
-      onAttempt()
-      const answer = await localWriter.complete(inferencePrompt(system, user),
-        Object.assign(new InferenceOptions(budget, think), {temperature: holeTemperature}))
-      entry.reply = answer.text
-      Object.assign(meta, {model: answer.model, finish: answer.finishReason, usage: answer.usage, provider: 'local'})
+    if (localUrl) {
+      entry.reply = await withAbortSignal(cancellation, signal => localAsk(system, user, budget, meta, onAttempt, signal))
     } else {
       if (!cortexWriter) entry.temperature = holeTemperature
-      entry.reply = await askWriter(system, user, budget, false, {think, temperature: holeTemperature, meta, onAttempt})
+      entry.reply = await askWriter(system, user, budget, false, {think, temperature: holeTemperature, meta, onAttempt, cancellation})
     }
     return entry.reply
   } catch (e) {
@@ -374,7 +418,7 @@ function host(log, dir) {
       if (selector === 'local') {
         if (localAdapter) {
           const call = {}
-          text = await localEvents.run(call, () => loadVera('VeraSelector').askSelector(body, ''))
+          text = await localEvents.run(call, () => loadVera('harness/model/DecisionModel').askSelector(body, ''))
           local = call.event || {}
           if (!local.source) throw Error(local.error || 'Local model unavailable')
         } else {
@@ -409,7 +453,7 @@ function host(log, dir) {
   const calls = new BlockCalls()
   if (process.env.EXA_API_KEY) calls.search = search
   // The text of the catalogue's sections (VeraTemplateContent.ets), recorded like the holes: 18% of b05-b07's requests ask it.
-  calls.content = (system, user, budget) => asked(log, 'content', system, user, budget, false)
+  calls.content = (system, user, budget) => askContent(log, system, user, budget, false)
   // As the phone asks them (SectionFillApp.ets, AgentAppHost.ets).
   calls.sdkContext = async prompt => (await cachedLookup(log, 'find_sdk_function', prompt.substring(0, 300))).substring(0, 2500)
   if (lookups !== null || hostLookup) {
@@ -438,40 +482,32 @@ function host(log, dir) {
   }
   // AGENT_ANSWER=other picks an answer other than the suggested one, to exercise drawing the plan again; else the default.
   h.ask = async q => process.env.AGENT_ANSWER === 'other' ? (q.fallback === 0 ? 1 : 0) : null
-  const {HttpInferenceServer} = loadVera('codewriter/inference/implementations/HttpInferenceServer')
-  const {requirePlainChatCompletion} = loadVera('codewriter/inference/implementations/ChatCompletionsProtocol')
-  const adapters = localUrl ? JSON.parse(process.env.VERA_LOCAL_ADAPTERS || '{}') : null
   const trained = localUrl ? require('./trained-local-inference').trainedLocalInference({
     endpoint: localUrl, contextTokens: LOCAL_CONTEXT, template: 'qwen3.5', adapters,
-    post: async (url, body, cancellation) => {
-      const controller = new AbortController()
-      const unsubscribe = cancellation?.onCancel(() => controller.abort())
-      try {
-        const response = await fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify(body), signal: controller.signal})
-        if (!response.ok) throw Error('llama-server HTTP ' + response.status)
-        return await response.json()
-      } finally { unsubscribe?.() }
-    }
+    post: (url, body, cancellation) => withAbortSignal(cancellation, async signal => {
+      const response = await fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(body), signal})
+      if (!response.ok) throw Error('llama-server HTTP ' + response.status)
+      return response.json()
+    })
   }) : null
-  const server = trained ? new HttpInferenceServer(trained.complete) : localWriter || new HttpInferenceServer(async (prefix, options) => {
+  const server = trained ? new FakeInferenceServer(trained.complete) : localWriter || new FakeInferenceServer(async (prefix, options, cancellation) => {
     requirePlainChatCompletion(prefix, options)
     if (options.tools.length > 0) throw new InferenceUnsupportedError('Host cloud writer does not support tool offerings')
     const meta = {}
     try {
       const text = await writerMessages(prefix.messages, options.maxOutputTokens, false, {
-        think: options.thinking, temperature: options.temperature, meta,
+        think: options.thinking, temperature: options.temperature, meta, cancellation,
         retryCodeOnLength: requestLog.getStore().retryCodeOnLength
       })
-      return Object.assign(new InferenceSuffix(), {text, finishReason: meta.finish || '',
-        model: meta.model, usage: meta.usage, inputTokens: meta.usage?.prompt_tokens || 0, outputTokens: meta.usage?.completion_tokens || 0})
+      return writerSuffix(text, options.label, meta)
     } catch (error) {
-      // Preserve usage for a rejected completion across the HTTP adapter's error boundary.
+      // Preserve usage for a rejected completion across the inference adapter's error boundary.
       if (!error.completion) throw error
       throw Object.assign(new InferenceExecutionError(error.message), {completion: error.completion})
     }
   })
-  const handleCodeRequest = require('./observed-codewriter').observedCodewriter({
+  const handleCodeRequest = observedCodewriter({
     id: trained ? 'local-trained' : localWriter ? 'local-code-v1' : cortexCode ? writer.provider : 'cloud-code-v1',
     server, log, temperature: cortexCode ? null : holeTemperature,
     ...(trained ? {pipelines: loadVera('codewriter/routing/implementations/TrainedModelRouter').trainedModelPipelines(

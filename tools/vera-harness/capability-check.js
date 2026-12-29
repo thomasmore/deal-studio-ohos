@@ -25,7 +25,7 @@ function fixture(options = {}) {
       return {on(name,fn){if(options.finishedEarly)return;if(name==='progress')setImmediate(()=>fn(118,236));if(name==='fail'&&failing)setImmediate(()=>setImmediate(()=>fn(13)));if(name==='complete'&&!failing)setImmediate(()=>setImmediate(fn))},
         async getTaskInfo(){return {status:options.finishedEarly?2:1}},async delete(){events.push('download-deleted');return true}}}}},
     '@kit.LocalizationKit': {resourceManager:{}},
-    './LlamaEngine': {async loadRawfileText(mgr,name){events.push('read:'+name);if(options.delayed)await gate;if(state.indexFails)throw Error('index unavailable');return rawfiles[name]}},
+    './RawfileText': {async loadRawfileText(mgr,name){events.push('read:'+name);if(options.delayed)await gate;if(state.indexFails)throw Error('index unavailable');return rawfiles[name]}},
     './VeraIntentCatalog':{INTENT_CATALOG:[],unreachableTarget:()=>false,ignoredIntent:()=>false},
     './VeraEmbeddings':{embedModelExists:()=>exists,embedModelPath:()=>'/test/models/model.gguf',EMBED_MODEL_URL:'https://example.test/model',EMBED_MODEL_BYTES:236,
       fileBytes:p=>{assert(p.endsWith('.part'));return options.shortDownload?118:236},modelSupportNote:()=>options.stub?'No llama.cpp in this build.':'',
@@ -215,7 +215,7 @@ async function test(name,fn){try{const observed=await fn();checks.push({name,sta
      './VeraIntentIndex':{allEntries:()=>[entry],celiaEntryIfInstalled:()=>null},
      './VeraEmbeddings':{MODEL_FILE:'model.gguf',async embedBatch(texts){embedded+=texts.length;return texts.map(()=>[1,0])},async embedOne(){return [1,0]}},
      './VeraCeliaIntentEmbeddingCache':{scoreCeliaCorpus:()=>[]},
-     './LlamaEngine':{async loadRawfileText(){return JSON.stringify({dimension:2,modelHash:fnv('model.gguf'),vectors:{}})}}}})
+     './RawfileText':{async loadRawfileText(){return JSON.stringify({dimension:2,modelHash:fnv('model.gguf'),vectors:{}})}}}})
    const cache=f.load('VeraIntentEmbeddingCache')
    await cache.loadIntentEmbeddings('/test',{},()=>{})
    assert.deepEqual({writes,embedded},{writes:1,embedded:1})
@@ -256,6 +256,8 @@ async function test(name,fn){try{const observed=await fn();checks.push({name,sta
        '@kit.ArkTS':{taskpool:worker.taskpool,util:worker.util},
        '@kit.CryptoArchitectureKit':{cryptoFramework:worker.cryptoFramework},
        '@kit.BasicServicesKit':{systemDateTime:{TimeType:{STARTUP:0},getUptime:()=>require('node:perf_hooks').performance.now()}},
+       '@kit.NetworkKit':{},
+       '@kit.BackgroundTasksKit':{backgroundTaskManager:{}},
        '../vera/FormUpdater':{scheduleCardRefresh(){}},
       '../vera/VeraInterpreter':{...V,VirtualMachine:class extends V.VirtualMachine {constructor(...args){super(...args);machines++}}},
       '../vera/VeraUi':U,

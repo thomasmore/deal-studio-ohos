@@ -11,14 +11,17 @@ function loadVera(name) {
   const adapt = (ask, finish = () => '') => {
     if (typed.has(ask)) return ask
     if (globalThis.__veraTextAskWrap) ask = globalThis.__veraTextAskWrap(ask)
-    const {HttpInferenceServer} = loader.loadVera('codewriter/inference/implementations/HttpInferenceServer')
+    const {FakeInferenceServer: HttpInferenceServer} = require('./source-loader')
     const {createCodeRequestHandler} = loader.loadVera('codewriter/CodeRequestHandlers')
+    const {InferenceSuffix} = loader.loadVera('harness/model/Inference')
     const server = new HttpInferenceServer(async (prefix, options) => {
       if (prefix.messages.length !== 2 || options.tools.length > 0) throw Error('Historical fixture requires system/user messages without tools')
-      return {text: await ask(prefix.messages[0].content, prefix.messages[1].content,
-        options.maxOutputTokens, options.thinking), finishReason: finish()}
+      const suffix = new InferenceSuffix()
+      suffix.text = await ask(prefix.messages[0].content, prefix.messages[1].content, options.maxOutputTokens, options.thinking)
+      suffix.finishReason = finish()
+      return suffix
     })
-    const handleCodeRequest = createCodeRequestHandler(process.env.VERA_PARITY_PROVIDER === 'local' ? 'local-code-v1' : 'cloud-code-v1', server)
+    const handleCodeRequest = createCodeRequestHandler(server)
     typed.add(handleCodeRequest)
     return handleCodeRequest
   }

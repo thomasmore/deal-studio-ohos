@@ -1,5 +1,5 @@
 /**
- * The copyable sdk.call shown for an SDK function (find_sdk_function's results, DeepSeekEngine.ets), and whether it says
+ * The copyable sdk.call shown for an SDK function (find_sdk_function's results, harness/Discovery.ets), and whether it says
  * all its parameter list does. Pure: the agent's lookup lines (agent/AgentHost.ets) leave the list out only when the call
  * already shows every parameter and its type.
  */

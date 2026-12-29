@@ -3,13 +3,13 @@
 const assert = require('node:assert/strict')
 const {loadVera} = require('./source-loader')
 const {promptCodeRequestPipelines} = loadVera('codewriter/routing/implementations/DefaultCodeRequestRouter')
-const {HttpInferenceServer} = loadVera('codewriter/inference/implementations/HttpInferenceServer')
-const {inferencePrompt, InferenceOptions, InferenceUnsupportedError} = loadVera('codewriter/inference/InferenceServer')
-const {requirePlainChatCompletion} = loadVera('codewriter/inference/implementations/ChatCompletionsProtocol')
+const {FakeInferenceServer: HttpInferenceServer} = require('./source-loader')
+const {InferencePrompt: InferencePromptClass, InferenceOptions, InferenceUnsupportedError} = loadVera('harness/model/Inference')
+const {requirePlainChatCompletion} = require('./source-loader')
 const {ProgramEditRequest, ProgramEditResponse} = loadVera('codewriter/routing/CodeRequestRouter')
 const {ProgramRepairRequest, ProgramRepairResponse} = loadVera('codewriter/routing/CodeRequestRouter')
 const {CodeRequestRouter, CodeRequestPipelines} = loadVera('codewriter/routing/CodeRequestRouter')
-const {InferenceSuffix} = loadVera('codewriter/inference/InferenceServer')
+const {InferenceSuffix} = loadVera('harness/model/Inference')
 const {OperationController} = loadVera('OperationCancellation')
 const json = value => JSON.parse(JSON.stringify(value))
 const defaultRouter = (server, owner) => new CodeRequestRouter(server, promptCodeRequestPipelines(), owner)
@@ -17,7 +17,7 @@ const defaultRouter = (server, owner) => new CodeRequestRouter(server, promptCod
   const owner = new OperationController(), calls = []
   const server = {complete: async (prefix, options, cancellation) => {
     calls.push({prefix, options, cancellation})
-    return Object.assign(new InferenceSuffix(), {text: 'candidate', finishReason: 'stop', inputTokens: 71, outputTokens: 3})
+    const suffix = new InferenceSuffix(); suffix.text = 'candidate'; suffix.finishReason = 'stop'; suffix.invocation.usage.inputTokens = 71; suffix.invocation.usage.outputTokens = 3; return suffix
   }}
   const router = defaultRouter(server, owner)
   const edit = new ProgramEditRequest(2048)
@@ -31,7 +31,7 @@ const defaultRouter = (server, owner) => new CodeRequestRouter(server, promptCod
     request.sampling.temperature = .4; request.sampling.topP = .8; request.sampling.seed = 17
     const result = await router.handleCodeRequest(request), call = calls.at(-1)
     assert(result instanceof Response)
-    assert.equal(result.text, 'candidate'); assert.equal(result.metadata.inputTokens, 71)
+    assert.equal(result.text, 'candidate'); assert.equal(result.metadata.invocations[0].usage.inputTokens, 71)
     assert.equal(result.format, request === edit ? 'edits-or-program' : 'edits')
     assert.equal(result.metadata.outputContract, request === edit ? 'program-edits-or-program-v1' : 'program-edits-v1')
     assert.equal(call.cancellation, owner)
@@ -60,7 +60,7 @@ const defaultRouter = (server, owner) => new CodeRequestRouter(server, promptCod
   const defaultEdit = new ProgramEditRequest(2048)
   await http.handleCodeRequest(defaultEdit)
   assert.equal(httpCalls.at(-1).options.topP, null); assert.equal(httpCalls.at(-1).options.seed, null)
-  const prefill = inferencePrompt('system', 'task', 'function answer('), options = new InferenceOptions(20)
+  const prefill = InferencePromptClass.withSystemUser('system', 'task', 'function answer('), options = new InferenceOptions(20, false)
   const unsupported = new HttpInferenceServer(async (prompt, options) => {
     requirePlainChatCompletion(prompt, options); throw Error('must not execute')
   })

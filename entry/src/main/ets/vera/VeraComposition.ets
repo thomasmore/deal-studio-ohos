@@ -28,8 +28,10 @@ import { fillSectionsContent } from './VeraTemplateContent'
 import { arrangeInLayout, LAYOUT_STACK } from './VeraLayouts'
 import { compileVeraSource, CompileResult } from './VeraCompiler'
 import { smokeRun } from './VeraSmoke'
-import { askSelector } from './VeraSelector'
+import { askSelector } from './harness/model/DecisionModel'
 import { OperationCancellation, throwIfCancelled } from './OperationCancellation'
+import { ModelInvocation } from './harness/model/Inference'
+import { ModelGateway } from './harness/model/ModelGateway'
 
 const DOMAIN = 0x0000
 const MODEL: string = 'jev-latest'
@@ -479,11 +481,11 @@ function readEditAnswer(body: string, c: Composition): CompositionEdit {
 
 /** Asks Jev. Never throws; any failure is an edit of `none`, which sends the request to the model's refine path. */
 export async function selectEdit(request: string, c: Composition, apiKey: string,
-    cancellation?: OperationCancellation): Promise<CompositionEdit> {
+    cancellation?: OperationCancellation, gateway?: ModelGateway): Promise<CompositionEdit> {
   throwIfCancelled(cancellation)
   let none = new CompositionEdit()
   if (request.trim().length === 0) { none.note = 'edit=none(no key)'; return none }
-  let body = await askSelector(buildEditRequest(request, c), apiKey, cancellation)
+  let body = await askSelector(buildEditRequest(request, c), apiKey, cancellation, gateway)
   throwIfCancelled(cancellation)
   if (body.length === 0) { none.note = 'edit=none(selector unreachable)'; return none }
   let edit = readEditAnswer(body, c)
@@ -500,6 +502,7 @@ export class EditResult {
   composition: Composition | null = null
   source: string = ''
   vbc2: string = ''
+  invocations: ModelInvocation[] = []
 }
 
 /**
@@ -508,7 +511,7 @@ export class EditResult {
  * reason in `note`, and the caller then refines with the model as it always did.
  */
 export async function editComposition(request: string, c: Composition, select: EditSelector,
-    cancellation?: OperationCancellation): Promise<EditResult> {
+    cancellation: OperationCancellation | undefined, gateway: ModelGateway | null): Promise<EditResult> {
   throwIfCancelled(cancellation)
   let result = new EditResult()
   try {
@@ -523,7 +526,8 @@ export async function editComposition(request: string, c: Composition, select: E
       if (spec === null) { return result }
       values = defaultValues(spec)
       throwIfCancelled(cancellation)
-      let fill = await fillSectionsContent([edit.kind], request, '', null, cancellation)
+      let fill = await fillSectionsContent([edit.kind], request, '', null, cancellation, gateway)
+      result.invocations = fill.invocations
       throwIfCancelled(cancellation)
       let filled = fill.instanceValues[0]
       if (filled !== undefined) { filled.forEach((v: string, k: string) => { values!.set(k, v) }) }

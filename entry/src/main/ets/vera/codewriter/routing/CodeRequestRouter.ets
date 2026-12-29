@@ -1,27 +1,19 @@
-import type { InferenceServer, InferenceSuffix } from '../inference/InferenceServer'
+import type { InferenceServer, InferenceSuffix } from '../../harness/model/Inference'
+import { ModelInvocation } from '../../harness/model/Inference'
 import { OperationCancellation, throwIfCancelled } from '../../OperationCancellation'
 import type { NeedsPlan } from '../../NeedsPlan'
 
 /** Execution/provenance information, separate from operation-specific output fields.
- * Multi-call implementations explicitly define their totals; the router never copies a last call implicitly. */
+ * Each pipeline call returns its invocations; multi-call pipelines append explicitly. */
 export class CodeResponseMetadata {
-  inputTokens: number = 0
-  outputTokens: number = 0
-  cacheHitTokens: number = 0
-  prefillMs: number = 0
-  thinkMs: number = 0
-  provider: string = ''
+  invocations: ModelInvocation[] = []
   template: string = ''
   outputContract: string = ''
 }
 
-/** Copy metrics from one inference; multi-call totals remain explicit in the pipeline. */
+/** Copy the returned invocation from one inference; pipelines append further calls explicitly. */
 export function copyInferenceMetrics(metadata: CodeResponseMetadata, suffix: InferenceSuffix): void {
-  metadata.inputTokens = suffix.inputTokens
-  metadata.outputTokens = suffix.outputTokens
-  metadata.cacheHitTokens = suffix.cacheHitTokens
-  metadata.prefillMs = suffix.prefillMs
-  metadata.thinkMs = suffix.thinkMs
+  metadata.invocations = [suffix.invocation.clone()]
 }
 
 /** Workflow execution policy. Concrete operations add only their own input data. */
@@ -299,30 +291,6 @@ export class WidgetRepairResponse extends CodeResponse {
   private operationResponse?: void
 }
 
-// Conversation and tool turns.
-export class CodeConversation {
-  messages: Record<string, Object>[] = []
-  /** Original code language, kept separate from ordered turns for deterministic trained preprocessing. */
-  language: string = ''
-  temperature: number = 0.2
-  tools: string = 'off'
-  uiTool: boolean = false
-  searchTool: boolean = false
-  round: number = 1
-}
-export class ConversationTurnRequest extends CodeRequest<ConversationTurnResponse> { conversation: CodeConversation = new CodeConversation() }
-
-export class ConversationToolCall { id: string = ''; name: string = ''; arguments: string = '' }
-
-/** Operation-specific result. */
-export class ConversationTurnResponse extends CodeResponse {
-  /** Nominal, type-only identity: cannot substitute another operation response. */
-  private operationResponse?: void
-
-  reasoning: string = ''
-  toolCalls: ConversationToolCall[] = []
-}
-
 export type CodeRequestHandler = <R extends CodeResponse>(request: CodeRequest<R>) => Promise<R>
 
 /** Operation contracts. Pipelines own rendering, inference and response decoding. */
@@ -341,7 +309,6 @@ export type ProgramRewritePipeline = Pipeline<ProgramRewriteRequest, ProgramRewr
 export type SurfacePipeline = Pipeline<SurfaceRequest, SurfaceResponse>
 export type WidgetInitialPipeline = Pipeline<WidgetInitialRequest, WidgetInitialResponse>
 export type WidgetRepairPipeline = Pipeline<WidgetRepairRequest, WidgetRepairResponse>
-export type ConversationTurnPipeline = Pipeline<ConversationTurnRequest, ConversationTurnResponse>
 
 /** Configuration selects implementations only. Null means unsupported; no implicit substitution. */
 export class CodeRequestPipelines {
@@ -356,7 +323,6 @@ export class CodeRequestPipelines {
   programRewrite: ProgramRewritePipeline | null = null
   widgetInitial: WidgetInitialPipeline | null = null
   widgetRepair: WidgetRepairPipeline | null = null
-  conversationTurn: ConversationTurnPipeline | null = null
 }
 
 type PipelineHandle<Q extends CodeRequest<R>, R extends CodeResponse> =
@@ -365,6 +331,12 @@ type PipelineHandle<Q extends CodeRequest<R>, R extends CodeResponse> =
 /** Capture the exact implementation and receiver when the router is constructed. */
 function snapshotPipeline<Q extends CodeRequest<R>, R extends CodeResponse>(pipeline: Pipeline<Q, R> | null): PipelineHandle<Q, R> | null {
   return pipeline === null ? null : pipeline.handle.bind(pipeline)
+}
+
+async function runPipeline<Q extends CodeRequest<R>, R extends CodeResponse>(handle: PipelineHandle<Q, R> | null,
+    slot: string, request: Q, server: InferenceServer, cancellation?: OperationCancellation): Promise<R> {
+  if (handle === null) { throw new Error('Unsupported code request slot: ' + slot) }
+  return handle(request, server, cancellation)
 }
 
 /**
@@ -387,48 +359,33 @@ export class CodeRequestRouter {
     let programRewriteHandle = snapshotPipeline<ProgramRewriteRequest, ProgramRewriteResponse>(pipelines.programRewrite)
     let widgetInitialHandle = snapshotPipeline<WidgetInitialRequest, WidgetInitialResponse>(pipelines.widgetInitial)
     let widgetRepairHandle = snapshotPipeline<WidgetRepairRequest, WidgetRepairResponse>(pipelines.widgetRepair)
-    let conversationTurnHandle = snapshotPipeline<ConversationTurnRequest, ConversationTurnResponse>(pipelines.conversationTurn)
     let dispatch = async (request: CodeRequest): Promise<CodeResponse> => {
       throwIfCancelled(cancellation)
       if (!(request instanceof CodeRequest)) { throw new Error('Expected code request instance') }
       validateCodeRequest(request)
       let answer: CodeResponse
       if (request instanceof SectionInitialRequest) {
-        if (sectionInitialHandle === null) { throw new Error('Unsupported code request slot: sectionInitial') }
-        answer = await sectionInitialHandle(request, server, cancellation)
+        answer = await runPipeline(sectionInitialHandle, 'sectionInitial', request, server, cancellation)
       } else if (request instanceof SectionEditRequest) {
-        if (sectionEditHandle === null) { throw new Error('Unsupported code request slot: sectionEdit') }
-        answer = await sectionEditHandle(request, server, cancellation)
+        answer = await runPipeline(sectionEditHandle, 'sectionEdit', request, server, cancellation)
       } else if (request instanceof SectionRewriteRequest) {
-        if (sectionRewriteHandle === null) { throw new Error('Unsupported code request slot: sectionRewrite') }
-        answer = await sectionRewriteHandle(request, server, cancellation)
+        answer = await runPipeline(sectionRewriteHandle, 'sectionRewrite', request, server, cancellation)
       } else if (request instanceof FunctionBodiesRequest) {
-        if (functionBodiesHandle === null) { throw new Error('Unsupported code request slot: functionBodies') }
-        answer = await functionBodiesHandle(request, server, cancellation)
+        answer = await runPipeline(functionBodiesHandle, 'functionBodies', request, server, cancellation)
       } else if (request instanceof FunctionBodiesRepairRequest) {
-        if (functionBodiesRepairHandle === null) { throw new Error('Unsupported code request slot: functionBodiesRepair') }
-        answer = await functionBodiesRepairHandle(request, server, cancellation)
+        answer = await runPipeline(functionBodiesRepairHandle, 'functionBodiesRepair', request, server, cancellation)
       } else if (request instanceof ProgramRepairRequest) {
-        if (programRepairHandle === null) { throw new Error('Unsupported code request slot: programRepair') }
-        answer = await programRepairHandle(request, server, cancellation)
+        answer = await runPipeline(programRepairHandle, 'programRepair', request, server, cancellation)
       } else if (request instanceof SurfaceRequest) {
-        if (surfaceHandle === null) { throw new Error('Unsupported code request slot: surface') }
-        answer = await surfaceHandle(request, server, cancellation)
+        answer = await runPipeline(surfaceHandle, 'surface', request, server, cancellation)
       } else if (request instanceof ProgramEditRequest) {
-        if (programEditHandle === null) { throw new Error('Unsupported code request slot: programEdit') }
-        answer = await programEditHandle(request, server, cancellation)
+        answer = await runPipeline(programEditHandle, 'programEdit', request, server, cancellation)
       } else if (request instanceof ProgramRewriteRequest) {
-        if (programRewriteHandle === null) { throw new Error('Unsupported code request slot: programRewrite') }
-        answer = await programRewriteHandle(request, server, cancellation)
+        answer = await runPipeline(programRewriteHandle, 'programRewrite', request, server, cancellation)
       } else if (request instanceof WidgetInitialRequest) {
-        if (widgetInitialHandle === null) { throw new Error('Unsupported code request slot: widgetInitial') }
-        answer = await widgetInitialHandle(request, server, cancellation)
+        answer = await runPipeline(widgetInitialHandle, 'widgetInitial', request, server, cancellation)
       } else if (request instanceof WidgetRepairRequest) {
-        if (widgetRepairHandle === null) { throw new Error('Unsupported code request slot: widgetRepair') }
-        answer = await widgetRepairHandle(request, server, cancellation)
-      } else if (request instanceof ConversationTurnRequest) {
-        if (conversationTurnHandle === null) { throw new Error('Unsupported code request slot: conversationTurn') }
-        answer = await conversationTurnHandle(request, server, cancellation)
+        answer = await runPipeline(widgetRepairHandle, 'widgetRepair', request, server, cancellation)
       } else { throw new Error('Unsupported code request class') }
       throwIfCancelled(cancellation)
       return answer
@@ -450,7 +407,6 @@ export function codeScenario(request: CodeRequest): string {
   if (request instanceof ProgramEditRequest) { return request.world ? 'world-edit' : (request.plain ? 'program-edit' : 'surface-edit') }
   if (request instanceof ProgramRewriteRequest) { return 'program-rewrite' }
   if (request instanceof WidgetRequest) { return 'widget' }
-  if (request instanceof ConversationTurnRequest) { return 'conversation-turn' }
   throw new Error('Unsupported code request class')
 }
 
@@ -467,7 +423,6 @@ export function codeRequestKind(request: CodeRequest): string {
   if (request instanceof ProgramRewriteRequest) { return 'programRewrite' }
   if (request instanceof WidgetInitialRequest) { return 'widgetInitial' }
   if (request instanceof WidgetRepairRequest) { return 'widgetRepair' }
-  if (request instanceof ConversationTurnRequest) { return 'conversationTurn' }
   throw new Error('Unsupported code request class')
 }
 
@@ -483,12 +438,5 @@ function validateCodeRequest(request: CodeRequest): void {
     let sampling = request.sampling
     if (sampling === null || (sampling.topP !== null && (typeof sampling.topP !== 'number' || !Number.isFinite(sampling.topP) || sampling.topP <= 0 || sampling.topP > 1)) ||
         (sampling.seed !== null && !Number.isSafeInteger(sampling.seed))) { throw new Error('Invalid program sampling controls') }
-  }
-  if (request instanceof ConversationTurnRequest) {
-    for (let message of request.conversation.messages) {
-      if (message === null || typeof message !== 'object' || Array.isArray(message) || typeof message['role'] !== 'string') {
-        throw new Error('Invalid ordered conversation message')
-      }
-    }
   }
 }

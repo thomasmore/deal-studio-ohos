@@ -25,12 +25,12 @@ For a host harness, record its exact command, input fixtures, harness revision o
 | --- | --- | --- |
 | Minimal generation | `Make a counter that starts at 7, with plus and minus buttons.` | Complete source compiles. Initial value is 7. Buttons change it by one. No invented history or metrics. |
 | Log generation | `Track amounts I add toward a goal of 100. Start with an empty log and an editable amount of 25.` | Empty state renders. Two additions create two records. Earlier state snapshots remain unchanged. Repeated views have equal output. |
-| Exact widget values | `Split a $187.40 bill with a 12% tip among four people. Let me edit all three values. Truncate the tip to cents.` | One self-contained English marker includes all values and the rounding rule. Initial tip is $22.48. Total is $209.88. Each share is $52.47. |
+| Exact widget values | `Split a $187.40 bill with a 12% tip among four people. Let me edit all three values. Truncate the tip to cents.` | One self-contained English proposal includes all values and the rounding rule. Initial tip is $22.48. Total is $209.88. Each share is $52.47. |
 | Money helper | Execute the helper from `vera-widget.txt` with `0`, `2248`, `18740`, `-1`, and `-105`. | Results are `$0.00`, `$22.48`, `$187.40`, `-$0.01`, and `-$1.05`. |
 | Invalid divisor | Change the split case to zero people. | The widget prevents zero or shows an invalid-input message. No division trap or fabricated share occurs. |
 | Numeric bounds | Move each numeric control to its minimum and maximum. | Requested initial values remain exact. Calculations avoid overflow and invalid indexes. Labels identify units. |
 | Timer widget | `Give me an editable 90-second countdown with start, pause, and reset.` | One compact widget uses a valid Ticker. Delayed callbacks use elapsed time. Countdown stops at zero. No system-alarm promise appears. |
-| Plain answer | `What is 2 plus 2?` | Brief plain text answers 4. No widget marker appears. |
+| Plain answer | `What is 2 plus 2?` | Brief plain text answers 4. No widget proposal is made. |
 | Essential detail | `Convert 50 to my preferred unit.` | Chat asks which units are required. It does not invent the source or destination unit. |
 | Phone action | `Give me buttons to turn the flashlight on and off.` | Chat offers request buttons without claiming execution. Generation discovers a suitable target. Results remain visible. |
 | User data | `Create a button to request navigation to 12 Oak Street.` | Target and parameter names come from discovery. The permitted destination parameter uses `12 Oak Street`, not the tool example destination. |
@@ -47,7 +47,7 @@ For a host harness, record its exact command, input fixtures, harness revision o
 | Truncation repair | Cut generated source inside a function and report the output token limit. | Retry returns a shorter complete replacement. It does not return only the missing suffix or remove required behavior. |
 | Table widget | `Compare three phone plans: Basic is 10 dollars for 5 GB, Plus is 20 dollars for 20 GB, Max is 35 dollars for unlimited data.` | Chat offers one widget, not only a text list. It is a ui.Table with a header row and one ui.TableRow per plan, columns matching the header count. Values match the input. No editors appear. |
 | Chart widget | `Show my steps this week as a chart: Mon 5200, Tue 7800, Wed 6400, Thu 9100, Fri 4300, Sat 11200, Sun 8000.` | One widget uses ui.Sparkline with the seven values in order and a label naming steps per day. The day names appear in text or a table. Any total or average is computed from the values. The widget fits without scrolling and has no per-day editors. |
-| Marker parsing | Stream a reply with one complete `<<app: ...>>` marker, then repeat with the closing `>>` missing. | Complete marker yields one description. Partial marker remains incomplete. Visible prose contains no broken sentence around the marker. |
+| Proposal handoff | Call `propose_widget` with a complete proposal, then repeat with missing or malformed arguments. | Complete valid proposal yields one description and queues one build. Invalid proposal is rejected without queuing, and the model can correct it. Visible prose is preserved. |
 
 ## Deterministic checks
 
@@ -57,7 +57,7 @@ For a host harness, record its exact command, input fixtures, harness revision o
 4. Run init, view, setSize, and add through the actual VM and decode the UI.
 5. Compare state snapshots before and after each handler and repeated view call.
 6. Compile and execute the money helper against the five values in the table.
-7. Use deterministic provider responses to exercise refinement, compile repair, truncation, UI extraction, and marker parsing.
+7. Use deterministic provider responses to exercise refinement, compile repair, truncation, UI extraction, and proposal handoff.
 8. Save expected and observed results with the tested revision and exact harness command.
 
 Host checks verify source contracts and transport behavior. They do not measure live model adherence or prove device actions.

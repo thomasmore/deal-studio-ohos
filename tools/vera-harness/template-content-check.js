@@ -7,7 +7,29 @@ const {fragments} = loadVera('VeraTemplates')
 const {expandListRows, fillSectionsContent} = loadVera('VeraTemplateContent')
 const {composeProgram} = loadVera('VeraSectionCompose')
 const {compileVeraSource} = loadVera('VeraCompiler')
-const {deepseek} = loadVera('DeepSeekEngine')
+const {ModelGateway, ModelSettings} = loadVera('harness/model/ModelGateway')
+const {SettingsStore} = loadVera('SettingsStore')
+function fakeGateway(reply) {
+  globalThis.__veraHttp = () => {
+    const client = {data: null, on(event, callback) { if (event === 'dataReceive') client.data = callback }, off() {}, destroy() {}}
+    client.requestInStream = async (_url, options) => {
+      const body = JSON.parse(options.extraData)
+      const text = await reply(body.messages, {maxOutputTokens: body.max_tokens, thinking: body.thinking !== undefined})
+      if (text === null) return 500
+      const payload = 'data: ' + JSON.stringify({choices: [{delta: {content: text}, finish_reason: 'stop'}], usage: {prompt_tokens: 4, completion_tokens: 2}}) +
+        '\n\ndata: [DONE]\n\n'
+      const bytes = Buffer.from(payload)
+      client.data(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length))
+      return 200
+    }
+    return client
+  }
+  const store = new SettingsStore()
+  store.setBaseUrl('https://fixture.invalid')
+  store.setApiKey('k')
+  store.setModel('m')
+  return new ModelGateway(new ModelSettings(store))
+}
 // What GeneratePage does: the style slots come from Jev's answer, merged into the filled content.
 function withSlots(kinds, instanceValues) {
   return kinds.map((kind, i) => {
@@ -44,18 +66,16 @@ const reply = JSON.stringify({
   section1_steps: [['Breakfast', '08:00'], ['Museum', '10:00'], ['Lunch', '13:00'], ['Train', '16:30'], ['Dinner', '19:00']],
   section2_items: [['Passport', ''], ['Charger', 'USB-C'], ['Tickets', '2']],
 })
-deepseek.extractTemplateContent = async () => reply
 ;(async () => {
   const kinds = ['timeline', 'checklist']
-  const filled = await fillSectionsContent(kinds, 'trip day')
+  const filled = await fillSectionsContent(kinds, 'trip day', '', null, undefined, fakeGateway(async () => reply))
   assert.match(filled.note, /s1_steps=5/); assert.match(filled.note, /s2_items=3/)
   const globals = new Map([['__THEME__', 'clean'], ['__HEADER_STYLE__', 'default'], ['__BANNER_SECTION__', 'hide'], ['__TITLE__', 'Trip day']])
   const source = composeProgram(kinds, globals, withSlots(kinds, filled.instanceValues))
   assert.match(source, /"Museum", "", "10:00"/); assert.match(source, /label: "Charger", detail: "USB-C"/)
   compileVeraSource(source)
   // a model that answers nothing still yields a program that compiles
-  deepseek.extractTemplateContent = async () => null
-  const empty = await fillSectionsContent(['search_list', 'data_table', 'timeline', 'checklist'], 'x')
+  const empty = await fillSectionsContent(['search_list', 'data_table', 'timeline', 'checklist'], 'x', '', null, undefined, fakeGateway(async () => null))
   assert.match(empty.note, /no response/)
   compileVeraSource(composeProgram(['search_list', 'data_table', 'timeline', 'checklist'], globals, withSlots(['search_list', 'data_table', 'timeline', 'checklist'], empty.instanceValues)))
   // record_log's labels are people when the request has people settle costs, and categories when it asks for a breakdown: the

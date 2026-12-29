@@ -19,6 +19,7 @@
  */
 
 import { fileIo as fs } from '@kit.CoreFileKit'
+import { InferenceSuffix } from './harness/model/Inference'
 
 let tracePath: string = ''
 
@@ -53,71 +54,24 @@ export function traceLookup(tool: string, query: string, text: string): void {
   trace('lookup', fields)
 }
 
-/** Moments in one streamed model request, as Date.now() values; 0 = never happened. */
-export class TurnTiming {
-  sentAt: number = 0
-  firstByteAt: number = 0
-  firstReasoningAt: number = 0
-  lastReasoningAt: number = 0
-  firstContentAt: number = 0
-  lastContentAt: number = 0
-  firstToolAt: number = 0
-  endAt: number = 0
-  bodyChars: number = 0
-  inputTokens: number = 0
-  cachedTokens: number = 0
-  outputTokens: number = 0
-  reasoningTokens: number = 0
-  finishReason: string = ''
-  toolCalls: number = 0
-
-  /** Marks a delta of the given kind arriving now. */
-  saw(kind: string): void {
-    let now = Date.now()
-    if (this.firstByteAt === 0) { this.firstByteAt = now }
-    if (kind === 'reasoning') {
-      if (this.firstReasoningAt === 0) { this.firstReasoningAt = now }
-      this.lastReasoningAt = now
-    } else if (kind === 'content') {
-      if (this.firstContentAt === 0) { this.firstContentAt = now }
-      this.lastContentAt = now
-    } else if (kind === 'tool') {
-      if (this.firstToolAt === 0) { this.firstToolAt = now }
-    }
-  }
-
-  /** Reads usage, including the reasoning share of the output when the API reports it. */
-  readUsage(usage: Record<string, Object>): void {
-    let input = usage['prompt_tokens']
-    if (typeof input === 'number') { this.inputTokens = input as number }
-    let output = usage['completion_tokens']
-    if (typeof output === 'number') { this.outputTokens = output as number }
-    let cached = usage['prompt_cache_hit_tokens']
-    if (typeof cached === 'number') { this.cachedTokens = cached as number }
-    let details = usage['completion_tokens_details'] as Record<string, Object>
-    if (details !== null && details !== undefined) {
-      let reasoning = details['reasoning_tokens']
-      if (typeof reasoning === 'number') { this.reasoningTokens = reasoning as number }
-    }
-  }
-}
-
 function rel(at: number, from: number): string {
   return at > 0 ? (at - from).toString() : '-'
 }
 
-/** One line per model request: `src` says who asked (gen, chat, sketch), `round` which round of its loop. */
-export function logTurn(src: string, round: number, t: TurnTiming): void {
-  console.info('VERA-T turn src=' + src + ' round=' + round.toString() +
+/** One line per model request: `src` says who asked (gen, chat, sketch, template). */
+export function logTurn(src: string, suffix: InferenceSuffix): void {
+  let t = suffix.invocation.timings
+  let usage = suffix.invocation.usage
+  console.info('VERA-T turn src=' + src +
     ' firstByte=' + rel(t.firstByteAt, t.sentAt) +
     ' reason=' + rel(t.firstReasoningAt, t.sentAt) + '..' + rel(t.lastReasoningAt, t.sentAt) +
-    ' content=' + rel(t.firstContentAt, t.sentAt) + '..' + rel(t.lastContentAt, t.sentAt) +
-    ' tool=' + rel(t.firstToolAt, t.sentAt) +
+    ' content=' + rel(t.firstContentAt, t.sentAt) + '..' + rel(t.endAt, t.sentAt) +
+    ' tool=-' +
     ' end=' + rel(t.endAt, t.sentAt) +
     ' bodyChars=' + t.bodyChars.toString() +
-    ' in=' + t.inputTokens.toString() + ' cached=' + t.cachedTokens.toString() +
-    ' out=' + t.outputTokens.toString() + ' reasonTok=' + t.reasoningTokens.toString() +
-    ' finish=' + t.finishReason + ' calls=' + t.toolCalls.toString())
+    ' in=' + usage.inputTokens.toString() + ' cached=' + usage.cachedTokens.toString() +
+    ' out=' + usage.outputTokens.toString() + ' reasonTok=' + usage.reasoningTokens.toString() +
+    ' finish=' + suffix.finishReason + ' calls=' + suffix.toolCalls.length.toString())
 }
 
 /** The trace event for one compile: the exact source and, when it failed, the diagnostics. */
@@ -132,25 +86,32 @@ export function traceCompile(src: string, attempt: number, source: string, error
 }
 
 /** The trace event for one model request: its timing plus what it said. */
-export function traceTurn(src: string, round: number, t: TurnTiming, reasoning: string, content: string,
-    calls: Object[], tools: boolean): void {
+export function traceTurn(src: string, suffix: InferenceSuffix, tools: boolean): void {
+  let t = suffix.invocation.timings
+  let usage = suffix.invocation.usage
+  let calls: Object[] = []
+  for (let call of suffix.toolCalls) {
+    let item: Record<string, Object> = {}
+    item['name'] = call.name
+    item['arguments'] = call.arguments
+    calls.push(item)
+  }
   let f: Record<string, Object> = {}
   f['src'] = src
-  f['round'] = round
   f['toolsOffered'] = tools
   f['firstByteMs'] = t.firstByteAt > 0 ? t.firstByteAt - t.sentAt : -1
-  f['reasonMs'] = t.firstReasoningAt > 0 ? t.lastReasoningAt - t.firstReasoningAt : 0
-  f['contentMs'] = t.firstContentAt > 0 ? t.lastContentAt - t.firstContentAt : 0
+  f['reasonMs'] = t.firstReasoningAt > 0 && t.lastReasoningAt >= t.firstReasoningAt ? t.lastReasoningAt - t.firstReasoningAt : 0
+  f['contentMs'] = t.firstContentAt > 0 && t.endAt > t.firstContentAt ? t.endAt - t.firstContentAt : 0
   f['totalMs'] = t.endAt - t.sentAt
   f['bodyChars'] = t.bodyChars
-  f['inTok'] = t.inputTokens
-  f['cachedTok'] = t.cachedTokens
-  f['outTok'] = t.outputTokens
-  f['reasonTok'] = t.reasoningTokens
-  f['finish'] = t.finishReason
+  f['inTok'] = usage.inputTokens
+  f['cachedTok'] = usage.cachedTokens
+  f['outTok'] = usage.outputTokens
+  f['reasonTok'] = usage.reasoningTokens
+  f['finish'] = suffix.finishReason
   f['calls'] = calls
-  f['reasoning'] = reasoning
-  f['content'] = content
+  f['reasoning'] = suffix.reasoning
+  f['content'] = suffix.text ?? ''
   trace('turn', f)
 }
 

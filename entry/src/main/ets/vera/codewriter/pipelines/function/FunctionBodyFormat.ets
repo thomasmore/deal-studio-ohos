@@ -1,4 +1,5 @@
-import { HoleTask } from '../../routing/CodeRequestRouter'
+import { HoleRequest, HoleTask } from '../../routing/CodeRequestRouter'
+import { InferencePrompt } from '../../../harness/model/Inference'
 
 export const SYSTEM_PROMPT: string = 'You write the bodies of small functions for a program in the Vera language, which reads like ' +
   'TypeScript. Reply with strict JSON and nothing else: {"holes": {"<key>": "<body>"}}. Each body is only the statements ' +
@@ -28,6 +29,26 @@ export function describeHoles(holes: HoleTask[]): string {
   let parts: string[] = []
   for (let hole of holes) { parts.push('"' + hole.key + '": ' + hole.signature + ' -- ' + hole.purpose) }
   return parts.join('\n')
+}
+
+/** The prompt for one function-hole writing or repair attempt. */
+export function functionBodiesPrompt(holes: HoleRequest): InferencePrompt {
+  let system = usesSdk(holes.holes) ? SYSTEM_PROMPT_SDK : SYSTEM_PROMPT
+  let sdk = usesSdk(holes.holes) && holes.sdkContext.length > 0 ? '\n\nSDK functions found for this request (use only these):\n' + holes.sdkContext : ''
+  if (holes.attempt === 0) {
+    return InferencePrompt.withSystemUser(system, 'Functions to write:\n' + describeHoles(holes.holes) + sdk + '\n\nRequest: ' + holes.requirement)
+  }
+  let previous: string[] = []
+  for (let hole of holes.holes) {
+    let body = holes.previous.get(hole.key)
+    if (body !== undefined) { previous.push('"' + hole.key + '": ' + JSON.stringify(body)) }
+  }
+  let report: string[] = []
+  for (let e of holes.errors) { report.push('{"hole": "' + e.hole + '", "message": ' + JSON.stringify(e.message) + '}') }
+  let user = 'These functions did not compile. Write them again, only these keys.\n' +
+    describeHoles(holes.holes) + sdk + '\n\nYour previous bodies: {' + previous.join(', ') + '}\nCompiler errors: [' + report.join(', ') +
+    ']\n\nRequest: ' + holes.requirement
+  return InferencePrompt.withSystemUser(system, user)
 }
 
 export function parseFunctionHoleResponse(raw: string | null, holes: HoleTask[]): Map<string, string> {

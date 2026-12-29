@@ -122,7 +122,7 @@ the box empty -- "What should the widget show?" -- and the **Widget** tab open. 
   from the commit. Validation runs it twice and refuses one whose second run changes the state again (timestamps may differ by
   under a minute). The splice treats it as the widget's own: replaced with the widget, dropped when a new widget has none.
 
-Host replay (`deepseek-flash`, thinking off, the refine request DeepSeekEngine sends, up to three attempts with the error fed
+Host replay (`deepseek-flash`, thinking off, the refine request the model layer sends, up to three attempts with the error fed
 back): six requests on four apps (a generated water tracker and packing list, the expense and habit examples), including two
 that ask for everything ("every drink logged today ... and buttons for 100, 250, 330 and 500 ml", "the whole list with a
 checkbox for each item"), three runs each: 18/18 valid. With `widgetRefresh` in the prompt and a seventh request ("start again from zero every morning"): 21/21 valid; the water tracker's widgets added a `widgetRefresh` that empties the day's drinks on a new day and keeps the goal, while the packing list, budget and habit widgets (no state that dates) added none. Before the splice and the repair note, 6/18 passed in one attempt;

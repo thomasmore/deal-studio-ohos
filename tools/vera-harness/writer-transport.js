@@ -1,10 +1,8 @@
 'use strict'
 // HTTP execution only: no CodeRequest or production-template dependency.
-const {loadVera} = require('./source-loader')
+const {loadVera, FakeInferenceServer, requirePlainChatCompletion} = require('./source-loader')
 const {parseLocalWriterBase, hasLocalWriterModel} = require('./host-env')
-const {HttpInferenceServer} = loadVera('codewriter/inference/implementations/HttpInferenceServer')
-const {requirePlainChatCompletion} = loadVera('codewriter/inference/implementations/ChatCompletionsProtocol')
-const {InferenceSuffix} = loadVera('codewriter/inference/InferenceServer')
+const {InferenceSuffix} = loadVera('harness/model/Inference')
 function localInferenceServer({base, model, timeoutMs = 120000}, fetchImpl = fetch) {
   const url = parseLocalWriterBase(base)
   if (!url) throw Error('Local writer requires an explicit loopback HTTP endpoint')
@@ -12,7 +10,7 @@ function localInferenceServer({base, model, timeoutMs = 120000}, fetchImpl = fet
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1) throw Error('Invalid local writer timeout')
   url.pathname = url.pathname.replace(/\/$/, '') + '/chat/completions'
   const endpoint = url.href
-  return new HttpInferenceServer(async (prefix, options, cancellation) => {
+  return new FakeInferenceServer(async (prefix, options, cancellation) => {
     requirePlainChatCompletion(prefix, options)
     if (options.tools.length > 0) throw Error('Local HTTP inference does not support tool offerings')
     const controller = new AbortController()
@@ -28,10 +26,15 @@ function localInferenceServer({base, model, timeoutMs = 120000}, fetchImpl = fet
       if (body.model !== model || typeof choice?.message?.content !== 'string' || !['stop', 'length'].includes(choice.finish_reason)) {
         throw Error('Invalid local writer model/response/finish reason')
       }
-      return Object.assign(new InferenceSuffix(), {text: choice.message.content, finishReason: choice.finish_reason,
-        reasoning: choice.message.reasoning_content || '', inputTokens: body.usage?.prompt_tokens || 0,
-        outputTokens: body.usage?.completion_tokens || 0, cacheHitTokens: body.usage?.prompt_cache_hit_tokens || 0,
-        model: body.model, ...(body.usage === undefined ? {} : {usage: body.usage})})
+      const suffix = new InferenceSuffix()
+      suffix.text = choice.message.content; suffix.finishReason = choice.finish_reason
+      suffix.reasoning = choice.message.reasoning_content || ''
+      suffix.invocation.location = 'local'
+      suffix.invocation.model = body.model
+      suffix.invocation.usage.inputTokens = body.usage?.prompt_tokens ?? -1
+      suffix.invocation.usage.outputTokens = body.usage?.completion_tokens ?? -1
+      suffix.invocation.usage.cachedTokens = body.usage?.prompt_cache_hit_tokens ?? -1
+      return suffix
     } finally { unsubscribe() }
   })
 }

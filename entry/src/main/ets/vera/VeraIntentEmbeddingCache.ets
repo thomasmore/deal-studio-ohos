@@ -16,7 +16,7 @@ import { fileIo as fs } from '@kit.CoreFileKit'
 import { hilog } from '@kit.PerformanceAnalysisKit'
 import { IntentEntry, allEntries, celiaEntryIfInstalled } from './VeraIntentIndex'
 import { embedBatch, embedOne, MODEL_FILE } from './VeraEmbeddings'
-import { loadRawfileText } from './LlamaEngine'
+import { loadRawfileText } from './RawfileText'
 import { scoreCeliaCorpus } from './VeraCeliaIntentEmbeddingCache'
 import { resourceManager } from '@kit.LocalizationKit'
 

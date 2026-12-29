@@ -25,7 +25,7 @@ section below covers prompts 1-10; the dedicated timing section nearer
 the bottom covers precise per-call numbers for all 10, since the first
 pass through this (prompts 1-5) only logged rankings, not durations --
 `VERA-SDK-TIMING`/`VERA-INTENT-TIMING` instrumentation
-(`DeepSeekEngine.ets`) and the query-embed-vs-scan split inside each
+(`harness/Discovery.ets`) and the query-embed-vs-scan split inside each
 search function (`VeraSdkEmbeddingCache.ets`, `VeraIntentEmbeddingCache.ets`)
 were added specifically to answer that second question.
 

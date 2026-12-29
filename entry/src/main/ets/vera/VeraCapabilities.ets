@@ -1,5 +1,5 @@
 /**
- * What the phone's function search (find_intent_function, find_sdk_function: DeepSeekEngine.discoveryToolResult) needs,
+ * What the phone's function search (find_intent_function, find_sdk_function: harness/Discovery.discoveryToolResult) needs,
  * made ready once a process: the indexes (VeraDiscovery.ets), the embedding model -- downloaded on the first start --
  * and the vectors of the SDK, of celia and of this phone's intents. A search waits for what its side needs and hears how
  * far it has got (searchReady), for TOOL_WAIT_MS at most; there is no second way to search. The SDK's vectors and the
@@ -207,7 +207,7 @@ function sideFailure(need: string): string {
  * Starts getting the search ready, in the background; resolves when the indexes are read (the registry, the SDK index,
  * celia's), which generation reads before it starts. Chat and Generate both call it when they open. Never fails and
  * waits at most INDEX_WAIT_MS: a screen goes on without the indexes, and each search then says why it cannot answer
- * (the tool's result, and the Metrics tab: DeepSeekEngine.discoveryToolResult).
+ * (the tool's result, and the Metrics tab: harness/Discovery.discoveryToolResult).
  */
 export function ensureCapabilities(context: common.Context): Promise<void> {
   started = context

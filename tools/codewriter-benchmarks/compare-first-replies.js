@@ -25,7 +25,7 @@ const {validateWriter}=require('./validate-writer')
     try{
       const suffix=await server.complete(event.prefix,options),wallMs=performance.now()-started
       save(path.join(directory,'measurement.json'),{wallMs,suffix})
-      console.log(id,JSON.stringify({wallMs,inputTokens:suffix.inputTokens,outputTokens:suffix.outputTokens,finishReason:suffix.finishReason}))
+      console.log(id,JSON.stringify({wallMs,inputTokens:Math.max(0,suffix.invocation?.usage?.inputTokens ?? suffix.inputTokens ?? 0),outputTokens:Math.max(0,suffix.invocation?.usage?.outputTokens ?? suffix.outputTokens ?? 0),finishReason:suffix.finishReason}))
     }catch(error){save(path.join(directory,'error.json'),{error:error.message});console.error(id,error.message);process.exitCode=1}
   }
 })().catch(error=>{console.error(error);process.exitCode=1})

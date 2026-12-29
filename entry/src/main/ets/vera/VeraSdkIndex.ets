@@ -16,7 +16,7 @@
 
 import { resourceManager } from '@kit.LocalizationKit'
 import { hilog } from '@kit.PerformanceAnalysisKit'
-import { loadRawfileText } from './LlamaEngine'
+import { loadRawfileText } from './RawfileText'
 
 const DOMAIN = 0x0000
 

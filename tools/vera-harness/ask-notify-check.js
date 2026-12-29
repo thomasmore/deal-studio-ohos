@@ -30,15 +30,24 @@ assert.ok(isSdkTargetImplemented(ask.ASK_TARGET))
   const {settings} = loadVera('SettingsStore')
   settings.hasApiKey = () => true
   settings.getApiKey = () => 'k'
-  settings.getBaseUrl = () => 'https://m'
-  settings.getCloudModel = () => 'm'
+  settings.getBaseUrl = () => 'https://api.openai.com/v1'
+  settings.getCloudModel = () => 'gpt-4o'
   let request
   let modelCalls = 0
-  globalThis.__veraHttp = () => ({on() {}, destroy() {}, request: async (_url, options) => {
-    modelCalls++
-    request = options
-    return {responseCode: 200, result: JSON.stringify({choices: [{message: {content: '  Three ideas.  '}}]})}
-  }})
+  globalThis.__veraHttp = () => {
+    let receive = () => {}
+    return {on(_event, callback) { if (_event === 'dataReceive') receive = callback }, off() {}, destroy() {},
+      requestInStream: async (_url, options) => {
+        modelCalls++
+        request = options
+        if ('enable_thinking' in JSON.parse(options.extraData)) return 400
+        const data = 'data: ' + JSON.stringify({choices: [{delta: {content: '  Three ideas.  '}, finish_reason: 'stop'}],
+          usage: {prompt_tokens: 3, completion_tokens: 2}}) + '\n\ndata: [DONE]\n\n'
+        const bytes = Buffer.from(data)
+        receive(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length))
+        return 200
+      }}
+  }
   const realNow = Date.now
   const start = realNow()
   let now = start
@@ -48,7 +57,7 @@ assert.ok(isSdkTargetImplemented(ask.ASK_TARGET))
     assert.equal(await askFor(0), 'Three ideas.')
     const askBody = JSON.parse(request.extraData)
     assert.deepEqual([request.connectTimeout, request.readTimeout, askBody.stream, askBody.temperature, askBody.max_tokens, askBody.thinking, askBody.enable_thinking],
-      [5000, 30000, false, 0.7, 90, undefined, undefined])
+      [5000, 30000, true, 0.7, 90, undefined, undefined])
     assert.equal(await askFor(0), 'Three ideas.')
     for (let i = 1; i < 6; i++) {
       now++

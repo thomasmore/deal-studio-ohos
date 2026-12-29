@@ -1,43 +1,10 @@
 /**
  * ArkTS interface for the llama.cpp NAPI module (entry/src/main/cpp/, loaded as libllama.so): the embedding model that
- * searches the phone's functions (VeraEmbeddings.ets) and the on-device chat model (LocalModel.ets). Also the request and
- * result of one code-writing model call, which the cloud engine (DeepSeekEngine.ets) and the chat share.
+ * searches the phone's functions (VeraEmbeddings.ets) and the on-device chat model (LocalModel.ets). One import point for
+ * both, because a second import of the native module fails at runtime.
  */
 
-import { resourceManager } from '@kit.LocalizationKit'
-import { util } from '@kit.ArkTS'
 import nativeLlama, { NativeChatResult } from 'libllama.so'
-
-export class GenerateRequest {
-  systemPrompt: string = ''
-  /** Base code language, not appended widget or refinement rules. */
-  baseLanguage: string = ''
-  userPrompt: string = ''
-  maxTokens: number = 2048
-  temperature: number = 0.2
-  previousSource: string = ''
-  /** previousSource failed to compile and the reply is SEARCH/REPLACE edits to it (VeraRepair), returned raw. */
-  repairByEdit: boolean = false
-  /** The model may not call tools (search, SDK lookup) for this request; they stay defined so the cached prompt prefix still matches. */
-  toolsOff: boolean = false
-  /** std/ui components the system prompt describes; empty means all of them. */
-  uiSelected: string[] = []
-  /** Offer find_ui_component to the model. */
-  uiTool: boolean = true
-}
-
-export type TokenCallback = (token: string) => void
-
-export class GenerateResult {
-  text: string = ''
-  inputTokens: number = 0
-  outputTokens: number = 0
-  cacheHitTokens: number = 0
-  finishReason: string = ''
-  prefillMs: number = 0
-  thinkMs: number = 0
-  toolRounds: number = 0
-}
 
 /**
  * Passthroughs to the embedding half of the same native module, for
@@ -120,13 +87,4 @@ export function nativeChatStop(): void {
 
 export function nativeChatFree(): void {
   try { nativeLlama.llamaChatFree() } catch (_e) {}
-}
-
-export async function loadRawfileText(mgr: resourceManager.ResourceManager, name: string): Promise<string> {
-  try {
-    let data = await mgr.getRawFileContent(name)
-    return util.TextDecoder.create('utf-8').decodeToString(data)
-  } catch (e) {
-    throw e as Error
-  }
 }

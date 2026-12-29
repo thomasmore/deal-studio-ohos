@@ -2,8 +2,8 @@
 // Inference execution only. No CodeRequest, renderer, decoder or workflow policy.
 const {path,append,post,key}=require('./lib')
 const {loadVera}=require('../vera-harness/source-loader')
-const {requirePlainChatCompletion}=loadVera('codewriter/inference/implementations/ChatCompletionsProtocol')
-const {InferenceSuffix,InferenceExecutionError}=loadVera('codewriter/inference/InferenceServer')
+const {requirePlainChatCompletion}=require('../vera-harness/source-loader')
+const {InferenceSuffix,InferenceExecutionError}=loadVera('harness/model/Inference')
 function makeInferenceServer(writer,directory,signal,{postImpl=post}={}) {
   let sequence=0
   return {async complete(prefix,options,cancellation) {
@@ -45,9 +45,11 @@ function makeInferenceServer(writer,directory,signal,{postImpl=post}={}) {
       if(!message||(typeof message.content!=='string'&&!Array.isArray(message.tool_calls)))throw Error('Invalid inference response')
       if(writer.transport==='local'&&wire.model!==writer.model)throw Error('Local inference model mismatch')
       const suffix=Object.assign(new InferenceSuffix(),{text:message.content??'',finishReason:choice.finish_reason||'',
-        reasoning:message.reasoning_content||'',inputTokens:wire.usage?.prompt_tokens||0,outputTokens:wire.usage?.completion_tokens||0,
-        cacheHitTokens:wire.usage?.prompt_cache_hit_tokens||0,
+        reasoning:message.reasoning_content||'',
         toolCalls:(message.tool_calls||[]).map(call=>({id:call.id,name:call.function.name,arguments:call.function.arguments}))})
+      suffix.invocation.usage.inputTokens=wire.usage?.prompt_tokens??-1
+      suffix.invocation.usage.outputTokens=wire.usage?.completion_tokens??-1
+      suffix.invocation.usage.cachedTokens=wire.usage?.prompt_cache_hit_tokens??-1
       append(log,{event:'response',seq,ms:performance.now()-started,suffix,rawResponse:wire})
       return suffix
     }catch(error){

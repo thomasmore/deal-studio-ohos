@@ -106,7 +106,7 @@ let failure: string = ''
 /**
  * Why the registry could not be read, '' when it was. insightIntentDriver is a system API: a build that is not
  * system-signed (build-hap.sh's debug signing) is refused. find_intent_function then says why instead of searching, and
- * find_sdk_function, which needs no registry, is not affected (DeepSeekEngine.discoveryToolResult).
+ * find_sdk_function, which needs no registry, is not affected (harness/Discovery.discoveryToolResult).
  */
 export function registryFailure(): string { return failure }
 

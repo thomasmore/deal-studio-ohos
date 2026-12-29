@@ -5,6 +5,18 @@ const {loadVera} = require('./source-loader')
 const {CodeRequestRouter, codeScenario, codeRequestKind} = loadVera('codewriter/routing/CodeRequestRouter')
 const {promptCodeRequestPipelines} = loadVera('codewriter/routing/implementations/DefaultCodeRequestRouter')
 const {FunctionBodiesRequest} = loadVera('codewriter/routing/CodeRequestRouter');const {FunctionBodiesRepairRequest} = loadVera('codewriter/routing/CodeRequestRouter')
+/** Preserve the legacy OpenAI-style usage object that asks.jsonl consumers read. */
+function usageFromInvocation(invocation) {
+  if (invocation === undefined || invocation === null) return undefined
+  const u = invocation.usage
+  const out = {}
+  if (u.inputTokens >= 0) out.prompt_tokens = u.inputTokens
+  if (u.outputTokens >= 0) out.completion_tokens = u.outputTokens
+  if (u.inputTokens >= 0 && u.outputTokens >= 0) out.total_tokens = u.inputTokens + u.outputTokens
+  if (u.cachedTokens >= 0) out.prompt_cache_hit_tokens = u.cachedTokens
+  if (u.reasoningTokens >= 0) out.completion_tokens_details = {reasoning_tokens: u.reasoningTokens}
+  return Object.keys(out).length > 0 ? out : undefined
+}
 function observedCodewriter({id, server, log, temperature, pipelines = promptCodeRequestPipelines(), cancellation}) {
   const scope = new AsyncLocalStorage()
   // Snapshot/wrap each named slot without a second request-dispatch registry in the observer.
@@ -36,8 +48,14 @@ function observedCodewriter({id, server, log, temperature, pipelines = promptCod
     const started = Date.now()
     try {
       const answer = await server.complete(prefix, controls, owner)
-      Object.assign(entry, {reply: answer.text, finish: answer.finishReason, model: answer.model,
-        usage: answer.usage, reasoning: answer.reasoning, inputTokens: answer.inputTokens, outputTokens: answer.outputTokens})
+      const invocation = answer.invocation
+      const inputTokens = invocation ? invocation.usage.inputTokens : answer.inputTokens
+      const outputTokens = invocation ? invocation.usage.outputTokens : answer.outputTokens
+      Object.assign(entry, {reply: answer.text, finish: answer.finishReason,
+        model: invocation ? (invocation.model || answer.model) : answer.model,
+        usage: invocation ? usageFromInvocation(invocation) : answer.usage, reasoning: answer.reasoning,
+        inputTokens: inputTokens === undefined ? undefined : Math.max(0, inputTokens),
+        outputTokens: outputTokens === undefined ? undefined : Math.max(0, outputTokens)})
       return answer
     } catch (error) {
       if (error.completion) Object.assign(entry, error.completion)
@@ -62,4 +80,4 @@ function observedCodewriter({id, server, log, temperature, pipelines = promptCod
     finally { entry.ms = Date.now() - started; log.asks.push(entry) }
   }
 }
-module.exports = {observedCodewriter}
+module.exports = {observedCodewriter, usageFromInvocation}

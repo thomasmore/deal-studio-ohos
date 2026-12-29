@@ -1,24 +1,26 @@
 import { KeyboardAvoidMode, SymbolGlyphModifier } from '@kit.ArkUI'
 import { common } from '@kit.AbilityKit'
 import { VeraPreview, VeraPreviewController } from '../components/VeraPreview'
-import { loadRawfileText } from '../vera/LlamaEngine'
+import { loadRawfileText } from '../vera/RawfileText'
 import { logMark, logStep, initTrace } from '../vera/VeraTiming'
 import { settings } from '../vera/SettingsStore'
+import { ModelGateway, ModelSettings } from '../vera/harness/model/ModelGateway'
 import { consent } from '../vera/VeraConsentStore'
 import { describeCatalogForPrompt } from '../vera/VeraUiCatalog'
 import { ensureCapabilities } from '../vera/VeraCapabilities'
 import { modelSupportNote } from '../vera/VeraEmbeddings'
 import { WidgetBuildContext, WidgetReference, recentWidgetConversation, earlierSearchResults, SearchedTurn } from '../vera/VeraWidgetContext'
 import { loadCatalogFile } from '../vera/VeraCatalogFile'
-import { ChatTurn, ParsedReply, MiniApp, OperationCancellation, parseReply, chatReply, buildMiniApp, chatAgentRequest, recordChatAgent } from '../vera/VeraChat'
+import { OperationCancellation, ChatWidgetOutcome, buildChatWidget, CHAT_WIDGET_CANCELLED } from '../vera/VeraChat'
+import type { ChatWidgetInput } from '../vera/VeraChat'
+import { ChatTurn, ChatHarness } from '../vera/harness/ChatHarness'
+import { ProposeWidgetTool, WidgetProposal, WidgetProposalOutcome } from '../vera/harness/tools/ProposeWidgetTool'
 import { AttemptStat, ReplyStats, costOf, formatUsd, formatMs, speedOf } from '../vera/VeraChatStats'
 import { chats, StoredChat, StoredMessage } from '../vera/ChatStore'
 import { store } from '../vera/ProjectStore'
 import { AppRouteParams } from '../vera/AppNavigation'
-import { appAgentHost } from '../vera/agent/AgentAppHost'
 import { AgentQuestion, PersonAnswer } from '../vera/agent/AgentQuestions'
 import { QuestionCard } from '../components/QuestionCard'
-import { buildScreen, RouteRequest, RouteOutcome, OUTCOME_AGENT, OUTCOME_NOT_BUILT } from '../vera/agent/VeraBuildRoute'
 import { app, TonalButton } from '../components/AppStyle'
 import { settingsMenuItem } from '../components/SettingsEntry'
 import { ChatStarters, STARTERS_ZH, STARTERS_EN } from '../components/ChatStarters'
@@ -159,7 +161,7 @@ struct StatsPanel {
   @Prop tally: Tally = new Tally()
   @Prop attempts: AttemptStat[] = []
   @Prop heading: string = ''
-  /** The <<app: ...>> line this reply handed to the widget builder; empty when it built none. */
+  /** The widget description this reply handed to the builder; empty when it built none. */
   @Prop widgetLine: string = ''
   /** Length of the line before it was cut; 0 when it was not. */
   @Prop widgetCutFrom: number = 0
@@ -172,7 +174,7 @@ struct StatsPanel {
 
   private cacheNote(): string {
     if (this.tally.cached === 0 || this.tally.input === 0) { return 'nothing reused' }
-    return 'reused by ' + settings.providerLabel() + ', ' + Math.round(this.tally.cached * 100 / this.tally.input).toString() + '%'
+    return 'reused by ' + settings.providerLabel(settings.useLocalModel()) + ', ' + Math.round(this.tally.cached * 100 / this.tally.input).toString() + '%'
   }
 
   build() {
@@ -436,7 +438,7 @@ class ChatPageParams extends AppRouteParams {
 
 /**
  * Lifetime of one user turn. A turn owns its reply and any widget build
- * started from that reply. It remains valid after chatReply completes while
+ * started from that reply. It remains valid after ChatHarness.run completes while
  * its queued widget build is still running.
  */
 class ChatRunContext implements OperationCancellation {
@@ -858,27 +860,11 @@ export struct ChatPage {
     return references
   }
 
-  /** Stream visible text. A widget already handed to the builder keeps its state. */
-  private apply(msg: ChatMessage, parsed: ParsedReply, run: ChatRunContext): void {
+  /** Stream visible text. The tool handoff has no inline marker, so all streamed text is the prose before a widget. */
+  private showReplyText(msg: ChatMessage, text: string, run: ChatRunContext): void {
     if (!this.isRunActive(run)) { return }
     if (this.disposed) { return }
-    msg.before = parsed.before + msg.beforeNote
-    msg.after = parsed.after
-    // A failure the builder already reported (startWidget, run while the reply
-    // was still streaming, found no such widget) stands: the description in a
-    // later chunk must not turn it back into "describing".
-    let builderFailed = msg.appState === APP_FAILED && parsed.error.length === 0
-    if (msg.appState === APP_BUILDING || msg.appState === APP_READY || builderFailed) {
-      this.scrollDown()
-      return
-    }
-    if (parsed.error.length > 0) {
-      msg.appState = APP_FAILED
-      msg.error = parsed.error
-      msg.appDescription = ''
-    } else if (parsed.describing || parsed.appDescription.length > 0) {
-      msg.appState = APP_DESCRIBING
-    }
+    msg.before = text.trim() + msg.beforeNote
     this.scrollDown()
   }
 
@@ -909,6 +895,7 @@ export struct ChatPage {
   private async send(): Promise<void> {
     let text = this.draft.trim()
     if (this.disposed || text.length === 0 || this.busy) { return }
+    let gateway = new ModelGateway(new ModelSettings(settings))
     let run = this.createRun()
     this.busy = true
     let references = this.referenceSnapshots()
@@ -955,7 +942,6 @@ export struct ChatPage {
     this.scrollDown(true)
     this.status = 'Thinking...'
     let stats = new ReplyStats()
-    let started = false
     let sawText = false
     logMark('chat-send', 'chars=' + text.length.toString())
     try {
@@ -963,20 +949,13 @@ export struct ChatPage {
       await ensureCapabilities(this.hostContext())
       if (!this.isRunActive(run)) { return }
       logStep('ensure-capabilities', capsStartedAt)
-      let raw = await chatReply(turns, (soFar: string): void => {
+      let proposeWidget = new ProposeWidgetTool((proposal: WidgetProposal): WidgetProposalOutcome =>
+        this.handleWidgetProposal(proposal, reply, references, context, run, gateway))
+      let raw = await new ChatHarness(gateway, proposeWidget).run(turns, (soFar: string): void => {
         if (!this.isRunActive(run)) { return }
         if (!sawText) { sawText = true; logMark('chat-first-text') }
         if (this.status === 'Thinking...') { this.status = '' }
-        let parsed = parseReply(soFar)
-        this.apply(reply, parsed, run)
-        // A JSON marker is complete and final the moment its >> arrives -- a
-        // second one would be an error either way -- so the build starts
-        // while the rest of the reply is still being written.
-        if (!started && parsed.structured && parsed.error.length === 0 && parsed.appDescription.length > 0) {
-          started = true
-          console.info('VERA-CHAT widget started before the reply ended, at ' + soFar.length.toString() + ' chars')
-          this.startWidget(reply, parsed, references, context, run)
-        }
+        this.showReplyText(reply, soFar, run)
       }, (status: string): void => {
         if (!this.isRunActive(run)) { return }
         this.status = status.length > 0 ? status : 'Thinking...'
@@ -986,18 +965,13 @@ export struct ChatPage {
         reply.searchResults.push(verified)
       }, run)
       if (!this.isRunActive(run)) { return }
+      if (raw.trim().length === 0 && reply.appState === APP_NONE) {
+        throw new Error('The model did not send a reply or propose a widget. Try again.')
+      }
+      this.status = ''
       logMark('chat-reply-done')
       console.info('VERA-CHAT reply: ' + raw)
-      let parsed = parseReply(raw, true)
-      this.apply(reply, parsed, run)
-      if (started && parsed.error.length > 0) {
-        // The rest of the reply broke the marker (a second one, say). The
-        // build already under way is dropped when it finishes.
-        reply.appState = APP_FAILED
-        reply.error = parsed.error
-      } else if (!started && parsed.error.length === 0 && parsed.appDescription.length > 0) {
-        this.startWidget(reply, parsed, references, context, run)
-      }
+      this.showReplyText(reply, raw, run)
     } catch (e) {
       if (this.isRunActive(run)) {
         this.status = (e as Error).message
@@ -1011,7 +985,7 @@ export struct ChatPage {
         }
       }
     } finally {
-      // chatReply may complete after the page has disappeared. Never publish
+      // The chat harness may complete after the page has disappeared. Never publish
       // its result, stats, status or busy flag into a newer page generation.
       try {
         if (this.isRunActive(run)) {
@@ -1033,44 +1007,62 @@ export struct ChatPage {
     }
   }
 
-  /** Resolve the widget a marker asks for and hand it to the builder. */
-  private startWidget(reply: ChatMessage, parsed: ParsedReply, references: WidgetReference[],
-      context: WidgetBuildContext, run: ChatRunContext): void {
-    if (!this.isRunActive(run)) { return }
-    context.brief = parsed.appDescription
-    context.request = parsed.appRequest
-    // A record line written out for a widget the chat already has is about that widget: it is refined, not built again.
-    if (parsed.mode === 'create' && parsed.recordMessageId > 0 &&
-        references.some((ref: WidgetReference): boolean => ref.messageId === parsed.recordMessageId)) {
-      parsed.mode = 'refine'
-      parsed.targetMessageId = parsed.recordMessageId
+  /** Resolve a typed propose_widget request against the send-start references and queue its build. */
+  private handleWidgetProposal(proposal: WidgetProposal, reply: ChatMessage, references: WidgetReference[],
+      context: WidgetBuildContext, run: ChatRunContext, gateway: ModelGateway): WidgetProposalOutcome {
+    let outcome = new WidgetProposalOutcome()
+    if (!this.isRunActive(run) || this.disposed) {
+      outcome.result = 'The chat turn is no longer active.'
+      return outcome
     }
-    if (parsed.mode === 'refine' || parsed.update) {
-      let target: WidgetReference | undefined = parsed.update ? references[references.length - 1] :
-        references.find((ref: WidgetReference): boolean => ref.messageId === parsed.targetMessageId)
-      if (target === undefined) {
-        reply.appState = APP_FAILED
-        reply.error = 'The selected app is unavailable. Specify an existing app.'
-        return
+    if (reply.appState === APP_BUILDING || reply.appState === APP_READY) {
+      outcome.result = 'A widget proposal was already accepted.'
+      return outcome
+    }
+    let snapshot = new WidgetBuildContext()
+    snapshot.currentRequest = context.currentRequest
+    snapshot.originalRequest = context.originalRequest
+    snapshot.recentConversation = context.recentConversation.slice()
+    snapshot.verifiedSearchResults = context.verifiedSearchResults.slice()
+    snapshot.brief = proposal.description
+    snapshot.request = proposal.request
+    snapshot.source = context.source
+    snapshot.latestState = context.latestState
+    snapshot.parentMessageId = context.parentMessageId
+    if (proposal.mode === 'refine') {
+      let target: WidgetReference | undefined = undefined
+      for (let ref of references) {
+        if (ref.messageId === proposal.targetMessageId) { target = ref; break }
       }
-      context.parentMessageId = target.messageId
-      context.source = target.source
-      context.originalRequest = target.originalRequest.length > 0 ? target.originalRequest : target.brief
-      context.latestState = target.latestState
+      if (target === undefined) {
+        let available: string[] = []
+        for (let ref of references) { available.push(ref.messageId.toString()) }
+        outcome.result = available.length > 0
+          ? 'The selected app is unavailable. Specify an existing app. Available widget messageIds: ' + available.join(', ') + '.'
+          : 'The selected app is unavailable. Specify an existing app. No existing widgets are available.'
+        return outcome
+      }
+      snapshot.parentMessageId = target.messageId
+      snapshot.source = target.source
+      snapshot.originalRequest = target.originalRequest.length > 0 ? target.originalRequest : target.brief
+      snapshot.latestState = target.latestState
       if (target.source.length === 0) {
         reply.beforeNote = '\nThis older app has no saved source. I will recreate it from its description.'
-        reply.before = parsed.before + reply.beforeNote
+        reply.before = reply.before + reply.beforeNote
       }
     }
-    reply.appDescription = parsed.appDescription
+    reply.appDescription = proposal.description
     reply.cutFrom = 0
-    reply.update = parsed.update || parsed.mode === 'refine'
+    reply.update = proposal.mode === 'refine'
     reply.appState = APP_BUILDING
+    outcome.accepted = true
+    outcome.result = 'queued'
     logMark('widget-queued')
-    this.queueBuild(reply, context, run)
+    this.queueBuild(reply, snapshot, run, gateway)
+    return outcome
   }
 
-  private queueBuild(msg: ChatMessage, context: WidgetBuildContext, run: ChatRunContext): void {
+  private queueBuild(msg: ChatMessage, context: WidgetBuildContext, run: ChatRunContext, gateway: ModelGateway): void {
     run.pendingBuilds++
     this.buildQueue = this.buildQueue.catch((_e: Error): void => {}).then(async (): Promise<void> => {
       let startedAt = 0
@@ -1083,60 +1075,43 @@ export struct ChatPage {
         await this.loadResources(run.pageGeneration)
         if (!this.isRunActive(run)) { return }
         logStep('load-resources', startedAt)
-        // The route (agent/VeraBuildRoute.ets): the agent, from the marker's request.
-        let route = new RouteRequest()
-        route.agent = chatAgentRequest(context)
-        context.composeTried = true
-        let host = appAgentHost((s: string): void => {
-          if (this.isRunActive(run) && msg.buildStatus !== s) { msg.buildStatus = s }
-        }, (vbc2: string): void => {
-          if (!this.isRunActive(run) || msg.appState !== APP_BUILDING) { return }
-          if (!sawPreview) { sawPreview = true; logMark('widget-preview') }
-          msg.previewVbc2 = vbc2
-          this.scrollDown(true)
-        }, (): boolean => !this.isRunActive(run), this.skillPrompt, '', run)
-        // A blocking question goes in the bubble of the widget it is for.
-        host.ask = (question: AgentQuestion): Promise<PersonAnswer> => new Promise<PersonAnswer>((resolve: (answer: PersonAnswer) => void) => {
-          if (!this.isRunActive(run) || msg.appState !== APP_BUILDING) { resolve(null); return }
-          msg.questionOptions = question.options
-          msg.questionFallback = question.fallback
-          msg.answerQuestion = resolve
-          msg.question = question.text
-          this.scrollDown(true)
-        })
-        let outcome: RouteOutcome = await buildScreen(route, host)
+        // Widget creation is one decision: the route first when eligible, otherwise
+        // direct generation. Queueing and UI callbacks remain owned here.
+        let widget: ChatWidgetInput = {
+          gateway: gateway,
+          systemPrompt: this.skillPrompt,
+          context: context,
+          cancellation: run,
+          cancelled: (): boolean => !this.isRunActive(run),
+          onStatus: (s: string): void => {
+            if (this.isRunActive(run) && msg.buildStatus !== s) { msg.buildStatus = s }
+          },
+          onPreview: (vbc2: string): void => {
+            if (!this.isRunActive(run) || msg.appState !== APP_BUILDING) { return }
+            if (!sawPreview) { sawPreview = true; logMark('widget-preview') }
+            msg.previewVbc2 = vbc2
+            this.scrollDown(true)
+          },
+          ask: (question: AgentQuestion): Promise<PersonAnswer> => new Promise<PersonAnswer>((resolve: (answer: PersonAnswer) => void) => {
+            if (!this.isRunActive(run) || msg.appState !== APP_BUILDING) { resolve(null); return }
+            msg.questionOptions = question.options
+            msg.questionFallback = question.fallback
+            msg.answerQuestion = resolve
+            msg.question = question.text
+            this.scrollDown(true)
+          })
+        }
+        let outcome: ChatWidgetOutcome = await buildChatWidget(widget)
         if (!this.isRunActive(run)) { return }
         msg.question = ''
         msg.answerQuestion = null
-        let composed = new MiniApp()
-        if (outcome.agent !== null) { recordChatAgent(outcome.agent!, context, composed) }
-        if (outcome.kind === OUTCOME_AGENT && msg.appState !== APP_FAILED) {
-          msg.attempts = composed.stats
-          msg.vbc2 = composed.vbc2
-          msg.source = composed.source
-          msg.originalRequest = context.originalRequest
-          msg.parentMessageId = context.parentMessageId
-          msg.appState = APP_READY
-          logMark('widget-ready')
-          return
-        }
-        if (outcome.kind === OUTCOME_NOT_BUILT && context.source.length === 0 && route.agent !== null) {
-          msg.error = 'Not built: ' + outcome.reason
-          msg.appState = APP_FAILED
-          return
-        }
-        let app: MiniApp = await buildMiniApp(this.skillPrompt, context, (s: string): void => {
-          if (this.isRunActive(run) && msg.buildStatus !== s) { msg.buildStatus = s }
-        }, '', (_s: string): void => {}, (vbc2: string): void => {
-          if (!this.isRunActive(run) || msg.appState !== APP_BUILDING) { return }
-          if (!sawPreview) { sawPreview = true; logMark('widget-preview') }
-          msg.previewVbc2 = vbc2
-          this.scrollDown(true)
-        }, run)
-        if (!this.isRunActive(run)) { return }
+        let app = outcome.app
         msg.attempts = app.stats
         if (msg.appState === APP_FAILED) {
-          // The streamed reply invalidated the marker while the build was running.
+          // The reply was stopped or failed while the build was running.
+        } else if (outcome.kind === CHAT_WIDGET_CANCELLED) {
+          msg.appState = APP_FAILED
+          msg.error = 'Stopped'
         } else if (app.error.length === 0 && app.vbc2.length > 0) {
           msg.vbc2 = app.vbc2
           msg.source = app.source

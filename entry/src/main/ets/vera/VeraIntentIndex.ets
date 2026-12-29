@@ -16,7 +16,7 @@
 import { INTENT_CATALOG, IntentSpec, IntentParam, unreachableTarget, ignoredIntent } from './VeraIntentCatalog'
 import { registryEntries, RegistryEntry, CallParam } from './VeraIntentRegistry'
 import { CeliaIntentEntry, celiaIntentIndexEntries } from './VeraCeliaIntentIndex'
-import { loadRawfileText } from './LlamaEngine'
+import { loadRawfileText } from './RawfileText'
 import { resourceManager } from '@kit.LocalizationKit'
 import { hilog } from '@kit.PerformanceAnalysisKit'
 

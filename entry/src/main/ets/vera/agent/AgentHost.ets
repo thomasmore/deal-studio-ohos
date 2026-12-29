@@ -11,6 +11,7 @@ import { BlockRequest, BlockFill, PreparedSections } from '../SectionFill'
 import { CodeRequestHandler } from '../codewriter/routing/CodeRequestRouter'
 import { AgentQuestion, PersonAnswer } from './AgentQuestions'
 import { callShowsParams } from '../SdkCallShape'
+import { ModelInvocation } from '../harness/model/Inference'
 
 /** The catalogue's defaults for every section: what a host with no model to ask gives. */
 export async function defaultBlockFill(request: BlockRequest): Promise<BlockFill> {
@@ -50,7 +51,9 @@ export class HoleRecord {
 }
 
 export class AgentHost {
-  /** The plan: DeepSeek with no thinking, one JSON object. */
+  /** Model invocations returned by the operations this host performed. */
+  invocations: ModelInvocation[] = []
+  /** The plan: the cloud model with thinking off, one JSON object. */
   askPlan: SketchAsk = async (_system: string, _user: string, _onText: (soFar: string) => void, _think: boolean): Promise<string | null> => null
   /** Jev's choices for a plan. */
   askJev: JevAsk = async (_body: string): Promise<string> => ''

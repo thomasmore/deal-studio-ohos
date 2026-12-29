@@ -13,7 +13,7 @@ function report(out){
     const requests=events.filter(e=>e.event==='code-request'),inferences=events.filter(e=>e.event==='inference-request'),responses=events.filter(e=>e.event==='inference-response'),errors=events.filter(e=>e.event==='inference-error')
     rows.push({id,writer:writer.id,result,checks,exit:read(path.join(dir,'exit.json')),requestInvocations:requests.length,inferenceCalls:inferences.length,
       inferenceResponses:responses.length,inferenceErrors:errors.map(e=>e.error),requestErrors:events.filter(e=>e.event==='code-error').map(e=>e.error),
-      inputTokens:responses.reduce((n,e)=>n+(e.suffix.inputTokens||0),0),outputTokens:responses.reduce((n,e)=>n+(e.suffix.outputTokens||0),0),
+      inputTokens:responses.reduce((n,e)=>n+Math.max(0,e.suffix?.invocation?.usage?.inputTokens ?? e.suffix?.inputTokens ?? 0),0),outputTokens:responses.reduce((n,e)=>n+Math.max(0,e.suffix?.invocation?.usage?.outputTokens ?? e.suffix?.outputTokens ?? 0),0),
       inferenceMs:responses.concat(errors).reduce((n,e)=>n+e.ms,0)})
   }
   const summaries=config.writers.map(writer=>{

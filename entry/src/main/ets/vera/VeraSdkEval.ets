@@ -16,7 +16,7 @@ import { resourceManager } from '@kit.LocalizationKit'
 import { SdkEntry } from './VeraSdkIndex'
 import { findSdkFunctionByEmbedding } from './VeraSdkEmbeddingCache'
 import { isSdkTargetImplemented } from './VeraSdkBackend'
-import { loadRawfileText } from './LlamaEngine'
+import { loadRawfileText } from './RawfileText'
 
 const DOMAIN = 0x0000
 

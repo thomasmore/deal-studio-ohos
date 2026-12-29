@@ -1,7 +1,7 @@
-import { LOCAL_MODEL } from '../../../LocalModelConfig'
+import { localModelConfig } from '../../../harness/model/local/LocalModelConfig'
 import { trainedModelPipelines } from './TrainedModelRouter'
 import { CodeRequestPipelines } from '../CodeRequestRouter'
 
 export function installedTrainedModelPipelines(unwrapSource: boolean = false): CodeRequestPipelines {
-  return trainedModelPipelines(LOCAL_MODEL.requestsV2, LOCAL_MODEL.adapters.map(a => a.name), unwrapSource, LOCAL_MODEL.formOnly)
+  return trainedModelPipelines(localModelConfig.release.requestsV2, localModelConfig.release.adapters.map(a => a.name), unwrapSource, localModelConfig.release.formOnly)
 }

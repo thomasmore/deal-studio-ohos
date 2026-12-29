@@ -13,8 +13,8 @@ function fresh() {
   const mod={exports:{}}
   new Function('require','module','exports',js)(name => {
     if(name==='@kit.CoreFileKit') return {fileIo:platformFs}
-    if(name==='./LocalJev') return {localJev:{isReady:()=>ready}}
-    if(name==='./LocalModelConfig') return {LOCAL_MODEL:{name:'fixture-local-model'}}
+    if(name==='./harness/model/decision/LocalJev') return {localJev:{isReady:()=>ready}}
+    if(name==='./harness/model/local/LocalModelConfig') return {localModelConfig:{release:{name:'fixture-local-model'}}}
     throw Error(name)
   },mod,mod.exports)
   const store=new mod.exports.SettingsStore();store.init('/fake');return store

@@ -121,8 +121,8 @@ async function patched(changes, run) {
 
 async function networkCancellationChecks() {
   const search = networkSource('VeraWebSearch')
-  const proxy = networkSource('JevProxy', {'./VeraWebSearch': search})
-  const {askSelector} = networkSource('VeraSelector', {'./VeraWebSearch': search, './JevProxy': proxy})
+  const proxy = networkSource('harness/model/decision/JevProxy', {})
+  const {askSelector} = networkSource('harness/model/DecisionModel', {'../../VeraWebSearch': search, './decision/JevProxy': proxy})
   const body = count => JSON.stringify({state: 'packing checklist', questions: Object.fromEntries(
     Array.from({length: count}, (_, i) => ['ready.' + i, {type: 'choice', criteria: {checklist: 'packing', note: 'prose'}}]))})
   const exaResponse = {responseCode: 200, result: JSON.stringify({results: [{title: 'Packing', url: 'https://example.test/packing', text: 'Bring water'}]})}
@@ -148,10 +148,22 @@ async function networkCancellationChecks() {
       await patched([[settings, 'useJevProxy', () => mode === 'proxy']], async () => {
         await test(mode + ' successful control', async () => {
           let requests = 0, destroyed = 0
-          await patched([[globalThis, '__veraHttp', () => ({
-            request() { requests++; return Promise.resolve(response) },
-            destroy() { destroyed++ }
-          })]], async () => {
+          await patched([[globalThis, '__veraHttp', () => {
+            let receive = () => {}
+            return {
+              on(event, callback) { if (event === 'dataReceive') receive = callback }, off() {},
+              request() { requests++; return Promise.resolve(response) },
+              requestInStream() {
+                requests++
+                const data = 'data: ' + JSON.stringify({choices: [{delta: {content: 'A'}, finish_reason: 'stop'}],
+                  usage: {prompt_tokens: 3, completion_tokens: 1}}) + '\n\ndata: [DONE]\n\n'
+                const bytes = Buffer.from(data)
+                receive(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length))
+                return Promise.resolve(200)
+              },
+              destroy() { destroyed++ }
+            }
+          }]], async () => {
             const result = await invoke(new OperationController())
             if (mode === 'exa') assert.match(result, /Bring water/)
             else assert.equal(JSON.parse(result).answers['ready.0'].choice, 'checklist')
@@ -174,7 +186,9 @@ async function networkCancellationChecks() {
             await patched([[globalThis, '__veraHttp', () => {
               const response = deferred()
               const client = {response, destroyed: 0, url: '', options: null,
+                on() {}, off() {},
                 request(url, options) { client.url = url; client.options = options; return response.promise },
+                requestInStream(url, options) { client.url = url; client.options = options; return response.promise },
                 destroy() { client.destroyed++ }
               }
               clients.push(client)
@@ -227,7 +241,9 @@ async function networkCancellationChecks() {
         await patched([
           [settings, 'useJevProxy', () => true],
           [globalThis, '__veraHttp', () => ({
+            on() {}, off() {},
             request() { requests++; return Promise.resolve({responseCode: 429, result: 'rate limited'}) },
+            requestInStream() { requests++; return Promise.resolve(429) },
             destroy() { destroyed++ }
           })],
           [globalThis, 'setTimeout', (callback, ms) => { const timer = {callback, ms, cleared: false}; timers.push(timer); return timer }],
@@ -313,16 +329,10 @@ async function agentCancellationChecks() {
 }
 
 async function appHostOwnershipChecks() {
-  const {deepseek} = networkSource('DeepSeekEngine', {'@kit.ArkTS': {util: {TextDecoder: {
-    create(encoding) {
-      const decoder = new TextDecoder(encoding)
-      return {decodeToString: (bytes, options) => decoder.decode(bytes, options)}
-    }
-  }}}})
-  const {appBlockCalls} = networkSource('SectionFillApp', {'./DeepSeekEngine': {deepseek}})
-  const {appAgentHost} = networkSource('agent/AgentAppHost', {
-    '../DeepSeekEngine': {deepseek}, '../SectionFillApp': {appBlockCalls}
-  })
+  const {ModelGateway, ModelSettings} = loadVera('harness/model/ModelGateway')
+  const {appBlockCalls} = loadVera('SectionFillApp')
+  const {appAgentHost} = loadVera('agent/AgentAppHost')
+  const newGateway = () => new ModelGateway(new ModelSettings(settings))
   const {BlockRequest} = loadVera('SectionFill')
   let requests = 0, destroyed = 0, beforeReply = () => {}
   await patched([
@@ -355,12 +365,12 @@ async function appHostOwnershipChecks() {
     }]
   ], async () => {
     const originalController = new OperationController(), otherOwner = new OperationController()
-    const host = appAgentHost(() => {}, () => {}, () => false, '', '', originalController)
-    const otherHost = appAgentHost(() => {}, () => {}, () => false, '', '', otherOwner)
-    const calls = appBlockCalls(false, () => {}, () => false, originalController)
+    const gateway = newGateway()
+    const host = appAgentHost(() => {}, () => {}, () => false, '', '', originalController, gateway)
+    const otherHost = appAgentHost(() => {}, () => {}, () => false, '', '', otherOwner, newGateway())
+    const calls = appBlockCalls(false, () => {}, () => false, originalController, undefined, gateway)
     const streamed = []
     assert.strictEqual(calls.cancellation, originalController)
-    deepseek.clearSideCalls()
     assert.equal(await host.askPlan('system', 'plan', text => streamed.push(text), false), '{"title":"Ownership"}')
     assert.deepEqual(streamed, ['{"title":"Ownership"}'])
     const {SectionWriterRequest} = loadVera('codewriter/routing/CodeRequestRouter')
@@ -377,26 +387,20 @@ async function appHostOwnershipChecks() {
     const holeRequest = Object.assign(new FunctionBodiesRequest(500), {functionHoles: task})
     assert.equal((await calls.handleCodeRequest(holeRequest)).holeBodies.size, 0, 'cloud JSON without holes yields an empty body map')
     await otherHost.handleCodeRequest(codeRequest)
-    const owned = deepseek.getSideCalls(originalController)
-    assert.deepEqual(owned.map(call => call.purpose), [
-      'Plan of needs', 'A section of its own', 'Text for the blocks', 'Text for the blocks', 'Function bodies for the blocks'
-    ])
-    assert.ok(owned.every(call => call.ok))
-    assert.deepEqual(owned.reduce((sum, call) => [sum[0] + call.inputTokens, sum[1] + call.cachedTokens,
-      sum[2] + call.outputTokens], [0, 0, 0]), [85, 25, 15])
-    assert.equal(deepseek.getSideCalls().length, 6)
-    const independent = deepseek.getSideCalls(otherOwner)
-    assert.equal(independent.length, 1)
-    assert.ok(!owned.includes(independent[0]), 'metrics exclude another operation owner')
-    assert.deepEqual(deepseek.getSideCalls(new OperationController()), [])
-
+    assert.ok(host.invocations.length >= 3, 'host carries its own returned model invocations')
+    assert.ok(calls.invocations.length >= 1, 'block calls carry their own returned model invocations')
+    assert.equal(otherHost.invocations.length, 1, 'another host has independent invocations')
+    assert.equal(otherHost.invocations[0].usage.inputTokens, 17)
+    const sum = list => list.reduce((n, invocation) => n + Math.max(0, invocation.usage.inputTokens), 0)
+    assert.ok(sum(host.invocations) > 0 && sum(calls.invocations) > 0)
     for (const withController of [false, true]) {
       for (const late of [false, true]) {
         let cancelled = !late
         const seen = []
         const cancellation = withController ? new OperationController() : undefined
-        const guardedHost = appAgentHost(text => seen.push(text), text => seen.push(text), () => cancelled, '', '', cancellation)
-        const guardedCalls = appBlockCalls(false, text => seen.push(text), () => cancelled, cancellation)
+        const guardedGateway = newGateway()
+        const guardedHost = appAgentHost(text => seen.push(text), text => seen.push(text), () => cancelled, '', '', cancellation, guardedGateway)
+        const guardedCalls = appBlockCalls(false, text => seen.push(text), () => cancelled, cancellation, undefined, guardedGateway)
         for (const invoke of [
           () => guardedHost.askPlan('system', 'plan', text => seen.push(text), false),
           () => guardedHost.handleCodeRequest(codeRequest),

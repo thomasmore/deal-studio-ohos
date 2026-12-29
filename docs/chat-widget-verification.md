@@ -59,9 +59,9 @@ The following evidence commit changes documentation and saved reports only.
 
 The rebase preserves main's table, chart, display-only data, and multiple-item prompt guidance. Legacy plain-text markers combine their ordered items into one widget. Legacy `update:` selects the latest eligible widget captured at send start. Structured handoffs retain explicit targets and reject duplicate or mixed markers. Oversized requests fail without truncation; historical `cutFrom` and `update` fields still load and save.
 
-The added fixtures exercise legacy grouped markers, surrounding prose, oversized groups, structured/legacy rejection, send-start legacy revision selection, saved metadata, main's five-argument `buildMiniApp` call, exact compiler repair feedback, and preserved data-widget guidance. Direct discovery and both screens share one index load and one background model download. Both screens retain main's build-support note.
+The added fixtures exercise legacy grouped markers, surrounding prose, oversized groups, structured/legacy rejection, send-start legacy revision selection, saved metadata, the typed `generateChatWidget`/`buildChatWidget` entry points, exact compiler repair feedback, and preserved data-widget guidance. Direct discovery and both screens share one index load and one background model download. Both screens retain main's build-support note.
 
-All four repeatable commands above passed against this revision. Each report stores its exact command and source hashes. Logs are saved beside the reports. `git diff --check origin/main` passed. Native verification remains unavailable under the limits above.
+All four repeatable commands above passed against this revision. Each report stores its exact command and source hashes. `git diff --check origin/main` passed. Native verification remains unavailable under the limits above.
 
 ## Limits
 

@@ -1,9 +1,8 @@
-import { extractVeraSource } from '../../SourceText'
-import { languageWith } from '../../CatalogueLanguage'
-import { CARD_KINDS, widgetRefinementPrompt, widgetRepairNote } from '../../../../VeraWidgetRefine'
-import { copyInferenceMetrics, WidgetRepairPipeline, WidgetRepairRequest, WidgetRepairResponse } from '../../../routing/CodeRequestRouter'
-import { InferenceServer, InferenceOptions, inferencePrompt } from '../../../inference/InferenceServer'
+import { WidgetRepairPipeline, WidgetRepairRequest, WidgetRepairResponse } from '../../../routing/CodeRequestRouter'
+import { InferenceServer, InferenceOptions, InferencePrompt } from '../../../../harness/model/Inference'
 import { OperationCancellation, throwIfCancelled } from '../../../../OperationCancellation'
+import { completeResponse } from '../../PipelineResponse'
+import { widgetSystem, widgetRepairUser } from '../WidgetPrompt'
 
 /** Existing prompt implementation of WidgetRepairPipeline. Other implementations may use different stages. */
 export class PromptWidgetRepairPipeline implements WidgetRepairPipeline {
@@ -12,22 +11,13 @@ export class PromptWidgetRepairPipeline implements WidgetRepairPipeline {
   async handle(request: WidgetRepairRequest, inference: InferenceServer,
       cancellation?: OperationCancellation): Promise<WidgetRepairResponse> {
     throwIfCancelled(cancellation)
-    let system = languageWith(request.language, CARD_KINDS, widgetRefinementPrompt(false))
-    let user = 'The program:\n' + request.source + '\n\nIt was made for: ' + request.prompt + '\n\nThe home-screen widget should show: ' + request.change
-    user += '\n\nYour previous answer:\n' + request.previous + '\n\nIt does not work: ' + widgetRepairNote(request.problem) + '\nWrite the widget again.'
-
-    let prefix = inferencePrompt(system, user)
+    let system = widgetSystem(request.language)
+    let user = widgetRepairUser(request.source, request.prompt, request.change, request.previous, request.problem)
+    let prefix = InferencePrompt.withSystemUser(system, user)
     let options = new InferenceOptions(request.maxOutputTokens, request.thinking)
-    options.observation.label = request.thinking ? 'A section of its own, thinking' : 'A section of its own'
+    options.label = request.thinking ? 'A section of its own, thinking' : 'A section of its own'
     let suffix = await inference.complete(prefix, options, cancellation)
     throwIfCancelled(cancellation)
-    let result = new WidgetRepairResponse()
-    result.text = suffix.text
-    result.finishReason = suffix.finishReason
-    copyInferenceMetrics(result.metadata, suffix)
-    result.metadata.template = 'production-widget-v1'
-    result.metadata.outputContract = 'widget-declarations-v1'
-    if (this.unwrapSource && result.text !== null) { result.text = extractVeraSource(result.text) }
-    return result
+    return completeResponse(new WidgetRepairResponse(), suffix, 'production-widget-v1', 'widget-declarations-v1', this.unwrapSource)
   }
 }

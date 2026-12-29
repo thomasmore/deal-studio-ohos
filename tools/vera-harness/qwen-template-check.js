@@ -12,10 +12,15 @@ const os = require('node:os')
 const path = require('node:path')
 const {execFileSync} = require('node:child_process')
 const {loadVera} = require('./source-loader')
-const q = loadVera('QwenTemplate')
+const q = loadVera('harness/model/local/QwenTemplate')
 
-// Python's json.dumps: ', ' and ': ', insertion order, non-ASCII kept.
-assert.equal(q.pyJson({b: 1, a: [true, null, 'х"\n']}), '{"b": 1, "a": [true, null, "х\\"\\n"]}')
+// Python's json.dumps in rendered prompts: ', ' and ': ', insertion order, non-ASCII kept.
+{
+  const sample = {b: 1, a: [true, null, 'х"\n']}
+  const written = '\n{"b": 1, "a": [true, null, "х\\"\\n"]}\n'
+  assert.ok(q.renderQwenPrompt([], [sample]).includes(written), 'Qwen2.5 tools use Python JSON formatting')
+  assert.ok(q.renderQwen35Prompt([], [sample]).includes(written), 'Qwen3.5 tools use Python JSON formatting')
+}
 
 // No tools: the system turn, the user turn, the assistant's opening.
 assert.equal(q.renderQwenPrompt([{role: 'system', content: 'S'}, {role: 'user', content: 'U'}], null),

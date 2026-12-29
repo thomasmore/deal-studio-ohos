@@ -1,4 +1,4 @@
-// How SEARCH_MIN_SCORE (DeepSeekEngine.ets) was measured, to measure it again after the embedding model, the catalogue or
+// How SEARCH_MIN_SCORE (harness/Discovery.ets) was measured, to measure it again after the embedding model, the catalogue or
 // the registry changes: the phone's function search run on the host (host-lookup.js) over needs whose right function is
 // known (docs/prompts/intent-coverage.md's prompts, docs/prompts/sdk-gold-50.json, the functions vera-tuning's data/v2
 // section answers called) and needs whose answers called none (300 of data/v2's non-phone families), then, for each
