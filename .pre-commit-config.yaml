@@ -46,18 +46,14 @@ repos:
             entry/src/main/resources/rawfile/intent-embeddings\.json|
             entry/src/main/resources/rawfile/intent-summaries\.json|
             entry/src/main/resources/rawfile/local-requests\.json|
-            entry/src/main/resources/rawfile/models/models\.json|
             entry/src/main/resources/rawfile/sdk-embeddings\.bin|
             entry/src/main/resources/rawfile/sdk-index\.json|
             eval/results/2026-10-16-coverage-baseline\.json|
-            tools/celia-intent-index\.json|
-            tools/intent-summaries\.json|
+            tools/models/models\.json|
             tools/local-jev/shared_q8/inputs/corpus-v3-calibration\.jsonl\.gz|
             tools/local-jev/shared_q8/inputs/corpus-v3-test\.jsonl\.gz|
             tools/local-jev/shared_q8/inputs/corpus-v3-train\.jsonl\.gz|
             tools/local-jev/shared_q8/inputs/cycle3-train\.jsonl\.gz|
-            tools/sdk-backend-selected\.json|
-            tools/sdk-summaries\.json|
             tools/vera-harness/app-actor-check\.js|
             tools/vera-harness/fixtures/widget-frame-baseline\.json|
             tools/vera-harness/host-effects-check\.js|

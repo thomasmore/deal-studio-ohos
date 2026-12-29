@@ -12,6 +12,7 @@ from unittest.mock import patch
 TOOLS = Path(__file__).resolve().parent
 ROOT = TOOLS.parent
 GENERATOR = runpy.run_path(str(TOOLS / 'generate-sdk-backend.py'))
+SELECTOR = runpy.run_path(str(TOOLS / 'select-sdk-backend-candidates.py'))
 CAPABILITY = 'SystemCapability.HiviewDFX.HiProfiler.HiDebug'
 OTHER_CAPABILITY = 'SystemCapability.Test.Other'
 OLD_TARGET = 'PerformanceAnalysisKit.hidebug.dumpJsHeapData'
@@ -32,22 +33,23 @@ def candidate(name='dumpJsHeapData', params=None, return_type='void', promise=Fa
 
 
 def declaration(name='dumpJsHeapData', params='filename: string', return_type='void',
-                deprecated=False, capability=CAPABILITY):
+                deprecated=False, capability=CAPABILITY, permissions=()):
     tags = ('@deprecated since 26\n' if deprecated else '')
     if capability:
         tags += '@syscap ' + capability + '\n'
+    tags += ''.join('@permission ' + permission + '\n' for permission in permissions)
     return f'/**\n{tags}*/\nfunction {name}({params}): {return_type};\n'
 
 
 class DeprecationCheck(unittest.TestCase):
-    def attach(self, selected, *declarations, namespace_capability=''):
+    def attach(self, selected, *declarations, namespace_capability='', platform_version=(26, 1, 0), granted=()):
         prefix = f'/** @syscap {namespace_capability} */\n' if namespace_capability else ''
         source = prefix + 'declare namespace hidebug {\n' + ''.join(declarations) + '}\n'
         stderr = io.StringIO()
         with patch.object(Path, 'is_file', return_value=True), \
                 patch.object(Path, 'read_text', return_value=source), \
                 contextlib.redirect_stderr(stderr):
-            GENERATOR['attach_syscaps'](selected, Path('/sdk'))
+            GENERATOR['attach_syscaps'](selected, Path('/sdk'), platform_version=platform_version, granted=granted)
         return stderr.getvalue()
 
     def test_stale_selected_deprecated_signature_is_removed(self):
@@ -101,6 +103,50 @@ class DeprecationCheck(unittest.TestCase):
         self.attach(selected, declaration(deprecated=True, capability=''))
         self.assertEqual(selected, [])
 
+    def test_live_permission_wins_over_stale_index_metadata(self):
+        selected = [dict(candidate(), permission='')]
+        required = 'ohos.permission.PUBLISH_AGENT_REMINDER'
+        diagnostic = self.attach(selected, declaration(permissions=(required,)))
+        self.assertEqual(selected, [])
+        self.assertIn(f'permission not covered: {required}', diagnostic)
+
+    def test_multiline_and_versioned_permission_tags(self):
+        wifi = 'ohos.permission.GET_WIFI_INFO'
+        location = 'ohos.permission.LOCATION'
+        nearby = 'ohos.permission.APPROXIMATELY_LOCATION'
+        sdk = declaration(permissions=(f'{wifi} and {location} and\n * {nearby} [since 9 - 9]',
+                                       f'{wifi} [since 10]'))
+        for version, granted, expected in (
+                ((9, 0, 0), {wifi, location}, False),
+                ((9, 0, 0), {wifi, location, nearby}, True),
+                ((26, 1, 0), {wifi}, True),
+                ((26, 1, 0), set(), False)):
+            with self.subTest(version=version, granted=granted):
+                selected = [candidate()]
+                self.attach(selected, sdk, platform_version=version, granted=granted)
+                self.assertEqual(bool(selected), expected)
+
+    def test_dotted_permission_version_boundary(self):
+        required = 'ohos.permission.GET_WIFI_INFO'
+        active = GENERATOR['active_permission']
+        tag = f'{required} [since 26.0.0 - 26.0.1]'
+        self.assertEqual(active(tag, (26, 0, 1)), required)
+        self.assertIsNone(active(tag, (26, 1, 0)))
+        self.assertEqual(active(f'{required}[since26.1.0]', (26, 1, 0)), required)
+        self.assertEqual(active(f'{required} [since 9 - 26]', (26, 1, 0)), required)
+
+    def test_permissions_are_taken_only_from_the_matched_overload(self):
+        selected = [candidate(params=[], return_type='boolean', promise=True)]
+        self.assertEqual(self.attach(
+            selected, declaration(params='bundle: BundleOption', return_type='Promise<boolean>',
+                                  permissions=('ohos.permission.LOCATION',)),
+            declaration(params='', return_type='Promise<boolean>')), '')
+        self.assertEqual(len(selected), 1)
+
+    def test_unparseable_permission_does_not_pass_as_unrestricted(self):
+        with self.assertRaisesRegex(SystemExit, 'unexpected permission text'):
+            self.attach([candidate()], declaration(permissions=('some unsupported requirement',)))
+
     def test_namespace_syscap_and_numeric_normalization_preserved(self):
         selected = [candidate(params=[['filename', 'int', False]])]
         self.attach(selected, declaration(params='filename: number', capability=''),
@@ -140,7 +186,7 @@ class DeprecationCheck(unittest.TestCase):
             'getMaxTransmitDataSize': 'number',
             'isConnected': 'boolean',
         }
-        selected = json.loads((TOOLS / 'sdk-backend-selected.json').read_text())
+        selected = SELECTOR['select_entries'](json.loads((ROOT / 'entry/src/main/resources/rawfile/sdk-index.json').read_text()))
         backend = (ROOT / 'entry/src/main/ets/vera/VeraSdkBackend.ets').read_text()
         for name, return_type in expected.items():
             with self.subTest(name=name):
@@ -155,7 +201,7 @@ class DeprecationCheck(unittest.TestCase):
         old = [entry for entry in index if entry['module'] == 'hidebug' and entry['name'] == 'dumpJsHeapData']
         self.assertTrue(old)
         self.assertTrue(all(entry['deprecated'] for entry in old))
-        selected = json.loads((TOOLS / 'sdk-backend-selected.json').read_text())
+        selected = SELECTOR['select_entries'](json.loads((ROOT / 'entry/src/main/resources/rawfile/sdk-index.json').read_text()))
         self.assertNotIn(OLD_TARGET, [entry['target'] for entry in selected])
         raw = next(entry for entry in selected if entry['target'] == RAW_TARGET)
         self.assertEqual(raw['params'], [['needGC', 'boolean', True]])
@@ -164,6 +210,61 @@ class DeprecationCheck(unittest.TestCase):
         self.attach([raw], declaration('dumpJsRawHeapData', 'needGC?: boolean', 'Promise<string>'))
         raw.pop('syscaps')
         self.assertEqual(raw, original)
+
+
+class CompatibilitySignatureCheck(unittest.TestCase):
+    def test_previously_shipped_overloads_override_the_search_index(self):
+        index = json.loads((ROOT / 'entry/src/main/resources/rawfile/sdk-index.json').read_text())
+        selected = {row['target']: row for row in SELECTOR['select_entries'](index)}
+        expected = {
+            'ArkTS.taskpool.cancel': ([['taskId', 'number', False]], 'void', False),
+            'BasicServicesKit.emitter.emit': ([['eventId', 'string', False]], 'void', False),
+            'DrmKit.drm.isMediaKeySystemSupported': ([['name', 'string', False]], 'boolean', False),
+            'NotificationKit.notificationManager.isNotificationEnabled': ([], 'boolean', True),
+        }
+        backend = (ROOT / 'entry/src/main/ets/vera/VeraSdkBackend.ets').read_text()
+        for target, signature in expected.items():
+            with self.subTest(target=target):
+                row = selected[target]
+                self.assertEqual((row['params'], row['returnType'], row['isPromise']), signature)
+                self.assertIn(f"['{target}',", backend)
+        self.assertNotIn("['BackgroundTasksKit.reminderAgentManager.deleteExcludeDates',", backend)
+
+
+class PermissionExpressionCheck(unittest.TestCase):
+    def test_manifest_permissions_only_include_actual_requests(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            module = Path(tmp) / 'module.json5'
+            module.write_text('''{module: {
+              // requestPermissions: [{name: 'ohos.permission.COMMENTED'}],
+              definePermissions: [{name: 'ohos.permission.DECLARED'}],
+              requestPermissions: [
+                // {name: 'ohos.permission.NOT_REQUESTED'},
+                {name: 'ohos.permission.GET_WIFI_INFO', reason: '$string:wifi'},
+                {name: 'ohos.permission.INTERNET', usedScene: {abilities: ['EntryAbility']}},
+              ],
+            }}''', encoding='utf-8')
+            self.assertEqual(GENERATOR['manifest_permissions'](module),
+                             {'ohos.permission.GET_WIFI_INFO', 'ohos.permission.INTERNET'})
+
+    def test_and_or_parentheses_and_notes(self):
+        self.assertTrue(SELECTOR['already_granted_permission'](''))
+        self.assertTrue(SELECTOR['already_granted_permission'](
+            'ohos.permission.STORAGE_MANAGER [since 10 - 14]'))
+        self.assertTrue(SELECTOR['already_granted_permission'](
+            'ohos.permission.GET_BUNDLE_INFO_PRIVILEGED or ohos.permission.GET_BUNDLE_INFO'))
+        self.assertTrue(SELECTOR['already_granted_permission'](
+            'ohos.permission.GET_WIFI_INFO and (ohos.permission.GET_NETWORK_INFO or ohos.permission.LOCATION)'))
+        self.assertTrue(SELECTOR['already_granted_permission'](
+            '(ohos.permission.GET_WIFI_INFO or ohos.permission.LOCATION) and ohos.permission.GET_NETWORK_INFO'))
+        self.assertFalse(SELECTOR['already_granted_permission'](
+            'ohos.permission.GET_WIFI_INFO and (ohos.permission.GET_NETWORK_INFO) and ohos.permission.LOCATION'))
+        self.assertFalse(SELECTOR['already_granted_permission'](
+            'ohos.permission.GET_WIFI_INFO and ohos.permission.MANAGE_WIFI_HOTSPOT'))
+        self.assertFalse(SELECTOR['already_granted_permission'](
+            'ohos.permission.SET_WIFI_INFO and (ohos.permission.MANAGE_WIFI_CONNECTION or'))
+        self.assertFalse(SELECTOR['already_granted_permission'](
+            'ohos.permission.SET_TELEPHONY_STATE and ohos.permission.READ_CALL_LOG and'))
 
 
 class KitImportCheck(unittest.TestCase):
@@ -204,7 +305,8 @@ class KitImportCheck(unittest.TestCase):
         marker = GENERATOR['MARKER'] + '\n' if marked else ''
         return (imports + '\nexport type SdkAdapter = (params: Map<string, string>) => Promise<string>\n'
                 'function manual(): void { keepFile(); keepLocal(); keepValue }\n' +
-                GENERATOR['HELPER_MARKER'] + '\n\n' + GENERATOR['HELPER_BLOCK'] + '\n\n'
+                GENERATOR['HELPER_MARKER'] + '\n\n' + GENERATOR['HELPER_BLOCK'] + '\n' +
+                GENERATOR['HELPER_END_MARKER'] + '\n\n'
                 'const ADAPTERS = new Map<string, SdkAdapter>([\n' + marker + '])\n'
                 'export function runSdkAdapter(): void {}\n')
 
@@ -218,11 +320,11 @@ class KitImportCheck(unittest.TestCase):
                             for name, ptype, _ in entry['params']),
                             ('Promise<' + entry['returnType'] + '>'
                              if entry['isPromise'] else entry['returnType'])) + '}\n')
-        argv = ['generate-sdk-backend.py', '--selected', str(self.selected), '--out', str(self.out)]
+        argv = ['generate-sdk-backend.py', '--sdk-dir', str(self.api),
+                '--selected', str(self.selected), '--out', str(self.out)]
         if entries_only:
             argv.append('--entries-only')
-        with patch.dict(os.environ, {'OHOS_BASE_SDK_HOME': str(self.sdk)}), \
-                patch('sys.argv', argv), contextlib.redirect_stdout(io.StringIO()):
+        with patch('sys.argv', argv), contextlib.redirect_stdout(io.StringIO()):
             GENERATOR['main']()
         return self.out.read_text()
 
@@ -377,6 +479,39 @@ class KitImportCheck(unittest.TestCase):
                 self.assertIn('keepLocal(); keepValue', result)
                 self.assertNotIn('@ohos.', result)
                 self.assertEqual(self.run_generator(result, [candidate()]), result)
+
+    def test_full_generation_replaces_outdated_helpers_and_preserves_manual_code(self):
+        source = self.backend("import hidebug from '@ohos.hidebug'\n"
+                              "import { fileIo as keepFile } from '@kit.CoreFileKit'\n"
+                              "import { run as keepLocal, VALUE as keepValue } from './manual'\n")
+        manual = '\n\nclass ManualFile {\n  read(): void { keepFile() }\n}\n\n'
+        end = GENERATOR['HELPER_END_MARKER']
+        source = source.replace('keepFile(); keepLocal()', 'keepLocal()')
+        source = source.replace('function paramInt(', '// Old helper template\nfunction paramInt(')
+        source = source.replace(end + '\n\n', end + manual)
+        result = self.run_generator(source, [candidate()])
+        self.assertNotIn('// Old helper template', result)
+        for helper in ('paramString', 'paramInt', 'paramFloat', 'paramBoolean', 'paramBigInt'):
+            self.assertEqual(result.count(f'function {helper}('), 1)
+        self.assertIn(end + manual + 'const ADAPTERS', result)
+        self.assertIn("import { fileIo as keepFile } from '@kit.CoreFileKit'", result)
+        self.assertEqual(self.run_generator(result, [candidate()]), result)
+
+    def test_full_generation_rejects_bad_helper_markers_without_writing(self):
+        start = GENERATOR['HELPER_MARKER']
+        end = GENERATOR['HELPER_END_MARKER']
+        source = self.backend("import hidebug from '@ohos.hidebug'\n")
+        cases = {
+            'missing start': source.replace(start, ''),
+            'missing end': source.replace(end, ''),
+            'duplicate start': source.replace(start, start + '\n' + start),
+            'duplicate end': source.replace(end, end + '\n' + end),
+            'reversed': source.replace(start, '@START@').replace(end, start).replace('@START@', end),
+        }
+        for label, malformed in cases.items():
+            with self.subTest(label=label), self.assertRaisesRegex(SystemExit, 'generated helper'):
+                self.run_generator(malformed, [candidate()])
+            self.assertEqual(self.out.read_text(), malformed)
 
     def test_manual_grouped_kit_bindings_survive_selection_changes(self):
         imports = ("import { debugExport as oldDebug } from '@kit.PerformanceAnalysisKit'\n"

@@ -1,7 +1,8 @@
 """
 Precomputes EmbeddingGemma vectors for every entry in tools/sdk-index.json,
 host-side, and writes them in the exact binary format
-VeraSdkEmbeddingCache.ets (findSdkFunctionByEmbedding's corpus) expects. It is
+VeraSdkEmbeddingCache.ets (findSdkFunctionByEmbedding's corpus) expects via
+the shared VeraEmbeddingCache.ets loader. It is
 the only source of these vectors: the phone never computes them (doing so took
 ~31 minutes one entry at a time), and a bundled file that does not match
 sdk-index.json or the model is reported as an error on the phone, so rerun this
@@ -16,12 +17,12 @@ llama.cpp) against the same GGUF the app downloads
 (VeraEmbeddings.MODEL_FILE / EMBED_MODEL_URL).
 
 The two hash functions below (fnv1a, source_hash, model_hash) are a
-byte-for-byte port of VeraSdkEmbeddingCache.ets's own -- same seed, same
-prime, same per-character update -- because the whole point of the two
+byte-for-byte port of VeraEmbeddingCache.ets's shared helpers -- same seed, same
+prime, same per-code-unit update -- because the whole point of the two
 hashes in the cache header is for the app to tell, on its own, whether this
 bundled file still matches the corpus it was built from (source_hash, over
-every entry's kit.module.name) and the model it was built with (model_hash,
-over the GGUF filename). A real version drift here is exactly the failure
+every entry's normalized embedding text) and the model it was built with
+(model_hash, over the GGUF filename). A real version drift here is exactly the failure
 mode an app-side check that didn't verify both could miss silently -- it
 already did, once, before model_hash existed.
 
@@ -41,23 +42,25 @@ import time
 from pathlib import Path
 
 MAGIC = 0x56534431  # 'VSD1' -- must match VeraSdkEmbeddingCache.ets's MAGIC
-FORMAT_VERSION = 4  # must match FORMAT_VERSION there; 4 = text is the summary, one entry per function
+FORMAT_VERSION = 5  # must match FORMAT_VERSION there; 5 = fingerprint covers the normalized embedding text
 MODEL_FILE = 'embeddinggemma-300m-q4_k_m.gguf'  # must match VeraEmbeddings.MODEL_FILE
 
 
 def fnv1a(s: str, seed: int) -> int:
     h = seed
-    for ch in s:
-        h = (h ^ ord(ch)) & 0xFFFFFFFF
-        h = (h * 0x01000193) & 0xFFFFFFFF
+    # UTF-16 code units, matching JavaScript/ArkTS charCodeAt in
+    # VeraEmbeddingCache.ets.
+    data = s.encode('utf-16-le')
+    for i in range(0, len(data), 2):
+        h = ((h ^ (data[i] | (data[i + 1] << 8))) * 0x01000193) & 0xFFFFFFFF
     return h
 
 
 def source_hash(entries: list) -> int:
     h = 0x811c9dc5
     for e in entries:
-        key = f"{e['kit']}.{e['module']}.{e['name']}"
-        h = fnv1a(key, h)
+        h = fnv1a(embedding_text(e), h)
+        h = fnv1a('\x00', h)
     return h
 
 

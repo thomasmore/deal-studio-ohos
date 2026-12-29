@@ -56,6 +56,7 @@ SINCE_RE = re.compile(r'@since\s+(\S+)')
 SYSCAP_RE = re.compile(r'@syscap\s+(SystemCapability(?:\.[A-Za-z0-9_]+)+)\b')
 PERMISSION_RE = re.compile(r'@permission\s+(.+)')
 DEPRECATED_RE = re.compile(r'@deprecated\b')
+FAMODELONLY_RE = re.compile(r'@famodelonly\b')
 SYSTEMAPI_RE = re.compile(r'@systemapi\b')
 
 # `declare namespace X {` / `class X {` / `interface X {` / `enum X {` --
@@ -271,6 +272,24 @@ def param_doc(raw):
     return clip('; '.join(clean_prose(f'{n}: {d}') for n, d in items if d.strip() and n != 'callback'), 160)
 
 
+def permission_tags(body):
+    """Keep every @permission clause with its continuation lines and version notes."""
+    tags = []
+    current = None
+    for raw_line in body.splitlines():
+        line = raw_line.strip().lstrip('*').strip()
+        if line.startswith('@'):
+            if current is not None:
+                tags.append(' '.join(current).strip())
+            match = re.fullmatch(r'@permission(?:\s+(.*))?', line)
+            current = [match[1] or ''] if match else None
+        elif line and current is not None:
+            current.append(line)
+    if current is not None:
+        tags.append(' '.join(current).strip())
+    return tuple(tags)
+
+
 def parse_jsdoc(raw):
     body = raw.strip()
     if body.startswith('/*'):
@@ -290,15 +309,18 @@ def parse_jsdoc(raw):
         'description': description,
         'since': since_m.group(1) if since_m else '',
         'deprecated': bool(DEPRECATED_RE.search(raw)),
+        'famodelonly': bool(FAMODELONLY_RE.search(raw)),
         'systemapi': bool(SYSTEMAPI_RE.search(raw)),
         'permission': permission_m.group(1).strip() if permission_m else '',
+        'permissionTags': permission_tags(body),
         'syscaps': sorted(set(SYSCAP_RE.findall(raw))),
         'paramDoc': param_doc(raw),
     }
 
 
 EMPTY_JSDOC = {'description': '', 'since': '', 'deprecated': False,
-               'systemapi': False, 'permission': '', 'syscaps': [], 'paramDoc': ''}
+               'famodelonly': False, 'systemapi': False, 'permission': '', 'permissionTags': (),
+               'syscaps': [], 'paramDoc': ''}
 
 
 def attach_jsdoc(decls, code, comments):
@@ -423,14 +445,22 @@ def collapse_overloads(entries):
     return out
 
 
-def attach_summaries(entries, path):
+def attach_summaries(entries, summaries):
     """`summary`: one or two plain sentences per function, from
     tools/build-sdk-summaries.py. A function without one gets '' and is
     searched by its description alone."""
-    summaries = json.loads(Path(path).read_text(encoding='utf-8'))
     for e in entries:
         e['summary'] = summaries.get(f"{e['kit']}.{e['module']}.{e['name']}", '')
     return sum(1 for e in entries if e['summary'])
+
+
+def summaries_from_index(path):
+    """The summary map already carried by an existing index, so rebuilding
+    does not need a second tracked summaries file; new/missing functions get
+    their summaries from --summaries (or from build-sdk-summaries.py)."""
+    rows = json.loads(Path(path).read_text(encoding='utf-8'))
+    return {f"{e['kit']}.{e['module']}.{e['name']}": e['summary']
+            for e in rows if e.get('summary')}
 
 
 def main():
@@ -440,7 +470,7 @@ def main():
                      help='path to the interface_sdk-js api/ directory')
     ap.add_argument('--out', default='entry/src/main/resources/rawfile/sdk-index.json',
                      help='where to write the JSON index (default: entry/src/main/resources/rawfile/sdk-index.json)')
-    ap.add_argument('--summaries', help='JSON from tools/build-sdk-summaries.py; adds a `summary` to each entry')
+    ap.add_argument('--summaries', help='JSON from tools/build-sdk-summaries.py; adds a `summary` to each entry; when omitted, summaries already in --out are kept')
     ap.add_argument('--keep-overloads', action='store_true',
                     help='keep every declaration instead of one entry per function')
     ap.add_argument('--context-fields', action='store_true',
@@ -475,9 +505,17 @@ def main():
     declared = len(all_entries)
     if not args.keep_overloads:
         all_entries = collapse_overloads(all_entries)
-    with_summary = attach_summaries(all_entries, args.summaries) if args.summaries else 0
-
     out_path = Path(args.out)
+    summaries = {}
+    if out_path.is_file():
+        try:
+            summaries = summaries_from_index(out_path)
+        except (ValueError, KeyError, TypeError):
+            summaries = {}
+    if args.summaries:
+        summaries.update(json.loads(Path(args.summaries).read_text(encoding='utf-8')))
+    with_summary = attach_summaries(all_entries, summaries) if summaries else 0
+
     out_path.parent.mkdir(parents=True, exist_ok=True)
     # ensure_ascii=True (the default): the on-device loader
     # (loadRawfileText, RawfileText.ets) decodes rawfile bytes one-to-one into

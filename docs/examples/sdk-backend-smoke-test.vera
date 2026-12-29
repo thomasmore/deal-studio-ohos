@@ -1,5 +1,5 @@
-// Hand-written smoke test for the 485 generated sdk.call adapters in
-// VeraSdkBackend.ets (tools/generate-sdk-backend.py, docs/sdk-backend-500.md).
+// Hand-written smoke test for the generated sdk.call adapters in
+// VeraSdkBackend.ets (tools/generate-sdk-backend.py).
 //
 // Eight targets, picked to span different kits and different call shapes
 // (zero and one argument, boolean/int/string return, sync and Promise), all
@@ -52,7 +52,7 @@ function onNotif(state: AppState, value: string): AppState {
 }
 
 function checkHotspot(state: AppState, ignored: number): AppState {
-  sdk.call("ConnectivityKit.wifiManager.isHotspotDualBandSupported", [], "onHotspot");
+  sdk.call("ConnectivityKit.wifiManager.isHotspotActive", [], "onHotspot");
   return state;
 }
 function onHotspot(state: AppState, value: string): AppState {
@@ -106,7 +106,7 @@ function view(state: AppState): ui.View {
       ui.KeyValueGroup("default", 1, [
         ui.KeyValueItem("default", "screenLock.isDeviceLocked", state.screenLocked, ""),
         ui.KeyValueItem("default", "notificationManager.isNotificationEnabled", state.notifEnabled, ""),
-        ui.KeyValueItem("default", "wifiManager.isHotspotDualBandSupported", state.hotspotDualBand, ""),
+        ui.KeyValueItem("default", "wifiManager.isHotspotActive", state.hotspotDualBand, ""),
         ui.KeyValueItem("default", "appManager.getAppMemorySize", state.appMemSize, ""),
         ui.KeyValueItem("default", "PiPWindow.isPiPEnabled", state.pipEnabled, ""),
         ui.KeyValueItem("default", "connection.hasDefaultNet", state.hasNet, ""),

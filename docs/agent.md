@@ -84,7 +84,7 @@ modules supply their catalogues to the compiler, runtime checks and prompt.
   not a global alpha fix, and changing to TEXTURE does not fix that boundary.
 - **Models.** `scene.model(id, name, x, y, z, size)` selects one of 36 static CC0 models from Kenney Racing Kit 2.0.
   Exact names and appearance descriptions come from `MODEL_CATALOG` in `VeraModels.ets`, generated alongside
-  `rawfile/models/models.json`; the prompt lists that catalogue, not a second handwritten list. Prefer a matching
+  `tools/models/models.json`; the prompt lists that catalogue, not a second handwritten list. Prefer a matching
   model to rebuilding it from primitives. `size` is the largest side in metres, scaled uniformly; `y` is the support
   bottom, not the centre, and x/z the support midpoint. The host recentres the imported bounds and converts source
   forward +z to body forward +x: do not add a compensating 90-degree turn. Models keep their own materials and have
@@ -96,7 +96,7 @@ modules supply their catalogues to the compiler, runtime checks and prompt.
 
 The model provenance is a **pinned public extracted-file mirror**, `Tiddybub/3d-assets` at
 `11ff7082e566a6278553bf7623980cb93dd41e27`, not an acquired or hashed official ZIP. `models.json` records
-source/output hashes and conversion metadata; `LICENSE.txt` and `SHA256SUMS` accompany the assets.
+source/output hashes and conversion metadata in `tools/models/models.json`; `LICENSE.txt` ships with the assets.
 `tools/model-catalog.py --check` verifies local hashes, transformed bounds, convex-hull containment and budgets
 (100 KB per GLB, 3 MB for the set). Reproduction from source additionally needs the pinned extracted inputs.
 

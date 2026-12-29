@@ -100,7 +100,7 @@ def main():
     ap.add_argument('--db', required=True, type=Path)
     ap.add_argument('--model', required=True, type=Path)
     ap.add_argument('--llama-embedding', required=True, type=Path)
-    ap.add_argument('--summaries', default=HERE / 'intent-summaries.json', type=Path)
+    ap.add_argument('--summaries', default=HERE.parent / 'entry/src/main/resources/rawfile/intent-summaries.json', type=Path)
     ap.add_argument('--threads', type=int, default=8)
     args = ap.parse_args()
 

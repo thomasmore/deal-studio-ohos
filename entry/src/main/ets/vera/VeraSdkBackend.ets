@@ -28,129 +28,45 @@
  * trusting it -- the same rule every other row in this codebase follows.
  */
 
-import {
-  storageStatistics,
-  fileIo as fs,
-  cloudSync,
-  cloudSyncManager,
-  Environment,
-  fileUri,
-  hash,
-  keyManager,
-  securityLabel,
-  statfs
-} from '@kit.CoreFileKit'
 import { AbilityContext, ensureCameraPermission } from './VeraPermissions'
 import { calendarSdkTargets, runCalendarSdkAdapter } from './VeraCalendarSdk'
 import { notifySdkTargets, runNotifySdkAdapter } from './VeraNotifySdk'
 import { LIVE_TARGET, liveFetch } from './VeraLive'
 import { ASK_TARGET, askText } from './VeraAsk'
-import { camera, cameraPicker } from '@kit.CameraKit'
-import { audio } from '@kit.AudioKit'
-import {
-  abilityAccessCtrl,
-  abilityManager,
-  appManager,
-  appRecovery,
-  application,
-  autoStartupManager,
-  childProcessManager,
-  dataUriUtils,
-  hyperSnapManager,
-  quickFixManager,
-  wantAgent,
-  startupManager,
-  uriPermissionManager,
-  bundleManager,
-  defaultAppManager,
-  distributedBundleManager,
-  freeInstall,
-  overlay,
-  shortcutManager
-} from '@kit.AbilityKit'
-import {
-  partnerAgent,
-  ranging,
-  access,
-  connection as bluetoothConnection,
-  socket,
-  nfcController,
-  wifiManager
-} from '@kit.ConnectivityKit'
-import {
-  PiPWindow,
-  performanceMonitor,
-  display,
-  promptAction,
-  screen,
-  window,
-  floatView,
-  floatingBall
-} from '@kit.ArkUI'
-import { accessibility } from '@kit.AccessibilityKit'
-import {
-  osAccount,
-  batteryInfo,
-  batteryStats,
-  brightness,
-  serial,
-  commonEventManager,
-  configPolicy,
-  customConfig,
-  emitter,
-  power,
-  cacheDownload,
-  screenLock,
-  selectionManager,
-  settings,
-  systemCapability,
-  systemDateTime,
-  systemParameterEnhance,
-  usbManager,
-  serialManager,
-  wallpaper,
-  zlib
-} from '@kit.BasicServicesKit'
-import { formHost, formProvider } from '@kit.FormKit'
-import { buffer, fastbuffer, process, taskpool, util } from '@kit.ArkTS'
-import { distributedDataObject, relationalStore, uniformTypeDescriptor } from '@kit.ArkData'
-import { mechanicManager } from '@kit.MechanicKit'
-import { abilityConnectionManager } from '@kit.DistributedServiceKit'
-import { dlpPermission } from '@kit.DataProtectionKit'
-import { adminManager, applicationManager, browser } from '@kit.MDMKit'
-import { geoLocationManager } from '@kit.LocationKit'
-import {
-  hiTraceChain,
-  hiTraceMeter,
-  hichecker,
-  hidebug,
-  hilog,
-  hiAppEvent,
-  hiRetrieval,
-  jsLeakWatcher
-} from '@kit.PerformanceAnalysisKit'
-import { i18n } from '@kit.LocalizationKit'
-import { identifier } from '@kit.AdsKit'
-import { inputMethod } from '@kit.IMEKit'
+import { SOURCE_TARGET, sourceFetch } from './VeraSource'
 import { avSession } from '@kit.AVSessionKit'
+import { abilityAccessCtrl, abilityManager, appManager, appRecovery, application, autoStartupManager, bundleManager, childProcessManager, dataUriUtils, defaultAppManager, distributedBundleManager, freeInstall, hyperSnapManager, overlay, shortcutManager, startupManager, wantAgent } from '@kit.AbilityKit'
+import { accessibility } from '@kit.AccessibilityKit'
+import { identifier } from '@kit.AdsKit'
+import { distributedDataObject, relationalStore, uniformTypeDescriptor } from '@kit.ArkData'
+import { buffer, fastbuffer, process, taskpool, util } from '@kit.ArkTS'
+import { PiPWindow, display, floatView, floatingBall, performanceMonitor, promptAction, screen, uiMaterial, window } from '@kit.ArkUI'
+import { audio } from '@kit.AudioKit'
+import { backgroundProcessManager, backgroundTaskManager, reminderAgentManager, workScheduler } from '@kit.BackgroundTasksKit'
+import { batteryInfo, batteryStats, brightness, cacheDownload, commonEventManager, configPolicy, customConfig, emitter, osAccount, power, screenLock, selectionManager, serial, serialManager, settings, systemCapability, systemDateTime, systemParameterEnhance, usbManager, wallpaper, zlib } from '@kit.BasicServicesKit'
+import { camera, cameraPicker } from '@kit.CameraKit'
+import { access, bas, connection as bluetoothConnection, manager, nfcController, partnerAgent, ranging, socket, wifiManager } from '@kit.ConnectivityKit'
+import { Environment, cloudSync, cloudSyncManager, fileIo as fs, fileUri, hash, securityLabel, statfs, storageStatistics } from '@kit.CoreFileKit'
+import { dlpPermission } from '@kit.DataProtectionKit'
+import { certificateManagerDialog } from '@kit.DeviceCertificateKit'
+import { abilityConnectionManager } from '@kit.DistributedServiceKit'
 import { drm } from '@kit.DrmKit'
-import { media } from '@kit.MediaKit'
+import { formHost, formProvider } from '@kit.FormKit'
+import { inputMethod } from '@kit.IMEKit'
 import { videoProcessingEngine } from '@kit.ImageKit'
-import { metadataBinding } from '@kit.MultimodalAwarenessKit'
 import { inputDevice, pointer, shortKey } from '@kit.InputKit'
+import { i18n } from '@kit.LocalizationKit'
+import { geoLocationManager } from '@kit.LocationKit'
+import { adminManager, applicationManager, browser } from '@kit.MDMKit'
+import { mechanicManager } from '@kit.MechanicKit'
+import { media } from '@kit.MediaKit'
+import { metadataBinding } from '@kit.MultimodalAwarenessKit'
 import { connection as netConnection, ethernet, networkSecurity, statistics } from '@kit.NetworkKit'
 import { notificationManager, notificationSubscribe } from '@kit.NotificationKit'
-import {
-  reminderAgentManager,
-  backgroundProcessManager,
-  backgroundTaskManager,
-  workScheduler
-} from '@kit.BackgroundTasksKit'
-import { certificateManagerDialog } from '@kit.DeviceCertificateKit'
-import { huksExternalCrypto } from '@kit.UniversalKeystoreKit'
+import { hiAppEvent, hiRetrieval, hiTraceChain, hiTraceMeter, hichecker, hidebug, hilog, jsLeakWatcher } from '@kit.PerformanceAnalysisKit'
 import { sensor, vibrator } from '@kit.SensorServiceKit'
 import { call, data, eSIM, radio, sim, sms } from '@kit.TelephonyKit'
-import { SOURCE_TARGET, sourceFetch } from './VeraSource'
+import { huksExternalCrypto } from '@kit.UniversalKeystoreKit'
 
 /** One row's real implementation: sdk.call's parameters in, its answer string out. */
 export type SdkAdapter = (params: Map<string, string>) => Promise<string>
@@ -1276,6 +1192,7 @@ function paramBigInt(params: Map<string, string>, name: string, fallback: bigint
   let v = params.get(name)
   return v !== undefined ? BigInt(v) : fallback
 }
+// -- generated helpers end --
 
 class SdkLocaleInfo {
   locale: string
@@ -1650,7 +1567,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   // generated by tools/generate-sdk-backend.py -- do not hand-edit below this line
   ['AVSessionKit.avSession.isDesktopLyricSupported', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Multimedia.AVSession.Core')) {
-      let result = await avSession.isDesktopLyricSupported()
+      let result: boolean = await avSession.isDesktopLyricSupported()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Multimedia.AVSession.Core')
@@ -1700,7 +1617,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   }],
   ['AbilityKit.abilityManager.isEmbeddedUIExtensionSupported', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Ability.AbilityRuntime.Core')) {
-      let result = abilityManager.isEmbeddedUIExtensionSupported()
+      let result: boolean = abilityManager.isEmbeddedUIExtensionSupported()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Ability.AbilityRuntime.Core')
@@ -1716,7 +1633,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   }],
   ['AbilityKit.appManager.getAppMemorySize', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Ability.AbilityRuntime.Core')) {
-      let result = await appManager.getAppMemorySize()
+      let result: number = await appManager.getAppMemorySize()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Ability.AbilityRuntime.Core')
@@ -1724,21 +1641,21 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['AbilityKit.appManager.getProcessMemoryByPid', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Ability.AbilityRuntime.Core')) {
       let pid = paramInt(params, 'pid', 0)
-      let result = await appManager.getProcessMemoryByPid(pid)
+      let result: number = await appManager.getProcessMemoryByPid(pid)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Ability.AbilityRuntime.Core')
   }],
   ['AbilityKit.appManager.isRamConstrainedDevice', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Ability.AbilityRuntime.Core')) {
-      let result = await appManager.isRamConstrainedDevice()
+      let result: boolean = await appManager.isRamConstrainedDevice()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Ability.AbilityRuntime.Core')
   }],
   ['AbilityKit.appManager.isRunningInStabilityTest', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Ability.AbilityRuntime.Core')) {
-      let result = await appManager.isRunningInStabilityTest()
+      let result: boolean = await appManager.isRunningInStabilityTest()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Ability.AbilityRuntime.Core')
@@ -1752,7 +1669,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   }],
   ['AbilityKit.appRecovery.saveAppState', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Ability.AbilityRuntime.Core')) {
-      let result = appRecovery.saveAppState()
+      let result: boolean = appRecovery.saveAppState()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Ability.AbilityRuntime.Core')
@@ -1781,14 +1698,14 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   }],
   ['AbilityKit.autoStartupManager.getAutoStartupStatusForSelf', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Ability.AbilityRuntime.Core')) {
-      let result = await autoStartupManager.getAutoStartupStatusForSelf()
+      let result: boolean = await autoStartupManager.getAutoStartupStatusForSelf()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Ability.AbilityRuntime.Core')
   }],
   ['AbilityKit.autoStartupManager.isAutoStartupSupported', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Ability.AbilityRuntime.Core')) {
-      let result = autoStartupManager.isAutoStartupSupported()
+      let result: boolean = autoStartupManager.isAutoStartupSupported()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Ability.AbilityRuntime.Core')
@@ -1796,7 +1713,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['AbilityKit.bundleManager.canOpenLink', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.BundleManager.BundleFramework.Core')) {
       let link = paramString(params, 'link', '')
-      let result = bundleManager.canOpenLink(link)
+      let result: boolean = bundleManager.canOpenLink(link)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.BundleManager.BundleFramework.Core')
@@ -1811,14 +1728,14 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['AbilityKit.bundleManager.getAdditionalInfo', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.BundleManager.BundleFramework.Core')) {
       let bundleName = paramString(params, 'bundleName', '')
-      let result = bundleManager.getAdditionalInfo(bundleName)
+      let result: string = bundleManager.getAdditionalInfo(bundleName)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.BundleManager.BundleFramework.Core')
   }],
   ['AbilityKit.bundleManager.getAllBundleCacheSize', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.BundleManager.BundleFramework.Core')) {
-      let result = await bundleManager.getAllBundleCacheSize()
+      let result: number = await bundleManager.getAllBundleCacheSize()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.BundleManager.BundleFramework.Core')
@@ -1828,7 +1745,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
       if (canIUse('SystemCapability.BundleManager.BundleFramework.Resource')) {
         let bundleName = paramString(params, 'bundleName', '')
         let appIndex = paramInt(params, 'appIndex', 0)
-        let result = await bundleManager.getApplicationLabel(bundleName, appIndex)
+        let result: string = await bundleManager.getApplicationLabel(bundleName, appIndex)
         return result.toString()
       }
       throw new Error('unsupported capability: SystemCapability.BundleManager.BundleFramework.Resource')
@@ -1838,7 +1755,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['AbilityKit.bundleManager.getBundleNameByUid', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.BundleManager.BundleFramework.Core')) {
       let uid = paramInt(params, 'uid', 0)
-      let result = await bundleManager.getBundleNameByUid(uid)
+      let result: string = await bundleManager.getBundleNameByUid(uid)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.BundleManager.BundleFramework.Core')
@@ -1846,7 +1763,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['AbilityKit.bundleManager.getBundleNameByUidSync', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.BundleManager.BundleFramework.Core')) {
       let uid = paramInt(params, 'uid', 0)
-      let result = bundleManager.getBundleNameByUidSync(uid)
+      let result: string = bundleManager.getBundleNameByUidSync(uid)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.BundleManager.BundleFramework.Core')
@@ -1854,7 +1771,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['AbilityKit.bundleManager.getDynamicIcon', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.BundleManager.BundleFramework.Core')) {
       let bundleName = paramString(params, 'bundleName', '')
-      let result = await bundleManager.getDynamicIcon(bundleName)
+      let result: string = await bundleManager.getDynamicIcon(bundleName)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.BundleManager.BundleFramework.Core')
@@ -1862,7 +1779,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['AbilityKit.bundleManager.getPluginBundlePathForSelf', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.BundleManager.BundleFramework.Core')) {
       let pluginBundleName = paramString(params, 'pluginBundleName', '')
-      let result = bundleManager.getPluginBundlePathForSelf(pluginBundleName)
+      let result: string = bundleManager.getPluginBundlePathForSelf(pluginBundleName)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.BundleManager.BundleFramework.Core')
@@ -1871,7 +1788,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
     if (canIUse('SystemCapability.BundleManager.BundleFramework.Core')) {
       let bundleName = paramString(params, 'bundleName', '')
       let appIndex = paramInt(params, 'appIndex', 0)
-      let result = bundleManager.getSandboxDataDir(bundleName, appIndex)
+      let result: string = bundleManager.getSandboxDataDir(bundleName, appIndex)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.BundleManager.BundleFramework.Core')
@@ -1879,7 +1796,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['AbilityKit.bundleManager.getSpecifiedDistributionType', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.BundleManager.BundleFramework.Core')) {
       let bundleName = paramString(params, 'bundleName', '')
-      let result = bundleManager.getSpecifiedDistributionType(bundleName)
+      let result: string = bundleManager.getSpecifiedDistributionType(bundleName)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.BundleManager.BundleFramework.Core')
@@ -1887,7 +1804,8 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['AbilityKit.bundleManager.isApplicationEnabled', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.BundleManager.BundleFramework.Core')) {
       let bundleName = paramString(params, 'bundleName', '')
-      let result = await bundleManager.isApplicationEnabled(bundleName)
+      let appIndex = paramInt(params, 'appIndex', 0)
+      let result: boolean = await bundleManager.isApplicationEnabled(bundleName, appIndex)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.BundleManager.BundleFramework.Core')
@@ -1895,7 +1813,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['AbilityKit.bundleManager.isApplicationEnabledSync', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.BundleManager.BundleFramework.Core')) {
       let bundleName = paramString(params, 'bundleName', '')
-      let result = bundleManager.isApplicationEnabledSync(bundleName)
+      let result: boolean = bundleManager.isApplicationEnabledSync(bundleName)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.BundleManager.BundleFramework.Core')
@@ -1919,14 +1837,14 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   }],
   ['AbilityKit.childProcessManager.isArkChildProcessSupported', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Ability.AbilityRuntime.Core')) {
-      let result = childProcessManager.isArkChildProcessSupported()
+      let result: boolean = childProcessManager.isArkChildProcessSupported()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Ability.AbilityRuntime.Core')
   }],
   ['AbilityKit.childProcessManager.isNativeChildProcessSupported', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Ability.AbilityRuntime.Core')) {
-      let result = childProcessManager.isNativeChildProcessSupported()
+      let result: boolean = childProcessManager.isNativeChildProcessSupported()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Ability.AbilityRuntime.Core')
@@ -1935,7 +1853,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
     if (canIUse('SystemCapability.Ability.AbilityRuntime.Core')) {
       let uri = paramString(params, 'uri', '')
       let id = paramFloat(params, 'id', 0)
-      let result = dataUriUtils.attachId(uri, id)
+      let result: string = dataUriUtils.attachId(uri, id)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Ability.AbilityRuntime.Core')
@@ -1943,7 +1861,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['AbilityKit.dataUriUtils.deleteId', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Ability.AbilityRuntime.Core')) {
       let uri = paramString(params, 'uri', '')
-      let result = dataUriUtils.deleteId(uri)
+      let result: string = dataUriUtils.deleteId(uri)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Ability.AbilityRuntime.Core')
@@ -1951,7 +1869,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['AbilityKit.dataUriUtils.getId', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Ability.AbilityRuntime.Core')) {
       let uri = paramString(params, 'uri', '')
-      let result = dataUriUtils.getId(uri)
+      let result: number = dataUriUtils.getId(uri)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Ability.AbilityRuntime.Core')
@@ -1960,7 +1878,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
     if (canIUse('SystemCapability.Ability.AbilityRuntime.Core')) {
       let uri = paramString(params, 'uri', '')
       let id = paramFloat(params, 'id', 0)
-      let result = dataUriUtils.updateId(uri, id)
+      let result: string = dataUriUtils.updateId(uri, id)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Ability.AbilityRuntime.Core')
@@ -1968,7 +1886,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['AbilityKit.defaultAppManager.isDefaultApplication', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.BundleManager.BundleFramework.DefaultApp')) {
       let type = paramString(params, 'type', '')
-      let result = await defaultAppManager.isDefaultApplication(type)
+      let result: boolean = await defaultAppManager.isDefaultApplication(type)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.BundleManager.BundleFramework.DefaultApp')
@@ -1976,7 +1894,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['AbilityKit.defaultAppManager.isDefaultApplicationSync', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.BundleManager.BundleFramework.DefaultApp')) {
       let type = paramString(params, 'type', '')
-      let result = defaultAppManager.isDefaultApplicationSync(type)
+      let result: boolean = defaultAppManager.isDefaultApplicationSync(type)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.BundleManager.BundleFramework.DefaultApp')
@@ -1985,7 +1903,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
     if (canIUse('SystemCapability.BundleManager.DistributedBundleFramework')) {
       let deviceId = paramString(params, 'deviceId', '')
       let bundleName = paramString(params, 'bundleName', '')
-      let result = await distributedBundleManager.getRemoteBundleVersionCode(deviceId, bundleName)
+      let result: number = await distributedBundleManager.getRemoteBundleVersionCode(deviceId, bundleName)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.BundleManager.DistributedBundleFramework')
@@ -1994,7 +1912,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
     if (canIUse('SystemCapability.BundleManager.BundleFramework.FreeInstall')) {
       let bundleName = paramString(params, 'bundleName', '')
       let moduleName = paramString(params, 'moduleName', '')
-      let result = await freeInstall.isHapModuleRemovable(bundleName, moduleName)
+      let result: boolean = await freeInstall.isHapModuleRemovable(bundleName, moduleName)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.BundleManager.BundleFramework.FreeInstall')
@@ -2023,17 +1941,9 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
     }
     throw new Error('unsupported capability: SystemCapability.BundleManager.BundleFramework.Overlay')
   }],
-  ['AbilityKit.quickFixManager.revokeQuickFix', async (params: Map<string, string>): Promise<string> => {
-    if (canIUse('SystemCapability.Ability.AbilityRuntime.QuickFix')) {
-      let bundleName = paramString(params, 'bundleName', '')
-      await quickFixManager.revokeQuickFix(bundleName)
-      return 'ok'
-    }
-    throw new Error('unsupported capability: SystemCapability.Ability.AbilityRuntime.QuickFix')
-  }],
   ['AbilityKit.shortcutManager.isShortcutSupported', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.BundleManager.BundleFramework.Launcher')) {
-      let result = shortcutManager.isShortcutSupported()
+      let result: boolean = shortcutManager.isShortcutSupported()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.BundleManager.BundleFramework.Launcher')
@@ -2050,7 +1960,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['AbilityKit.startupManager.isStartupTaskInitialized', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Ability.AppStartup')) {
       let startupTask = paramString(params, 'startupTask', '')
-      let result = startupManager.isStartupTaskInitialized(startupTask)
+      let result: boolean = startupManager.isStartupTaskInitialized(startupTask)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Ability.AppStartup')
@@ -2070,15 +1980,6 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
     }
     throw new Error('unsupported capability: SystemCapability.Ability.AppStartup')
   }],
-  ['AbilityKit.uriPermissionManager.revokeUriPermission', async (params: Map<string, string>): Promise<string> => {
-    if (canIUse('SystemCapability.Ability.AbilityRuntime.Core')) {
-      let uri = paramString(params, 'uri', '')
-      let targetBundleName = paramString(params, 'targetBundleName', '')
-      await uriPermissionManager.revokeUriPermission(uri, targetBundleName)
-      return 'ok'
-    }
-    throw new Error('unsupported capability: SystemCapability.Ability.AbilityRuntime.Core')
-  }],
   ['AbilityKit.wantAgent.setWantAgentMultithreading', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Ability.AbilityRuntime.Core')) {
       let isMultithreadingSupported = paramBoolean(params, 'isMultithreadingSupported', false)
@@ -2089,63 +1990,63 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   }],
   ['AccessibilityKit.accessibility.getSeniorModeStateForSelf', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.BarrierFree.Accessibility.Core')) {
-      let result = await accessibility.getSeniorModeStateForSelf()
+      let result: boolean = await accessibility.getSeniorModeStateForSelf()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.BarrierFree.Accessibility.Core')
   }],
   ['AccessibilityKit.accessibility.getTouchModeSync', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.BarrierFree.Accessibility.Core')) {
-      let result = accessibility.getTouchModeSync()
+      let result: string = accessibility.getTouchModeSync()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.BarrierFree.Accessibility.Core')
   }],
   ['AccessibilityKit.accessibility.isAnimationReduceEnabled', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.BarrierFree.Accessibility.Core')) {
-      let result = await accessibility.isAnimationReduceEnabled()
+      let result: boolean = await accessibility.isAnimationReduceEnabled()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.BarrierFree.Accessibility.Core')
   }],
   ['AccessibilityKit.accessibility.isAnimationReduceEnabledSync', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.BarrierFree.Accessibility.Core')) {
-      let result = accessibility.isAnimationReduceEnabledSync()
+      let result: boolean = accessibility.isAnimationReduceEnabledSync()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.BarrierFree.Accessibility.Core')
   }],
   ['AccessibilityKit.accessibility.isAudioMonoEnabled', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.BarrierFree.Accessibility.Core')) {
-      let result = await accessibility.isAudioMonoEnabled()
+      let result: boolean = await accessibility.isAudioMonoEnabled()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.BarrierFree.Accessibility.Core')
   }],
   ['AccessibilityKit.accessibility.isAudioMonoEnabledSync', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.BarrierFree.Accessibility.Core')) {
-      let result = accessibility.isAudioMonoEnabledSync()
+      let result: boolean = accessibility.isAudioMonoEnabledSync()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.BarrierFree.Accessibility.Core')
   }],
   ['AccessibilityKit.accessibility.isFlashReminderEnabled', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.BarrierFree.Accessibility.Core')) {
-      let result = await accessibility.isFlashReminderEnabled()
+      let result: boolean = await accessibility.isFlashReminderEnabled()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.BarrierFree.Accessibility.Core')
   }],
   ['AccessibilityKit.accessibility.isFlashReminderEnabledSync', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.BarrierFree.Accessibility.Core')) {
-      let result = accessibility.isFlashReminderEnabledSync()
+      let result: boolean = accessibility.isFlashReminderEnabledSync()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.BarrierFree.Accessibility.Core')
   }],
   ['AccessibilityKit.accessibility.isOpenAccessibilitySync', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.BarrierFree.Accessibility.Core')) {
-      let result = accessibility.isOpenAccessibilitySync()
+      let result: boolean = accessibility.isOpenAccessibilitySync()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.BarrierFree.Accessibility.Core')
@@ -2153,7 +2054,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['AccessibilityKit.accessibility.isOpenTouchGuideSync', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.BarrierFree.Accessibility.Core')) {
       if (canIUse('SystemCapability.BarrierFree.Accessibility.Vision')) {
-        let result = accessibility.isOpenTouchGuideSync()
+        let result: boolean = accessibility.isOpenTouchGuideSync()
         return result.toString()
       }
       throw new Error('unsupported capability: SystemCapability.BarrierFree.Accessibility.Vision')
@@ -2163,7 +2064,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['AccessibilityKit.accessibility.isScreenReaderOpenSync', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.BarrierFree.Accessibility.Core')) {
       if (canIUse('SystemCapability.BarrierFree.Accessibility.Vision')) {
-        let result = accessibility.isScreenReaderOpenSync()
+        let result: boolean = accessibility.isScreenReaderOpenSync()
         return result.toString()
       }
       throw new Error('unsupported capability: SystemCapability.BarrierFree.Accessibility.Vision')
@@ -2172,7 +2073,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   }],
   ['AccessibilityKit.accessibility.isSeniorModeEnabled', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.BarrierFree.Accessibility.Core')) {
-      let result = await accessibility.isSeniorModeEnabled()
+      let result: boolean = await accessibility.isSeniorModeEnabled()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.BarrierFree.Accessibility.Core')
@@ -2194,14 +2095,14 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   }],
   ['ArkData.distributedDataObject.genSessionId', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.DistributedDataManager.DataObject.DistributedObject')) {
-      let result = distributedDataObject.genSessionId()
+      let result: string = distributedDataObject.genSessionId()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.DistributedDataManager.DataObject.DistributedObject')
   }],
   ['ArkData.relationalStore.isVectorSupported', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.DistributedDataManager.RelationalStore.Core')) {
-      let result = relationalStore.isVectorSupported()
+      let result: boolean = relationalStore.isVectorSupported()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.DistributedDataManager.RelationalStore.Core')
@@ -2210,7 +2111,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
     if (canIUse('SystemCapability.DistributedDataManager.UDMF.Core')) {
       let filenameExtension = paramString(params, 'filenameExtension', '')
       let belongsTo = paramString(params, 'belongsTo', '')
-      let result = uniformTypeDescriptor.getUniformDataTypeByFilenameExtension(filenameExtension, belongsTo)
+      let result: string = uniformTypeDescriptor.getUniformDataTypeByFilenameExtension(filenameExtension, belongsTo)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.DistributedDataManager.UDMF.Core')
@@ -2219,7 +2120,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
     if (canIUse('SystemCapability.DistributedDataManager.UDMF.Core')) {
       let mimeType = paramString(params, 'mimeType', '')
       let belongsTo = paramString(params, 'belongsTo', '')
-      let result = uniformTypeDescriptor.getUniformDataTypeByMIMEType(mimeType, belongsTo)
+      let result: string = uniformTypeDescriptor.getUniformDataTypeByMIMEType(mimeType, belongsTo)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.DistributedDataManager.UDMF.Core')
@@ -2227,7 +2128,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['ArkTS.buffer.isEncoding', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Utils.Lang')) {
       let encoding = paramString(params, 'encoding', '')
-      let result = buffer.isEncoding(encoding)
+      let result: boolean = buffer.isEncoding(encoding)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Utils.Lang')
@@ -2235,7 +2136,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['ArkTS.fastbuffer.isEncoding', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Utils.Lang')) {
       let encoding = paramString(params, 'encoding', '')
-      let result = fastbuffer.isEncoding(encoding)
+      let result: boolean = fastbuffer.isEncoding(encoding)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Utils.Lang')
@@ -2257,35 +2158,35 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   }],
   ['ArkTS.process.cwd', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Utils.Lang')) {
-      let result = process.cwd()
+      let result: string = process.cwd()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Utils.Lang')
   }],
   ['ArkTS.process.getPastCpuTime', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Utils.Lang')) {
-      let result = process.getPastCpuTime()
+      let result: number = process.getPastCpuTime()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Utils.Lang')
   }],
   ['ArkTS.process.getStartRealtime', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Utils.Lang')) {
-      let result = process.getStartRealtime()
+      let result: number = process.getStartRealtime()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Utils.Lang')
   }],
   ['ArkTS.process.is64Bit', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Utils.Lang')) {
-      let result = process.is64Bit()
+      let result: boolean = process.is64Bit()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Utils.Lang')
   }],
   ['ArkTS.process.isIsolatedProcess', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Utils.Lang')) {
-      let result = process.isIsolatedProcess()
+      let result: boolean = process.isIsolatedProcess()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Utils.Lang')
@@ -2293,14 +2194,14 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['ArkTS.process.off', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Utils.Lang')) {
       let type = paramString(params, 'type', '')
-      let result = process.off(type)
+      let result: boolean = process.off(type)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Utils.Lang')
   }],
   ['ArkTS.process.uptime', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Utils.Lang')) {
-      let result = process.uptime()
+      let result: number = process.uptime()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Utils.Lang')
@@ -2316,7 +2217,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['ArkTS.util.errnoToString', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Utils.Lang')) {
       let errno = paramFloat(params, 'errno', 0)
-      let result = util.errnoToString(errno)
+      let result: string = util.errnoToString(errno)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Utils.Lang')
@@ -2324,21 +2225,21 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['ArkTS.util.generateRandomUUID', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Utils.Lang')) {
       let entropyCache = paramBoolean(params, 'entropyCache', false)
-      let result = util.generateRandomUUID(entropyCache)
+      let result: string = util.generateRandomUUID(entropyCache)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Utils.Lang')
   }],
   ['ArkTS.util.getMainThreadStackTrace', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Utils.Lang')) {
-      let result = util.getMainThreadStackTrace()
+      let result: string = util.getMainThreadStackTrace()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Utils.Lang')
   }],
   ['ArkUI.PiPWindow.isPiPEnabled', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Window.SessionManager')) {
-      let result = PiPWindow.isPiPEnabled()
+      let result: boolean = PiPWindow.isPiPEnabled()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Window.SessionManager')
@@ -2346,7 +2247,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['ArkUI.display.hasPrivateWindow', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.WindowManager.WindowManager.Core')) {
       let displayId = paramInt(params, 'displayId', 0)
-      let result = display.hasPrivateWindow(displayId)
+      let result: boolean = display.hasPrivateWindow(displayId)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.WindowManager.WindowManager.Core')
@@ -2354,7 +2255,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['ArkUI.display.isCaptured', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.WindowManager.WindowManager.Core')) {
       if (canIUse('SystemCapability.Window.SessionManager')) {
-        let result = display.isCaptured()
+        let result: boolean = display.isCaptured()
         return result.toString()
       }
       throw new Error('unsupported capability: SystemCapability.Window.SessionManager')
@@ -2364,7 +2265,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['ArkUI.display.isFoldable', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.WindowManager.WindowManager.Core')) {
       if (canIUse('SystemCapability.Window.SessionManager')) {
-        let result = display.isFoldable()
+        let result: boolean = display.isFoldable()
         return result.toString()
       }
       throw new Error('unsupported capability: SystemCapability.Window.SessionManager')
@@ -2396,14 +2297,14 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   }],
   ['ArkUI.floatView.isFloatViewEnabled', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Window.SessionManager')) {
-      let result = floatView.isFloatViewEnabled()
+      let result: boolean = floatView.isFloatViewEnabled()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Window.SessionManager')
   }],
   ['ArkUI.floatingBall.isFloatingBallEnabled', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Window.SessionManager')) {
-      let result = floatingBall.isFloatingBallEnabled()
+      let result: boolean = floatingBall.isFloatingBallEnabled()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Window.SessionManager')
@@ -2434,7 +2335,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   }],
   ['ArkUI.screen.isScreenRotationLocked', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.WindowManager.WindowManager.Core')) {
-      let result = await screen.isScreenRotationLocked()
+      let result: boolean = await screen.isScreenRotationLocked()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.WindowManager.WindowManager.Core')
@@ -2447,11 +2348,18 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
     }
     throw new Error('unsupported capability: SystemCapability.WindowManager.WindowManager.Core')
   }],
+  ['ArkUI.uiMaterial.isImmersiveMaterialSupported', async (params: Map<string, string>): Promise<string> => {
+    if (canIUse('SystemCapability.ArkUI.ArkUI.Full')) {
+      let result: boolean = uiMaterial.isImmersiveMaterialSupported()
+      return result.toString()
+    }
+    throw new Error('unsupported capability: SystemCapability.ArkUI.ArkUI.Full')
+  }],
   ['ArkUI.window.getGlobalWindowMode', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.WindowManager.WindowManager.Core')) {
       if (canIUse('SystemCapability.Window.SessionManager')) {
         let displayId = paramInt(params, 'displayId', 0)
-        let result = await window.getGlobalWindowMode(displayId)
+        let result: number = await window.getGlobalWindowMode(displayId)
         return result.toString()
       }
       throw new Error('unsupported capability: SystemCapability.Window.SessionManager')
@@ -2462,7 +2370,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
     if (canIUse('SystemCapability.WindowManager.WindowManager.Core')) {
       if (canIUse('SystemCapability.Window.SessionManager')) {
         let windowId = paramInt(params, 'windowId', 0)
-        let result = await window.getTopNavDestinationName(windowId)
+        let result: string = await window.getTopNavDestinationName(windowId)
         return result.toString()
       }
       throw new Error('unsupported capability: SystemCapability.Window.SessionManager')
@@ -2548,7 +2456,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
     if (canIUse('SystemCapability.ResourceSchedule.BackgroundTaskManager.ContinuousTask')) {
       if (canIUse('SystemCapability.ResourceSchedule.BackgroundTaskManager.TransientTask')) {
         let requestId = paramInt(params, 'requestId', 0)
-        let result = await backgroundTaskManager.getRemainingDelayTime(requestId)
+        let result: number = await backgroundTaskManager.getRemainingDelayTime(requestId)
         return result.toString()
       }
       throw new Error('unsupported capability: SystemCapability.ResourceSchedule.BackgroundTaskManager.TransientTask')
@@ -2588,18 +2496,10 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
     }
     throw new Error('unsupported capability: SystemCapability.Notification.ReminderAgent')
   }],
-  ['BackgroundTasksKit.reminderAgentManager.deleteExcludeDates', async (params: Map<string, string>): Promise<string> => {
-    if (canIUse('SystemCapability.Notification.ReminderAgent')) {
-      let reminderId = paramInt(params, 'reminderId', 0)
-      await reminderAgentManager.deleteExcludeDates(reminderId)
-      return 'ok'
-    }
-    throw new Error('unsupported capability: SystemCapability.Notification.ReminderAgent')
-  }],
   ['BackgroundTasksKit.workScheduler.isLastWorkTimeOut', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.ResourceSchedule.WorkScheduler')) {
       let workId = paramInt(params, 'workId', 0)
-      let result = await workScheduler.isLastWorkTimeOut(workId)
+      let result: boolean = await workScheduler.isLastWorkTimeOut(workId)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.ResourceSchedule.WorkScheduler')
@@ -2614,7 +2514,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['BasicServicesKit.batteryInfo.getBatteryConfig', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.PowerManager.BatteryManager.Core')) {
       let sceneName = paramString(params, 'sceneName', '')
-      let result = batteryInfo.getBatteryConfig(sceneName)
+      let result: string = batteryInfo.getBatteryConfig(sceneName)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.PowerManager.BatteryManager.Core')
@@ -2622,7 +2522,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['BasicServicesKit.batteryInfo.isBatteryConfigSupported', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.PowerManager.BatteryManager.Core')) {
       let sceneName = paramString(params, 'sceneName', '')
-      let result = batteryInfo.isBatteryConfigSupported(sceneName)
+      let result: boolean = batteryInfo.isBatteryConfigSupported(sceneName)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.PowerManager.BatteryManager.Core')
@@ -2631,7 +2531,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
     if (canIUse('SystemCapability.PowerManager.BatteryManager.Core')) {
       let sceneName = paramString(params, 'sceneName', '')
       let sceneValue = paramString(params, 'sceneValue', '')
-      let result = batteryInfo.setBatteryConfig(sceneName, sceneValue)
+      let result: number = batteryInfo.setBatteryConfig(sceneName, sceneValue)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.PowerManager.BatteryManager.Core')
@@ -2639,7 +2539,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['BasicServicesKit.batteryStats.getAppPowerPercent', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.PowerManager.BatteryStatistics')) {
       let uid = paramInt(params, 'uid', 0)
-      let result = batteryStats.getAppPowerPercent(uid)
+      let result: number = batteryStats.getAppPowerPercent(uid)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.PowerManager.BatteryStatistics')
@@ -2647,7 +2547,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['BasicServicesKit.batteryStats.getAppPowerValue', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.PowerManager.BatteryStatistics')) {
       let uid = paramInt(params, 'uid', 0)
-      let result = batteryStats.getAppPowerValue(uid)
+      let result: number = batteryStats.getAppPowerValue(uid)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.PowerManager.BatteryStatistics')
@@ -2717,14 +2617,14 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['BasicServicesKit.configPolicy.getOneCfgFile', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Customization.ConfigPolicy')) {
       let relPath = paramString(params, 'relPath', '')
-      let result = await configPolicy.getOneCfgFile(relPath)
+      let result: string = await configPolicy.getOneCfgFile(relPath)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Customization.ConfigPolicy')
   }],
   ['BasicServicesKit.customConfig.getChannelId', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Customization.CustomConfig')) {
-      let result = customConfig.getChannelId()
+      let result: string = customConfig.getChannelId()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Customization.CustomConfig')
@@ -2747,21 +2647,21 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   }],
   ['BasicServicesKit.osAccount.isDomainAccountSupported', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Account.OsAccount')) {
-      let result = await osAccount.isDomainAccountSupported()
+      let result: boolean = await osAccount.isDomainAccountSupported()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Account.OsAccount')
   }],
   ['BasicServicesKit.power.isActive', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.PowerManager.PowerManager.Core')) {
-      let result = power.isActive()
+      let result: boolean = power.isActive()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.PowerManager.PowerManager.Core')
   }],
   ['BasicServicesKit.power.isStandby', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.PowerManager.PowerManager.Core')) {
-      let result = power.isStandby()
+      let result: boolean = power.isStandby()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.PowerManager.PowerManager.Core')
@@ -2769,28 +2669,28 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['BasicServicesKit.screenLock.isDeviceLocked', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.MiscServices.ScreenLock')) {
       let userId = paramInt(params, 'userId', 0)
-      let result = screenLock.isDeviceLocked(userId)
+      let result: boolean = screenLock.isDeviceLocked(userId)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.MiscServices.ScreenLock')
   }],
   ['BasicServicesKit.screenLock.isLocked', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.MiscServices.ScreenLock')) {
-      let result = screenLock.isLocked()
+      let result: boolean = screenLock.isLocked()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.MiscServices.ScreenLock')
   }],
   ['BasicServicesKit.screenLock.unlock', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.MiscServices.ScreenLock')) {
-      let result = await screenLock.unlock()
+      let result: boolean = await screenLock.unlock()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.MiscServices.ScreenLock')
   }],
   ['BasicServicesKit.selectionManager.getSelectionContent', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.SelectionInput.Selection')) {
-      let result = await selectionManager.getSelectionContent()
+      let result: string = await selectionManager.getSelectionContent()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.SelectionInput.Selection')
@@ -2823,7 +2723,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['BasicServicesKit.serialManager.hasSerialRight', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.USB.USBManager.Serial')) {
       let portId = paramInt(params, 'portId', 0)
-      let result = serialManager.hasSerialRight(portId)
+      let result: boolean = serialManager.hasSerialRight(portId)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.USB.USBManager.Serial')
@@ -2839,35 +2739,35 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['BasicServicesKit.serialManager.requestSerialRight', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.USB.USBManager.Serial')) {
       let portId = paramInt(params, 'portId', 0)
-      let result = await serialManager.requestSerialRight(portId)
+      let result: boolean = await serialManager.requestSerialRight(portId)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.USB.USBManager.Serial')
   }],
   ['BasicServicesKit.settings.isDoubleClickAppForSelf', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Applications.Settings.Core')) {
-      let result = await settings.isDoubleClickAppForSelf()
+      let result: boolean = await settings.isDoubleClickAppForSelf()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Applications.Settings.Core')
   }],
   ['BasicServicesKit.systemCapability.querySystemCapabilities', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Developtools.Syscap')) {
-      let result = await systemCapability.querySystemCapabilities()
+      let result: string = await systemCapability.querySystemCapabilities()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Developtools.Syscap')
   }],
   ['BasicServicesKit.systemDateTime.getAutoTimeStatus', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.MiscServices.Time')) {
-      let result = systemDateTime.getAutoTimeStatus()
+      let result: boolean = systemDateTime.getAutoTimeStatus()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.MiscServices.Time')
   }],
   ['BasicServicesKit.systemDateTime.getNtpTime', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.MiscServices.Time')) {
-      let result = systemDateTime.getNtpTime()
+      let result: number = systemDateTime.getNtpTime()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.MiscServices.Time')
@@ -2875,21 +2775,21 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['BasicServicesKit.systemDateTime.getTime', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.MiscServices.Time')) {
       let isNanoseconds = paramBoolean(params, 'isNanoseconds', false)
-      let result = systemDateTime.getTime(isNanoseconds)
+      let result: number = systemDateTime.getTime(isNanoseconds)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.MiscServices.Time')
   }],
   ['BasicServicesKit.systemDateTime.getTimezone', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.MiscServices.Time')) {
-      let result = await systemDateTime.getTimezone()
+      let result: string = await systemDateTime.getTimezone()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.MiscServices.Time')
   }],
   ['BasicServicesKit.systemDateTime.getTimezoneSync', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.MiscServices.Time')) {
-      let result = systemDateTime.getTimezoneSync()
+      let result: string = systemDateTime.getTimezoneSync()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.MiscServices.Time')
@@ -2905,7 +2805,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
     if (canIUse('SystemCapability.Startup.SystemInfo')) {
       let key = paramString(params, 'key', '')
       let def = paramString(params, 'def', '')
-      let result = systemParameterEnhance.getSync(key, def)
+      let result: string = systemParameterEnhance.getSync(key, def)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Startup.SystemInfo')
@@ -2919,14 +2819,10 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
     }
     throw new Error('unsupported capability: SystemCapability.Startup.SystemInfo')
   }],
-  // No systemTimer rows: startTimer, stopTimer and destroyTimer take a timer id that only createTimer hands
-  // out, together with what to do when it fires -- a callback no program can pass, so createTimer has no row
-  // either. With rows, find_sdk_function offered them for "egg timer" and a widget started timer "1", which
-  // does nothing. A timer belongs in the program (ui.Ticker).
   ['BasicServicesKit.usbManager.hasRight', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.USB.USBManager')) {
       let deviceName = paramString(params, 'deviceName', '')
-      let result = usbManager.hasRight(deviceName)
+      let result: boolean = usbManager.hasRight(deviceName)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.USB.USBManager')
@@ -2934,7 +2830,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['BasicServicesKit.usbManager.removeRight', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.USB.USBManager')) {
       let deviceName = paramString(params, 'deviceName', '')
-      let result = usbManager.removeRight(deviceName)
+      let result: boolean = usbManager.removeRight(deviceName)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.USB.USBManager')
@@ -2942,21 +2838,21 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['BasicServicesKit.usbManager.requestRight', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.USB.USBManager')) {
       let deviceName = paramString(params, 'deviceName', '')
-      let result = await usbManager.requestRight(deviceName)
+      let result: boolean = await usbManager.requestRight(deviceName)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.USB.USBManager')
   }],
   ['BasicServicesKit.wallpaper.getMinHeightSync', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.MiscServices.Wallpaper')) {
-      let result = wallpaper.getMinHeightSync()
+      let result: number = wallpaper.getMinHeightSync()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.MiscServices.Wallpaper')
   }],
   ['BasicServicesKit.wallpaper.getMinWidthSync', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.MiscServices.Wallpaper')) {
-      let result = wallpaper.getMinWidthSync()
+      let result: number = wallpaper.getMinWidthSync()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.MiscServices.Wallpaper')
@@ -2964,7 +2860,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['BasicServicesKit.zlib.getOriginalSize', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.BundleManager.Zlib')) {
       let compressedFile = paramString(params, 'compressedFile', '')
-      let result = await zlib.getOriginalSize(compressedFile)
+      let result: number = await zlib.getOriginalSize(compressedFile)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.BundleManager.Zlib')
@@ -2972,21 +2868,28 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['ConnectivityKit.access.convertUuid', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Communication.Bluetooth.Core')) {
       let uuid = paramString(params, 'uuid', '')
-      let result = access.convertUuid(uuid)
+      let result: string = access.convertUuid(uuid)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Communication.Bluetooth.Core')
   }],
   ['ConnectivityKit.access.isBluetoothSupported', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Communication.Bluetooth.Core')) {
-      let result = access.isBluetoothSupported()
+      let result: boolean = access.isBluetoothSupported()
+      return result.toString()
+    }
+    throw new Error('unsupported capability: SystemCapability.Communication.Bluetooth.Core')
+  }],
+  ['ConnectivityKit.bas.isBasSupported', async (params: Map<string, string>): Promise<string> => {
+    if (canIUse('SystemCapability.Communication.Bluetooth.Core')) {
+      let result: boolean = bas.isBasSupported()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Communication.Bluetooth.Core')
   }],
   ['ConnectivityKit.connection.getCarKeyDfxData', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Communication.Bluetooth.Core')) {
-      let result = bluetoothConnection.getCarKeyDfxData()
+      let result: string = bluetoothConnection.getCarKeyDfxData()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Communication.Bluetooth.Core')
@@ -2994,28 +2897,42 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['ConnectivityKit.connection.getLastConnectionTime', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Communication.Bluetooth.Core')) {
       let deviceId = paramString(params, 'deviceId', '')
-      let result = await bluetoothConnection.getLastConnectionTime(deviceId)
+      let result: number = await bluetoothConnection.getLastConnectionTime(deviceId)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Communication.Bluetooth.Core')
   }],
+  ['ConnectivityKit.manager.isNearLinkSupported', async (params: Map<string, string>): Promise<string> => {
+    if (canIUse('SystemCapability.Communication.NearLink.Base')) {
+      let result: boolean = manager.isNearLinkSupported()
+      return result.toString()
+    }
+    throw new Error('unsupported capability: SystemCapability.Communication.NearLink.Base')
+  }],
   ['ConnectivityKit.nfcController.isNfcOpen', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Communication.NFC.Core')) {
-      let result = nfcController.isNfcOpen()
+      let result: boolean = nfcController.isNfcOpen()
+      return result.toString()
+    }
+    throw new Error('unsupported capability: SystemCapability.Communication.NFC.Core')
+  }],
+  ['ConnectivityKit.nfcController.isNfcSupported', async (params: Map<string, string>): Promise<string> => {
+    if (canIUse('SystemCapability.Communication.NFC.Core')) {
+      let result: boolean = nfcController.isNfcSupported()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Communication.NFC.Core')
   }],
   ['ConnectivityKit.partnerAgent.isPartnerAgentSupported', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Communication.FusionConnectivity.Core')) {
-      let result = partnerAgent.isPartnerAgentSupported()
+      let result: boolean = partnerAgent.isPartnerAgentSupported()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Communication.FusionConnectivity.Core')
   }],
   ['ConnectivityKit.ranging.isRangingSupported', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Communication.FusionConnectivity.Core')) {
-      let result = ranging.isRangingSupported()
+      let result: boolean = ranging.isRangingSupported()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Communication.FusionConnectivity.Core')
@@ -3076,15 +2993,6 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
     }
     throw new Error('unsupported capability: SystemCapability.Communication.Bluetooth.Core')
   }],
-  ['ConnectivityKit.wifiManager.allowAutoConnect', async (params: Map<string, string>): Promise<string> => {
-    if (canIUse('SystemCapability.Communication.WiFi.STA')) {
-      let netId = paramInt(params, 'netId', 0)
-      let isAllowed = paramBoolean(params, 'isAllowed', false)
-      wifiManager.allowAutoConnect(netId, isAllowed)
-      return 'ok'
-    }
-    throw new Error('unsupported capability: SystemCapability.Communication.WiFi.STA')
-  }],
   ['ConnectivityKit.wifiManager.connectToCandidateConfig', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Communication.WiFi.STA')) {
       let networkId = paramInt(params, 'networkId', 0)
@@ -3101,74 +3009,13 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
     }
     throw new Error('unsupported capability: SystemCapability.Communication.WiFi.STA')
   }],
-  ['ConnectivityKit.wifiManager.deletePersistentGroup', async (params: Map<string, string>): Promise<string> => {
-    if (canIUse('SystemCapability.Communication.WiFi.STA')) {
-      if (canIUse('SystemCapability.Communication.WiFi.P2P')) {
-        let netId = paramInt(params, 'netId', 0)
-        wifiManager.deletePersistentGroup(netId)
-        return 'ok'
-      }
-      throw new Error('unsupported capability: SystemCapability.Communication.WiFi.P2P')
-    }
-    throw new Error('unsupported capability: SystemCapability.Communication.WiFi.STA')
-  }],
-  ['ConnectivityKit.wifiManager.disableNetwork', async (params: Map<string, string>): Promise<string> => {
-    if (canIUse('SystemCapability.Communication.WiFi.STA')) {
-      let netId = paramInt(params, 'netId', 0)
-      wifiManager.disableNetwork(netId)
-      return 'ok'
-    }
-    throw new Error('unsupported capability: SystemCapability.Communication.WiFi.STA')
-  }],
-  ['ConnectivityKit.wifiManager.disableWifi', async (params: Map<string, string>): Promise<string> => {
-    if (canIUse('SystemCapability.Communication.WiFi.STA')) {
-      wifiManager.disableWifi()
-      return 'ok'
-    }
-    throw new Error('unsupported capability: SystemCapability.Communication.WiFi.STA')
-  }],
-  ['ConnectivityKit.wifiManager.disconnect', async (params: Map<string, string>): Promise<string> => {
-    if (canIUse('SystemCapability.Communication.WiFi.STA')) {
-      wifiManager.disconnect()
-      return 'ok'
-    }
-    throw new Error('unsupported capability: SystemCapability.Communication.WiFi.STA')
-  }],
-  ['ConnectivityKit.wifiManager.enableSemiWifi', async (params: Map<string, string>): Promise<string> => {
-    if (canIUse('SystemCapability.Communication.WiFi.STA')) {
-      wifiManager.enableSemiWifi()
-      return 'ok'
-    }
-    throw new Error('unsupported capability: SystemCapability.Communication.WiFi.STA')
-  }],
-  ['ConnectivityKit.wifiManager.enableWifi', async (params: Map<string, string>): Promise<string> => {
-    if (canIUse('SystemCapability.Communication.WiFi.STA')) {
-      wifiManager.enableWifi()
-      return 'ok'
-    }
-    throw new Error('unsupported capability: SystemCapability.Communication.WiFi.STA')
-  }],
-  ['ConnectivityKit.wifiManager.factoryReset', async (params: Map<string, string>): Promise<string> => {
-    if (canIUse('SystemCapability.Communication.WiFi.STA')) {
-      wifiManager.factoryReset()
-      return 'ok'
-    }
-    throw new Error('unsupported capability: SystemCapability.Communication.WiFi.STA')
-  }],
   ['ConnectivityKit.wifiManager.getCountryCode', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Communication.WiFi.STA')) {
       if (canIUse('SystemCapability.Communication.WiFi.Core')) {
-        let result = wifiManager.getCountryCode()
+        let result: string = wifiManager.getCountryCode()
         return result.toString()
       }
       throw new Error('unsupported capability: SystemCapability.Communication.WiFi.Core')
-    }
-    throw new Error('unsupported capability: SystemCapability.Communication.WiFi.STA')
-  }],
-  ['ConnectivityKit.wifiManager.getScanAlwaysAllowed', async (params: Map<string, string>): Promise<string> => {
-    if (canIUse('SystemCapability.Communication.WiFi.STA')) {
-      let result = wifiManager.getScanAlwaysAllowed()
-      return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Communication.WiFi.STA')
   }],
@@ -3176,7 +3023,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
     if (canIUse('SystemCapability.Communication.WiFi.STA')) {
       let rssi = paramInt(params, 'rssi', 0)
       let band = paramInt(params, 'band', 0)
-      let result = wifiManager.getSignalLevel(rssi, band)
+      let result: number = wifiManager.getSignalLevel(rssi, band)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Communication.WiFi.STA')
@@ -3184,7 +3031,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['ConnectivityKit.wifiManager.getSupportedFeatures', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Communication.WiFi.STA')) {
       if (canIUse('SystemCapability.Communication.WiFi.Core')) {
-        let result = wifiManager.getSupportedFeatures()
+        let result: number = wifiManager.getSupportedFeatures()
         return result.toString()
       }
       throw new Error('unsupported capability: SystemCapability.Communication.WiFi.Core')
@@ -3193,7 +3040,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   }],
   ['ConnectivityKit.wifiManager.isConnected', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Communication.WiFi.STA')) {
-      let result = wifiManager.isConnected()
+      let result: boolean = wifiManager.isConnected()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Communication.WiFi.STA')
@@ -3202,7 +3049,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
     if (canIUse('SystemCapability.Communication.WiFi.STA')) {
       if (canIUse('SystemCapability.Communication.WiFi.Core')) {
         let featureId = paramInt(params, 'featureId', 0)
-        let result = wifiManager.isFeatureSupported(featureId)
+        let result: boolean = wifiManager.isFeatureSupported(featureId)
         return result.toString()
       }
       throw new Error('unsupported capability: SystemCapability.Communication.WiFi.Core')
@@ -3212,17 +3059,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['ConnectivityKit.wifiManager.isHotspotActive', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Communication.WiFi.STA')) {
       if (canIUse('SystemCapability.Communication.WiFi.AP.Core')) {
-        let result = wifiManager.isHotspotActive()
-        return result.toString()
-      }
-      throw new Error('unsupported capability: SystemCapability.Communication.WiFi.AP.Core')
-    }
-    throw new Error('unsupported capability: SystemCapability.Communication.WiFi.STA')
-  }],
-  ['ConnectivityKit.wifiManager.isHotspotDualBandSupported', async (params: Map<string, string>): Promise<string> => {
-    if (canIUse('SystemCapability.Communication.WiFi.STA')) {
-      if (canIUse('SystemCapability.Communication.WiFi.AP.Core')) {
-        let result = wifiManager.isHotspotDualBandSupported()
+        let result: boolean = wifiManager.isHotspotActive()
         return result.toString()
       }
       throw new Error('unsupported capability: SystemCapability.Communication.WiFi.AP.Core')
@@ -3231,31 +3068,14 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   }],
   ['ConnectivityKit.wifiManager.isMeteredHotspot', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Communication.WiFi.STA')) {
-      let result = wifiManager.isMeteredHotspot()
-      return result.toString()
-    }
-    throw new Error('unsupported capability: SystemCapability.Communication.WiFi.STA')
-  }],
-  ['ConnectivityKit.wifiManager.isOpenSoftApAllowed', async (params: Map<string, string>): Promise<string> => {
-    if (canIUse('SystemCapability.Communication.WiFi.STA')) {
-      if (canIUse('SystemCapability.Communication.WiFi.AP.Core')) {
-        let result = wifiManager.isOpenSoftApAllowed()
-        return result.toString()
-      }
-      throw new Error('unsupported capability: SystemCapability.Communication.WiFi.AP.Core')
-    }
-    throw new Error('unsupported capability: SystemCapability.Communication.WiFi.STA')
-  }],
-  ['ConnectivityKit.wifiManager.isRandomMacDisabled', async (params: Map<string, string>): Promise<string> => {
-    if (canIUse('SystemCapability.Communication.WiFi.STA')) {
-      let result = wifiManager.isRandomMacDisabled()
+      let result: boolean = wifiManager.isMeteredHotspot()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Communication.WiFi.STA')
   }],
   ['ConnectivityKit.wifiManager.isWifiActive', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Communication.WiFi.STA')) {
-      let result = wifiManager.isWifiActive()
+      let result: boolean = wifiManager.isWifiActive()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Communication.WiFi.STA')
@@ -3263,7 +3083,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['ConnectivityKit.wifiManager.isWlanSupported', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Communication.WiFi.STA')) {
       if (canIUse('SystemCapability.Communication.WiFi.Core')) {
-        let result = wifiManager.isWlanSupported()
+        let result: boolean = wifiManager.isWlanSupported()
         return result.toString()
       }
       throw new Error('unsupported capability: SystemCapability.Communication.WiFi.Core')
@@ -3280,39 +3100,10 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
     }
     throw new Error('unsupported capability: SystemCapability.Communication.WiFi.STA')
   }],
-  ['ConnectivityKit.wifiManager.reassociate', async (params: Map<string, string>): Promise<string> => {
-    if (canIUse('SystemCapability.Communication.WiFi.STA')) {
-      wifiManager.reassociate()
-      return 'ok'
-    }
-    throw new Error('unsupported capability: SystemCapability.Communication.WiFi.STA')
-  }],
-  ['ConnectivityKit.wifiManager.reconnect', async (params: Map<string, string>): Promise<string> => {
-    if (canIUse('SystemCapability.Communication.WiFi.STA')) {
-      wifiManager.reconnect()
-      return 'ok'
-    }
-    throw new Error('unsupported capability: SystemCapability.Communication.WiFi.STA')
-  }],
-  ['ConnectivityKit.wifiManager.removeAllNetwork', async (params: Map<string, string>): Promise<string> => {
-    if (canIUse('SystemCapability.Communication.WiFi.STA')) {
-      wifiManager.removeAllNetwork()
-      return 'ok'
-    }
-    throw new Error('unsupported capability: SystemCapability.Communication.WiFi.STA')
-  }],
   ['ConnectivityKit.wifiManager.removeCandidateConfig', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Communication.WiFi.STA')) {
       let networkId = paramInt(params, 'networkId', 0)
       await wifiManager.removeCandidateConfig(networkId)
-      return 'ok'
-    }
-    throw new Error('unsupported capability: SystemCapability.Communication.WiFi.STA')
-  }],
-  ['ConnectivityKit.wifiManager.removeDevice', async (params: Map<string, string>): Promise<string> => {
-    if (canIUse('SystemCapability.Communication.WiFi.STA')) {
-      let id = paramInt(params, 'id', 0)
-      wifiManager.removeDevice(id)
       return 'ok'
     }
     throw new Error('unsupported capability: SystemCapability.Communication.WiFi.STA')
@@ -3327,25 +3118,6 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
     }
     throw new Error('unsupported capability: SystemCapability.Communication.WiFi.STA')
   }],
-  ['ConnectivityKit.wifiManager.setDeviceName', async (params: Map<string, string>): Promise<string> => {
-    if (canIUse('SystemCapability.Communication.WiFi.STA')) {
-      if (canIUse('SystemCapability.Communication.WiFi.P2P')) {
-        let devName = paramString(params, 'devName', '')
-        wifiManager.setDeviceName(devName)
-        return 'ok'
-      }
-      throw new Error('unsupported capability: SystemCapability.Communication.WiFi.P2P')
-    }
-    throw new Error('unsupported capability: SystemCapability.Communication.WiFi.STA')
-  }],
-  ['ConnectivityKit.wifiManager.setScanAlwaysAllowed', async (params: Map<string, string>): Promise<string> => {
-    if (canIUse('SystemCapability.Communication.WiFi.STA')) {
-      let isScanAlwaysAllowed = paramBoolean(params, 'isScanAlwaysAllowed', false)
-      wifiManager.setScanAlwaysAllowed(isScanAlwaysAllowed)
-      return 'ok'
-    }
-    throw new Error('unsupported capability: SystemCapability.Communication.WiFi.STA')
-  }],
   ['ConnectivityKit.wifiManager.startDiscoverDevices', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Communication.WiFi.STA')) {
       if (canIUse('SystemCapability.Communication.WiFi.P2P')) {
@@ -3356,23 +3128,9 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
     }
     throw new Error('unsupported capability: SystemCapability.Communication.WiFi.STA')
   }],
-  ['ConnectivityKit.wifiManager.startPortalCertification', async (params: Map<string, string>): Promise<string> => {
-    if (canIUse('SystemCapability.Communication.WiFi.STA')) {
-      wifiManager.startPortalCertification()
-      return 'ok'
-    }
-    throw new Error('unsupported capability: SystemCapability.Communication.WiFi.STA')
-  }],
   ['ConnectivityKit.wifiManager.startScan', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Communication.WiFi.STA')) {
       wifiManager.startScan()
-      return 'ok'
-    }
-    throw new Error('unsupported capability: SystemCapability.Communication.WiFi.STA')
-  }],
-  ['ConnectivityKit.wifiManager.startWifiDetection', async (params: Map<string, string>): Promise<string> => {
-    if (canIUse('SystemCapability.Communication.WiFi.STA')) {
-      wifiManager.startWifiDetection()
       return 'ok'
     }
     throw new Error('unsupported capability: SystemCapability.Communication.WiFi.STA')
@@ -3389,14 +3147,14 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   }],
   ['CoreFileKit.Environment.getStorageDataDir', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.FileManagement.File.Environment')) {
-      let result = await Environment.getStorageDataDir()
+      let result: string = await Environment.getStorageDataDir()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.FileManagement.File.Environment')
   }],
   ['CoreFileKit.Environment.getUserDataDir', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.FileManagement.File.Environment')) {
-      let result = await Environment.getUserDataDir()
+      let result: string = await Environment.getUserDataDir()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.FileManagement.File.Environment')
@@ -3421,7 +3179,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['CoreFileKit.fileUri.getUriFromPath', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.FileManagement.AppFileService')) {
       let path = paramString(params, 'path', '')
-      let result = fileUri.getUriFromPath(path)
+      let result: string = fileUri.getUriFromPath(path)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.FileManagement.AppFileService')
@@ -3430,23 +3188,15 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
     if (canIUse('SystemCapability.FileManagement.File.FileIO')) {
       let path = paramString(params, 'path', '')
       let algorithm = paramString(params, 'algorithm', '')
-      let result = await hash.hash(path, algorithm)
+      let result: string = await hash.hash(path, algorithm)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.FileManagement.File.FileIO')
   }],
-  ['CoreFileKit.keyManager.deactivateUserKey', async (params: Map<string, string>): Promise<string> => {
-    if (canIUse('SystemCapability.FileManagement.StorageService.Encryption')) {
-      let userId = paramInt(params, 'userId', 0)
-      keyManager.deactivateUserKey(userId)
-      return 'ok'
-    }
-    throw new Error('unsupported capability: SystemCapability.FileManagement.StorageService.Encryption')
-  }],
   ['CoreFileKit.securityLabel.getSecurityLabel', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.FileManagement.File.FileIO')) {
       let path = paramString(params, 'path', '')
-      let result = await securityLabel.getSecurityLabel(path)
+      let result: string = await securityLabel.getSecurityLabel(path)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.FileManagement.File.FileIO')
@@ -3454,7 +3204,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['CoreFileKit.securityLabel.getSecurityLabelSync', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.FileManagement.File.FileIO')) {
       let path = paramString(params, 'path', '')
-      let result = securityLabel.getSecurityLabelSync(path)
+      let result: string = securityLabel.getSecurityLabelSync(path)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.FileManagement.File.FileIO')
@@ -3462,7 +3212,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['CoreFileKit.statfs.getFreeSize', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.FileManagement.File.FileIO')) {
       let path = paramString(params, 'path', '')
-      let result = await statfs.getFreeSize(path)
+      let result: number = await statfs.getFreeSize(path)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.FileManagement.File.FileIO')
@@ -3470,7 +3220,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['CoreFileKit.statfs.getFreeSizeSync', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.FileManagement.File.FileIO')) {
       let path = paramString(params, 'path', '')
-      let result = statfs.getFreeSizeSync(path)
+      let result: number = statfs.getFreeSizeSync(path)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.FileManagement.File.FileIO')
@@ -3478,7 +3228,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['CoreFileKit.statfs.getTotalSize', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.FileManagement.File.FileIO')) {
       let path = paramString(params, 'path', '')
-      let result = await statfs.getTotalSize(path)
+      let result: number = await statfs.getTotalSize(path)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.FileManagement.File.FileIO')
@@ -3486,28 +3236,28 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['CoreFileKit.statfs.getTotalSizeSync', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.FileManagement.File.FileIO')) {
       let path = paramString(params, 'path', '')
-      let result = statfs.getTotalSizeSync(path)
+      let result: number = statfs.getTotalSizeSync(path)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.FileManagement.File.FileIO')
   }],
   ['CoreFileKit.storageStatistics.getCurrentBundleInodes', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.FileManagement.StorageService.SpatialStatistics')) {
-      let result = await storageStatistics.getCurrentBundleInodes()
+      let result: number = await storageStatistics.getCurrentBundleInodes()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.FileManagement.StorageService.SpatialStatistics')
   }],
   ['CoreFileKit.storageStatistics.getFreeInodes', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.FileManagement.StorageService.SpatialStatistics')) {
-      let result = await storageStatistics.getFreeInodes()
+      let result: number = await storageStatistics.getFreeInodes()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.FileManagement.StorageService.SpatialStatistics')
   }],
   ['CoreFileKit.storageStatistics.getFreeSize', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.FileManagement.StorageService.SpatialStatistics')) {
-      let result = await storageStatistics.getFreeSize()
+      let result: number = await storageStatistics.getFreeSize()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.FileManagement.StorageService.SpatialStatistics')
@@ -3515,42 +3265,42 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['CoreFileKit.storageStatistics.getFreeSizeOfVolume', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.FileManagement.StorageService.SpatialStatistics')) {
       let volumeUuid = paramString(params, 'volumeUuid', '')
-      let result = await storageStatistics.getFreeSizeOfVolume(volumeUuid)
+      let result: number = await storageStatistics.getFreeSizeOfVolume(volumeUuid)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.FileManagement.StorageService.SpatialStatistics')
   }],
   ['CoreFileKit.storageStatistics.getFreeSizeSync', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.FileManagement.StorageService.SpatialStatistics')) {
-      let result = storageStatistics.getFreeSizeSync()
+      let result: number = storageStatistics.getFreeSizeSync()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.FileManagement.StorageService.SpatialStatistics')
   }],
   ['CoreFileKit.storageStatistics.getSystemDataSize', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.FileManagement.StorageService.SpatialStatistics')) {
-      let result = await storageStatistics.getSystemDataSize()
+      let result: number = await storageStatistics.getSystemDataSize()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.FileManagement.StorageService.SpatialStatistics')
   }],
   ['CoreFileKit.storageStatistics.getSystemSize', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.FileManagement.StorageService.SpatialStatistics')) {
-      let result = await storageStatistics.getSystemSize()
+      let result: number = await storageStatistics.getSystemSize()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.FileManagement.StorageService.SpatialStatistics')
   }],
   ['CoreFileKit.storageStatistics.getTotalInodes', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.FileManagement.StorageService.SpatialStatistics')) {
-      let result = await storageStatistics.getTotalInodes()
+      let result: number = await storageStatistics.getTotalInodes()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.FileManagement.StorageService.SpatialStatistics')
   }],
   ['CoreFileKit.storageStatistics.getTotalSize', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.FileManagement.StorageService.SpatialStatistics')) {
-      let result = await storageStatistics.getTotalSize()
+      let result: number = await storageStatistics.getTotalSize()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.FileManagement.StorageService.SpatialStatistics')
@@ -3558,14 +3308,14 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['CoreFileKit.storageStatistics.getTotalSizeOfVolume', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.FileManagement.StorageService.SpatialStatistics')) {
       let volumeUuid = paramString(params, 'volumeUuid', '')
-      let result = await storageStatistics.getTotalSizeOfVolume(volumeUuid)
+      let result: number = await storageStatistics.getTotalSizeOfVolume(volumeUuid)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.FileManagement.StorageService.SpatialStatistics')
   }],
   ['CoreFileKit.storageStatistics.getTotalSizeSync', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.FileManagement.StorageService.SpatialStatistics')) {
-      let result = storageStatistics.getTotalSizeSync()
+      let result: number = storageStatistics.getTotalSizeSync()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.FileManagement.StorageService.SpatialStatistics')
@@ -3579,7 +3329,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   }],
   ['DataProtectionKit.dlpPermission.getDLPSuffix', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Security.DataLossPrevention')) {
-      let result = dlpPermission.getDLPSuffix()
+      let result: string = dlpPermission.getDLPSuffix()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Security.DataLossPrevention')
@@ -3587,21 +3337,21 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['DataProtectionKit.dlpPermission.getOriginalFileName', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Security.DataLossPrevention')) {
       let fileName = paramString(params, 'fileName', '')
-      let result = dlpPermission.getOriginalFileName(fileName)
+      let result: string = dlpPermission.getOriginalFileName(fileName)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Security.DataLossPrevention')
   }],
   ['DataProtectionKit.dlpPermission.getSandboxAppConfig', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Security.DataLossPrevention')) {
-      let result = await dlpPermission.getSandboxAppConfig()
+      let result: string = await dlpPermission.getSandboxAppConfig()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Security.DataLossPrevention')
   }],
   ['DataProtectionKit.dlpPermission.isDLPFeatureProvided', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Security.DataLossPrevention')) {
-      let result = await dlpPermission.isDLPFeatureProvided()
+      let result: boolean = await dlpPermission.isDLPFeatureProvided()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Security.DataLossPrevention')
@@ -3609,14 +3359,14 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['DataProtectionKit.dlpPermission.isDLPFile', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Security.DataLossPrevention')) {
       let fd = paramFloat(params, 'fd', 0)
-      let result = await dlpPermission.isDLPFile(fd)
+      let result: boolean = await dlpPermission.isDLPFile(fd)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Security.DataLossPrevention')
   }],
   ['DataProtectionKit.dlpPermission.isInSandbox', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Security.DataLossPrevention')) {
-      let result = await dlpPermission.isInSandbox()
+      let result: boolean = await dlpPermission.isInSandbox()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Security.DataLossPrevention')
@@ -3631,7 +3381,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   }],
   ['DeviceCertificateKit.certificateManagerDialog.supportsCACertDialog', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Security.CertificateManagerDialog')) {
-      let result = certificateManagerDialog.supportsCACertDialog()
+      let result: boolean = certificateManagerDialog.supportsCACertDialog()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Security.CertificateManagerDialog')
@@ -3706,7 +3456,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['DrmKit.drm.getMediaKeySystemUuid', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Multimedia.Drm.Core')) {
       let name = paramString(params, 'name', '')
-      let result = drm.getMediaKeySystemUuid(name)
+      let result: string = drm.getMediaKeySystemUuid(name)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Multimedia.Drm.Core')
@@ -3714,7 +3464,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['DrmKit.drm.isMediaKeySystemSupported', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Multimedia.Drm.Core')) {
       let name = paramString(params, 'name', '')
-      let result = drm.isMediaKeySystemSupported(name)
+      let result: boolean = drm.isMediaKeySystemSupported(name)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Multimedia.Drm.Core')
@@ -3760,7 +3510,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   }],
   ['FormKit.formProvider.isRequestPublishFormSupported', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Ability.Form')) {
-      let result = await formProvider.isRequestPublishFormSupported()
+      let result: boolean = await formProvider.isRequestPublishFormSupported()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Ability.Form')
@@ -3798,21 +3548,21 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   }],
   ['InputKit.inputDevice.getIntervalSinceLastInput', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.MultimodalInput.Input.InputDevice')) {
-      let result = await inputDevice.getIntervalSinceLastInput()
+      let result: number = await inputDevice.getIntervalSinceLastInput()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.MultimodalInput.Input.InputDevice')
   }],
   ['InputKit.inputDevice.getKeyboardRepeatDelay', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.MultimodalInput.Input.InputDevice')) {
-      let result = await inputDevice.getKeyboardRepeatDelay()
+      let result: number = await inputDevice.getKeyboardRepeatDelay()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.MultimodalInput.Input.InputDevice')
   }],
   ['InputKit.inputDevice.getKeyboardRepeatRate', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.MultimodalInput.Input.InputDevice')) {
-      let result = await inputDevice.getKeyboardRepeatRate()
+      let result: number = await inputDevice.getKeyboardRepeatRate()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.MultimodalInput.Input.InputDevice')
@@ -3835,119 +3585,119 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   }],
   ['InputKit.pointer.getHoverScrollState', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.MultimodalInput.Input.Pointer')) {
-      let result = await pointer.getHoverScrollState()
+      let result: boolean = await pointer.getHoverScrollState()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.MultimodalInput.Input.Pointer')
   }],
   ['InputKit.pointer.getMouseScrollRows', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.MultimodalInput.Input.Pointer')) {
-      let result = await pointer.getMouseScrollRows()
+      let result: number = await pointer.getMouseScrollRows()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.MultimodalInput.Input.Pointer')
   }],
   ['InputKit.pointer.getPointerColor', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.MultimodalInput.Input.Pointer')) {
-      let result = await pointer.getPointerColor()
+      let result: number = await pointer.getPointerColor()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.MultimodalInput.Input.Pointer')
   }],
   ['InputKit.pointer.getPointerColorSync', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.MultimodalInput.Input.Pointer')) {
-      let result = pointer.getPointerColorSync()
+      let result: number = pointer.getPointerColorSync()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.MultimodalInput.Input.Pointer')
   }],
   ['InputKit.pointer.getPointerSize', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.MultimodalInput.Input.Pointer')) {
-      let result = await pointer.getPointerSize()
+      let result: number = await pointer.getPointerSize()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.MultimodalInput.Input.Pointer')
   }],
   ['InputKit.pointer.getPointerSizeSync', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.MultimodalInput.Input.Pointer')) {
-      let result = pointer.getPointerSizeSync()
+      let result: number = pointer.getPointerSizeSync()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.MultimodalInput.Input.Pointer')
   }],
   ['InputKit.pointer.getPointerSpeed', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.MultimodalInput.Input.Pointer')) {
-      let result = await pointer.getPointerSpeed()
+      let result: number = await pointer.getPointerSpeed()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.MultimodalInput.Input.Pointer')
   }],
   ['InputKit.pointer.getPointerSpeedSync', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.MultimodalInput.Input.Pointer')) {
-      let result = pointer.getPointerSpeedSync()
+      let result: number = pointer.getPointerSpeedSync()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.MultimodalInput.Input.Pointer')
   }],
   ['InputKit.pointer.getTouchpadDoubleTapAndDragState', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.MultimodalInput.Input.Pointer')) {
-      let result = await pointer.getTouchpadDoubleTapAndDragState()
+      let result: boolean = await pointer.getTouchpadDoubleTapAndDragState()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.MultimodalInput.Input.Pointer')
   }],
   ['InputKit.pointer.getTouchpadPinchSwitch', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.MultimodalInput.Input.Pointer')) {
-      let result = await pointer.getTouchpadPinchSwitch()
+      let result: boolean = await pointer.getTouchpadPinchSwitch()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.MultimodalInput.Input.Pointer')
   }],
   ['InputKit.pointer.getTouchpadPointerSpeed', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.MultimodalInput.Input.Pointer')) {
-      let result = await pointer.getTouchpadPointerSpeed()
+      let result: number = await pointer.getTouchpadPointerSpeed()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.MultimodalInput.Input.Pointer')
   }],
   ['InputKit.pointer.getTouchpadScrollDirection', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.MultimodalInput.Input.Pointer')) {
-      let result = await pointer.getTouchpadScrollDirection()
+      let result: boolean = await pointer.getTouchpadScrollDirection()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.MultimodalInput.Input.Pointer')
   }],
   ['InputKit.pointer.getTouchpadScrollSwitch', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.MultimodalInput.Input.Pointer')) {
-      let result = await pointer.getTouchpadScrollSwitch()
+      let result: boolean = await pointer.getTouchpadScrollSwitch()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.MultimodalInput.Input.Pointer')
   }],
   ['InputKit.pointer.getTouchpadSwipeSwitch', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.MultimodalInput.Input.Pointer')) {
-      let result = await pointer.getTouchpadSwipeSwitch()
+      let result: boolean = await pointer.getTouchpadSwipeSwitch()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.MultimodalInput.Input.Pointer')
   }],
   ['InputKit.pointer.getTouchpadTapSwitch', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.MultimodalInput.Input.Pointer')) {
-      let result = await pointer.getTouchpadTapSwitch()
+      let result: boolean = await pointer.getTouchpadTapSwitch()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.MultimodalInput.Input.Pointer')
   }],
   ['InputKit.pointer.isPointerVisible', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.MultimodalInput.Input.Pointer')) {
-      let result = await pointer.isPointerVisible()
+      let result: boolean = await pointer.isPointerVisible()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.MultimodalInput.Input.Pointer')
   }],
   ['InputKit.pointer.isPointerVisibleSync', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.MultimodalInput.Input.Pointer')) {
-      let result = pointer.isPointerVisibleSync()
+      let result: boolean = pointer.isPointerVisibleSync()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.MultimodalInput.Input.Pointer')
@@ -4100,7 +3850,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['LocalizationKit.i18n.isRTL', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Global.I18n')) {
       let locale = paramString(params, 'locale', '')
-      let result = i18n.isRTL(locale)
+      let result: boolean = i18n.isRTL(locale)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Global.I18n')
@@ -4108,7 +3858,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['LocationKit.geoLocationManager.isBeaconFenceSupported', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Location.Location.Core')) {
       if (canIUse('SystemCapability.Location.Location.Geofence')) {
-        let result = geoLocationManager.isBeaconFenceSupported()
+        let result: boolean = geoLocationManager.isBeaconFenceSupported()
         return result.toString()
       }
       throw new Error('unsupported capability: SystemCapability.Location.Location.Geofence')
@@ -4117,7 +3867,14 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   }],
   ['LocationKit.geoLocationManager.isCachedGnssServiceSupported', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Location.Location.Core')) {
-      let result = geoLocationManager.isCachedGnssServiceSupported()
+      let result: boolean = geoLocationManager.isCachedGnssServiceSupported()
+      return result.toString()
+    }
+    throw new Error('unsupported capability: SystemCapability.Location.Location.Core')
+  }],
+  ['LocationKit.geoLocationManager.isFusionFenceSupported', async (params: Map<string, string>): Promise<string> => {
+    if (canIUse('SystemCapability.Location.Location.Core')) {
+      let result: boolean = geoLocationManager.isFusionFenceSupported()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Location.Location.Core')
@@ -4125,7 +3882,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['LocationKit.geoLocationManager.isGeocoderAvailable', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Location.Location.Core')) {
       if (canIUse('SystemCapability.Location.Location.Geocoder')) {
-        let result = geoLocationManager.isGeocoderAvailable()
+        let result: boolean = geoLocationManager.isGeocoderAvailable()
         return result.toString()
       }
       throw new Error('unsupported capability: SystemCapability.Location.Location.Geocoder')
@@ -4134,21 +3891,21 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   }],
   ['LocationKit.geoLocationManager.isGnssFenceServiceSupported', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Location.Location.Core')) {
-      let result = geoLocationManager.isGnssFenceServiceSupported()
+      let result: boolean = geoLocationManager.isGnssFenceServiceSupported()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Location.Location.Core')
   }],
   ['LocationKit.geoLocationManager.isGnssServiceSupported', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Location.Location.Core')) {
-      let result = geoLocationManager.isGnssServiceSupported()
+      let result: boolean = geoLocationManager.isGnssServiceSupported()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Location.Location.Core')
   }],
   ['LocationKit.geoLocationManager.isLocationEnabled', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Location.Location.Core')) {
-      let result = geoLocationManager.isLocationEnabled()
+      let result: boolean = geoLocationManager.isLocationEnabled()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Location.Location.Core')
@@ -4156,21 +3913,32 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['LocationKit.geoLocationManager.isLocationEnabledByUserId', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Location.Location.Core')) {
       let userId = paramInt(params, 'userId', 0)
-      let result = geoLocationManager.isLocationEnabledByUserId(userId)
+      let result: boolean = geoLocationManager.isLocationEnabledByUserId(userId)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Location.Location.Core')
   }],
   ['LocationKit.geoLocationManager.isPoiServiceSupported', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Location.Location.Core')) {
-      let result = geoLocationManager.isPoiServiceSupported()
+      let result: boolean = geoLocationManager.isPoiServiceSupported()
       return result.toString()
+    }
+    throw new Error('unsupported capability: SystemCapability.Location.Location.Core')
+  }],
+  ['LocationKit.geoLocationManager.removeFusionFence', async (params: Map<string, string>): Promise<string> => {
+    if (canIUse('SystemCapability.Location.Location.Core')) {
+      if (canIUse('SystemCapability.Location.Location.Geofence')) {
+        let identifier = paramString(params, 'identifier', '')
+        await geoLocationManager.removeFusionFence(identifier)
+        return 'ok'
+      }
+      throw new Error('unsupported capability: SystemCapability.Location.Location.Geofence')
     }
     throw new Error('unsupported capability: SystemCapability.Location.Location.Core')
   }],
   ['MDMKit.adminManager.getEnterpriseManagedTips', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Customization.EnterpriseDeviceManager')) {
-      let result = await adminManager.getEnterpriseManagedTips()
+      let result: string = await adminManager.getEnterpriseManagedTips()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Customization.EnterpriseDeviceManager')
@@ -4178,21 +3946,21 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['MDMKit.applicationManager.isAppKioskAllowed', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Customization.EnterpriseDeviceManager')) {
       let appIdentifier = paramString(params, 'appIdentifier', '')
-      let result = applicationManager.isAppKioskAllowed(appIdentifier)
+      let result: boolean = applicationManager.isAppKioskAllowed(appIdentifier)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Customization.EnterpriseDeviceManager')
   }],
   ['MDMKit.browser.getSelfManagedBrowserPolicyVersion', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Customization.EnterpriseDeviceManager')) {
-      let result = browser.getSelfManagedBrowserPolicyVersion()
+      let result: string = browser.getSelfManagedBrowserPolicyVersion()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Customization.EnterpriseDeviceManager')
   }],
   ['MechanicKit.mechanicManager.getCameraTrackingEnabled', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Mechanic.Core')) {
-      let result = mechanicManager.getCameraTrackingEnabled()
+      let result: boolean = mechanicManager.getCameraTrackingEnabled()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Mechanic.Core')
@@ -4200,7 +3968,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['MechanicKit.mechanicManager.getMaxRotationTime', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Mechanic.Core')) {
       let mechId = paramInt(params, 'mechId', 0)
-      let result = mechanicManager.getMaxRotationTime(mechId)
+      let result: number = mechanicManager.getMaxRotationTime(mechId)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Mechanic.Core')
@@ -4225,7 +3993,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
     if (canIUse('SystemCapability.Multimedia.Media.Core')) {
       if (canIUse('SystemCapability.Multimedia.Media.AVScreenCapture')) {
         let sessionId = paramInt(params, 'sessionId', 0)
-        let result = await media.getAVScreenCaptureConfigurableParameters(sessionId)
+        let result: string = await media.getAVScreenCaptureConfigurableParameters(sessionId)
         return result.toString()
       }
       throw new Error('unsupported capability: SystemCapability.Multimedia.Media.AVScreenCapture')
@@ -4247,7 +4015,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['MultimodalAwarenessKit.metadataBinding.notifyMetadataBindingEvent', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.MultimodalAwareness.MetadataBinding')) {
       let bundleName = paramString(params, 'bundleName', '')
-      let result = await metadataBinding.notifyMetadataBindingEvent(bundleName)
+      let result: string = await metadataBinding.notifyMetadataBindingEvent(bundleName)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.MultimodalAwareness.MetadataBinding')
@@ -4270,49 +4038,49 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['NetworkKit.connection.findProxyForUrl', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Communication.NetManager.Core')) {
       let url = paramString(params, 'url', '')
-      let result = netConnection.findProxyForUrl(url)
+      let result: string = netConnection.findProxyForUrl(url)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Communication.NetManager.Core')
   }],
   ['NetworkKit.connection.getPacFileUrl', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Communication.NetManager.Core')) {
-      let result = netConnection.getPacFileUrl()
+      let result: string = netConnection.getPacFileUrl()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Communication.NetManager.Core')
   }],
   ['NetworkKit.connection.getPacUrl', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Communication.NetManager.Core')) {
-      let result = netConnection.getPacUrl()
+      let result: string = netConnection.getPacUrl()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Communication.NetManager.Core')
   }],
   ['NetworkKit.connection.hasDefaultNet', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Communication.NetManager.Core')) {
-      let result = await netConnection.hasDefaultNet()
+      let result: boolean = await netConnection.hasDefaultNet()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Communication.NetManager.Core')
   }],
   ['NetworkKit.connection.hasDefaultNetSync', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Communication.NetManager.Core')) {
-      let result = netConnection.hasDefaultNetSync()
+      let result: boolean = netConnection.hasDefaultNetSync()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Communication.NetManager.Core')
   }],
   ['NetworkKit.connection.isDefaultNetMetered', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Communication.NetManager.Core')) {
-      let result = await netConnection.isDefaultNetMetered()
+      let result: boolean = await netConnection.isDefaultNetMetered()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Communication.NetManager.Core')
   }],
   ['NetworkKit.connection.isDefaultNetMeteredSync', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Communication.NetManager.Core')) {
-      let result = netConnection.isDefaultNetMeteredSync()
+      let result: boolean = netConnection.isDefaultNetMeteredSync()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Communication.NetManager.Core')
@@ -4325,17 +4093,24 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
     }
     throw new Error('unsupported capability: SystemCapability.Communication.NetManager.Core')
   }],
+  ['NetworkKit.ethernet.isEthernetEnabled', async (params: Map<string, string>): Promise<string> => {
+    if (canIUse('SystemCapability.Communication.NetManager.Ethernet')) {
+      let result: boolean = ethernet.isEthernetEnabled()
+      return result.toString()
+    }
+    throw new Error('unsupported capability: SystemCapability.Communication.NetManager.Ethernet')
+  }],
   ['NetworkKit.ethernet.isIfaceActive', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Communication.NetManager.Ethernet')) {
       let iface = paramString(params, 'iface', '')
-      let result = await ethernet.isIfaceActive(iface)
+      let result: number = await ethernet.isIfaceActive(iface)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Communication.NetManager.Ethernet')
   }],
   ['NetworkKit.networkSecurity.isCleartextPermitted', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Communication.NetStack')) {
-      let result = networkSecurity.isCleartextPermitted()
+      let result: boolean = networkSecurity.isCleartextPermitted()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Communication.NetStack')
@@ -4343,35 +4118,35 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['NetworkKit.networkSecurity.isCleartextPermittedByHostName', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Communication.NetStack')) {
       let hostName = paramString(params, 'hostName', '')
-      let result = networkSecurity.isCleartextPermittedByHostName(hostName)
+      let result: boolean = networkSecurity.isCleartextPermittedByHostName(hostName)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Communication.NetStack')
   }],
   ['NetworkKit.statistics.getAllRxBytes', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Communication.NetManager.Core')) {
-      let result = await statistics.getAllRxBytes()
+      let result: number = await statistics.getAllRxBytes()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Communication.NetManager.Core')
   }],
   ['NetworkKit.statistics.getAllTxBytes', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Communication.NetManager.Core')) {
-      let result = await statistics.getAllTxBytes()
+      let result: number = await statistics.getAllTxBytes()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Communication.NetManager.Core')
   }],
   ['NetworkKit.statistics.getCellularRxBytes', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Communication.NetManager.Core')) {
-      let result = await statistics.getCellularRxBytes()
+      let result: number = await statistics.getCellularRxBytes()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Communication.NetManager.Core')
   }],
   ['NetworkKit.statistics.getCellularTxBytes', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Communication.NetManager.Core')) {
-      let result = await statistics.getCellularTxBytes()
+      let result: number = await statistics.getCellularTxBytes()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Communication.NetManager.Core')
@@ -4379,7 +4154,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['NetworkKit.statistics.getIfaceRxBytes', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Communication.NetManager.Core')) {
       let nic = paramString(params, 'nic', '')
-      let result = await statistics.getIfaceRxBytes(nic)
+      let result: number = await statistics.getIfaceRxBytes(nic)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Communication.NetManager.Core')
@@ -4387,7 +4162,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['NetworkKit.statistics.getIfaceTxBytes', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Communication.NetManager.Core')) {
       let nic = paramString(params, 'nic', '')
-      let result = await statistics.getIfaceTxBytes(nic)
+      let result: number = await statistics.getIfaceTxBytes(nic)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Communication.NetManager.Core')
@@ -4395,7 +4170,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['NetworkKit.statistics.getSockfdRxBytes', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Communication.NetManager.Core')) {
       let sockfd = paramInt(params, 'sockfd', 0)
-      let result = await statistics.getSockfdRxBytes(sockfd)
+      let result: number = await statistics.getSockfdRxBytes(sockfd)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Communication.NetManager.Core')
@@ -4403,7 +4178,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['NetworkKit.statistics.getSockfdTxBytes', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Communication.NetManager.Core')) {
       let sockfd = paramInt(params, 'sockfd', 0)
-      let result = await statistics.getSockfdTxBytes(sockfd)
+      let result: number = await statistics.getSockfdTxBytes(sockfd)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Communication.NetManager.Core')
@@ -4434,57 +4209,49 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   }],
   ['NotificationKit.notificationManager.getActiveNotificationCount', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Notification.Notification')) {
-      let result = await notificationManager.getActiveNotificationCount()
+      let result: number = await notificationManager.getActiveNotificationCount()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Notification.Notification')
   }],
   ['NotificationKit.notificationManager.getBadgeNumber', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Notification.Notification')) {
-      let result = await notificationManager.getBadgeNumber()
-      return result.toString()
-    }
-    throw new Error('unsupported capability: SystemCapability.Notification.Notification')
-  }],
-  ['NotificationKit.notificationManager.isDistributedEnabled', async (params: Map<string, string>): Promise<string> => {
-    if (canIUse('SystemCapability.Notification.Notification')) {
-      let deviceType = paramString(params, 'deviceType', '')
-      let result = await notificationManager.isDistributedEnabled(deviceType)
+      let result: number = await notificationManager.getBadgeNumber()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Notification.Notification')
   }],
   ['NotificationKit.notificationManager.isGeofenceEnabled', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Notification.Notification')) {
-      let result = await notificationManager.isGeofenceEnabled()
+      let result: boolean = await notificationManager.isGeofenceEnabled()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Notification.Notification')
   }],
   ['NotificationKit.notificationManager.isNotificationEnabled', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Notification.Notification')) {
-      let result = await notificationManager.isNotificationEnabled()
+      let result: boolean = await notificationManager.isNotificationEnabled()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Notification.Notification')
   }],
   ['NotificationKit.notificationManager.isNotificationEnabledSync', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Notification.Notification')) {
-      let result = notificationManager.isNotificationEnabledSync()
+      let result: boolean = notificationManager.isNotificationEnabledSync()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Notification.Notification')
   }],
   ['NotificationKit.notificationManager.isPriorityEnabled', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Notification.Notification')) {
-      let result = await notificationManager.isPriorityEnabled()
+      let result: boolean = await notificationManager.isPriorityEnabled()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Notification.Notification')
   }],
   ['NotificationKit.notificationManager.isPriorityIntelligentEnabled', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Notification.Notification')) {
-      let result = await notificationManager.isPriorityIntelligentEnabled()
+      let result: boolean = await notificationManager.isPriorityIntelligentEnabled()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Notification.Notification')
@@ -4492,14 +4259,14 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['NotificationKit.notificationManager.isSmartReminderEnabled', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Notification.Notification')) {
       let deviceType = paramString(params, 'deviceType', '')
-      let result = await notificationManager.isSmartReminderEnabled(deviceType)
+      let result: boolean = await notificationManager.isSmartReminderEnabled(deviceType)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Notification.Notification')
   }],
   ['NotificationKit.notificationManager.isSupportDoNotDisturbMode', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Notification.Notification')) {
-      let result = await notificationManager.isSupportDoNotDisturbMode()
+      let result: boolean = await notificationManager.isSupportDoNotDisturbMode()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Notification.Notification')
@@ -4507,7 +4274,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['NotificationKit.notificationManager.isSupportTemplate', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Notification.Notification')) {
       let templateName = paramString(params, 'templateName', '')
-      let result = await notificationManager.isSupportTemplate(templateName)
+      let result: boolean = await notificationManager.isSupportTemplate(templateName)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Notification.Notification')
@@ -4606,7 +4373,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
     if (canIUse('SystemCapability.HiviewDFX.HiAppEvent')) {
       let processorName = paramString(params, 'processorName', '')
       let configName = paramString(params, 'configName', '')
-      let result = await hiAppEvent.addProcessorFromConfig(processorName, configName)
+      let result: number = await hiAppEvent.addProcessorFromConfig(processorName, configName)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.HiviewDFX.HiAppEvent')
@@ -4621,7 +4388,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['PerformanceAnalysisKit.hiAppEvent.getUserId', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.HiviewDFX.HiAppEvent')) {
       let name = paramString(params, 'name', '')
-      let result = hiAppEvent.getUserId(name)
+      let result: string = hiAppEvent.getUserId(name)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.HiviewDFX.HiAppEvent')
@@ -4629,7 +4396,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['PerformanceAnalysisKit.hiAppEvent.getUserProperty', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.HiviewDFX.HiAppEvent')) {
       let name = paramString(params, 'name', '')
-      let result = hiAppEvent.getUserProperty(name)
+      let result: string = hiAppEvent.getUserProperty(name)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.HiviewDFX.HiAppEvent')
@@ -4662,7 +4429,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   }],
   ['PerformanceAnalysisKit.hiRetrieval.getLastParticipationTimestamp', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.HiviewDFX.HiRetrieval')) {
-      let result = hiRetrieval.getLastParticipationTimestamp()
+      let result: number = hiRetrieval.getLastParticipationTimestamp()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.HiviewDFX.HiRetrieval')
@@ -4676,7 +4443,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   }],
   ['PerformanceAnalysisKit.hiRetrieval.isParticipant', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.HiviewDFX.HiRetrieval')) {
-      let result = hiRetrieval.isParticipant()
+      let result: boolean = hiRetrieval.isParticipant()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.HiviewDFX.HiRetrieval')
@@ -4713,7 +4480,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   }],
   ['PerformanceAnalysisKit.hiTraceMeter.isTraceEnabled', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.HiviewDFX.HiTrace')) {
-      let result = hiTraceMeter.isTraceEnabled()
+      let result: boolean = hiTraceMeter.isTraceEnabled()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.HiviewDFX.HiTrace')
@@ -4739,7 +4506,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['PerformanceAnalysisKit.hiTraceMeter.unregisterTraceListener', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.HiviewDFX.HiTrace')) {
       let index = paramInt(params, 'index', 0)
-      let result = hiTraceMeter.unregisterTraceListener(index)
+      let result: number = hiTraceMeter.unregisterTraceListener(index)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.HiviewDFX.HiTrace')
@@ -4755,14 +4522,14 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['PerformanceAnalysisKit.hichecker.containsCheckRule', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.HiviewDFX.HiChecker')) {
       let rule = paramBigInt(params, 'rule', BigInt(0))
-      let result = hichecker.containsCheckRule(rule)
+      let result: boolean = hichecker.containsCheckRule(rule)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.HiviewDFX.HiChecker')
   }],
   ['PerformanceAnalysisKit.hichecker.getRule', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.HiviewDFX.HiChecker')) {
-      let result = hichecker.getRule()
+      let result: bigint = hichecker.getRule()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.HiviewDFX.HiChecker')
@@ -4785,91 +4552,91 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['PerformanceAnalysisKit.hidebug.dumpJsRawHeapData', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.HiviewDFX.HiProfiler.HiDebug')) {
       let needGC = paramBoolean(params, 'needGC', false)
-      let result = await hidebug.dumpJsRawHeapData(needGC)
+      let result: string = await hidebug.dumpJsRawHeapData(needGC)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.HiviewDFX.HiProfiler.HiDebug')
   }],
   ['PerformanceAnalysisKit.hidebug.getAppVMObjectUsedSize', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.HiviewDFX.HiProfiler.HiDebug')) {
-      let result = hidebug.getAppVMObjectUsedSize()
+      let result: bigint = hidebug.getAppVMObjectUsedSize()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.HiviewDFX.HiProfiler.HiDebug')
   }],
   ['PerformanceAnalysisKit.hidebug.getCpuUsage', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.HiviewDFX.HiProfiler.HiDebug')) {
-      let result = hidebug.getCpuUsage()
+      let result: number = hidebug.getCpuUsage()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.HiviewDFX.HiProfiler.HiDebug')
   }],
   ['PerformanceAnalysisKit.hidebug.getGraphicsMemory', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.HiviewDFX.HiProfiler.HiDebug')) {
-      let result = await hidebug.getGraphicsMemory()
+      let result: number = await hidebug.getGraphicsMemory()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.HiviewDFX.HiProfiler.HiDebug')
   }],
   ['PerformanceAnalysisKit.hidebug.getGraphicsMemorySync', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.HiviewDFX.HiProfiler.HiDebug')) {
-      let result = hidebug.getGraphicsMemorySync()
+      let result: number = hidebug.getGraphicsMemorySync()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.HiviewDFX.HiProfiler.HiDebug')
   }],
   ['PerformanceAnalysisKit.hidebug.getGwpAsanGrayscaleState', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.HiviewDFX.HiProfiler.HiDebug')) {
-      let result = hidebug.getGwpAsanGrayscaleState()
+      let result: number = hidebug.getGwpAsanGrayscaleState()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.HiviewDFX.HiProfiler.HiDebug')
   }],
   ['PerformanceAnalysisKit.hidebug.getNativeHeapAllocatedSize', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.HiviewDFX.HiProfiler.HiDebug')) {
-      let result = hidebug.getNativeHeapAllocatedSize()
+      let result: bigint = hidebug.getNativeHeapAllocatedSize()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.HiviewDFX.HiProfiler.HiDebug')
   }],
   ['PerformanceAnalysisKit.hidebug.getNativeHeapFreeSize', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.HiviewDFX.HiProfiler.HiDebug')) {
-      let result = hidebug.getNativeHeapFreeSize()
+      let result: bigint = hidebug.getNativeHeapFreeSize()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.HiviewDFX.HiProfiler.HiDebug')
   }],
   ['PerformanceAnalysisKit.hidebug.getNativeHeapSize', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.HiviewDFX.HiProfiler.HiDebug')) {
-      let result = hidebug.getNativeHeapSize()
+      let result: bigint = hidebug.getNativeHeapSize()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.HiviewDFX.HiProfiler.HiDebug')
   }],
   ['PerformanceAnalysisKit.hidebug.getPrivateDirty', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.HiviewDFX.HiProfiler.HiDebug')) {
-      let result = hidebug.getPrivateDirty()
+      let result: bigint = hidebug.getPrivateDirty()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.HiviewDFX.HiProfiler.HiDebug')
   }],
   ['PerformanceAnalysisKit.hidebug.getPss', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.HiviewDFX.HiProfiler.HiDebug')) {
-      let result = hidebug.getPss()
+      let result: bigint = hidebug.getPss()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.HiviewDFX.HiProfiler.HiDebug')
   }],
   ['PerformanceAnalysisKit.hidebug.getSharedDirty', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.HiviewDFX.HiProfiler.HiDebug')) {
-      let result = hidebug.getSharedDirty()
+      let result: bigint = hidebug.getSharedDirty()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.HiviewDFX.HiProfiler.HiDebug')
   }],
   ['PerformanceAnalysisKit.hidebug.getSystemCpuUsage', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.HiviewDFX.HiProfiler.HiDebug')) {
-      let result = hidebug.getSystemCpuUsage()
+      let result: number = hidebug.getSystemCpuUsage()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.HiviewDFX.HiProfiler.HiDebug')
@@ -4877,21 +4644,21 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['PerformanceAnalysisKit.hidebug.getVMRuntimeStat', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.HiviewDFX.HiProfiler.HiDebug')) {
       let item = paramString(params, 'item', '')
-      let result = hidebug.getVMRuntimeStat(item)
+      let result: number = hidebug.getVMRuntimeStat(item)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.HiviewDFX.HiProfiler.HiDebug')
   }],
   ['PerformanceAnalysisKit.hidebug.getVss', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.HiviewDFX.HiProfiler.HiDebug')) {
-      let result = hidebug.getVss()
+      let result: bigint = hidebug.getVss()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.HiviewDFX.HiProfiler.HiDebug')
   }],
   ['PerformanceAnalysisKit.hidebug.isDebugState', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.HiviewDFX.HiProfiler.HiDebug')) {
-      let result = hidebug.isDebugState()
+      let result: boolean = hidebug.isDebugState()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.HiviewDFX.HiProfiler.HiDebug')
@@ -4942,14 +4709,14 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   }],
   ['PerformanceAnalysisKit.hilog.getOutputDir', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.HiviewDFX.HiLog')) {
-      let result = hilog.getOutputDir()
+      let result: string = hilog.getOutputDir()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.HiviewDFX.HiLog')
   }],
   ['PerformanceAnalysisKit.jsLeakWatcher.check', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.HiviewDFX.HiChecker')) {
-      let result = jsLeakWatcher.check()
+      let result: string = jsLeakWatcher.check()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.HiviewDFX.HiChecker')
@@ -4966,14 +4733,14 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
     if (canIUse('SystemCapability.Sensors.Sensor')) {
       let seaPressure = paramFloat(params, 'seaPressure', 0)
       let currentPressure = paramFloat(params, 'currentPressure', 0)
-      let result = await sensor.getDeviceAltitude(seaPressure, currentPressure)
+      let result: number = await sensor.getDeviceAltitude(seaPressure, currentPressure)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Sensors.Sensor')
   }],
   ['SensorServiceKit.vibrator.isHdHapticSupported', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Sensors.MiscDevice')) {
-      let result = vibrator.isHdHapticSupported()
+      let result: boolean = vibrator.isHdHapticSupported()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Sensors.MiscDevice')
@@ -4981,7 +4748,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['SensorServiceKit.vibrator.isSupportEffect', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Sensors.MiscDevice')) {
       let effectId = paramString(params, 'effectId', '')
-      let result = await vibrator.isSupportEffect(effectId)
+      let result: boolean = await vibrator.isSupportEffect(effectId)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Sensors.MiscDevice')
@@ -4989,7 +4756,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['SensorServiceKit.vibrator.isSupportEffectSync', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Sensors.MiscDevice')) {
       let effectId = paramString(params, 'effectId', '')
-      let result = vibrator.isSupportEffectSync(effectId)
+      let result: boolean = vibrator.isSupportEffectSync(effectId)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Sensors.MiscDevice')
@@ -4997,7 +4764,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['TelephonyKit.call.canSetCallTransferTime', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Telephony.CallManager')) {
       let slotId = paramInt(params, 'slotId', 0)
-      let result = await call.canSetCallTransferTime(slotId)
+      let result: boolean = await call.canSetCallTransferTime(slotId)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Telephony.CallManager')
@@ -5042,10 +4809,18 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
     }
     throw new Error('unsupported capability: SystemCapability.Telephony.CallManager')
   }],
+  ['TelephonyKit.call.enableImsSwitch', async (params: Map<string, string>): Promise<string> => {
+    if (canIUse('SystemCapability.Telephony.CallManager')) {
+      let slotId = paramInt(params, 'slotId', 0)
+      await call.enableImsSwitch(slotId)
+      return 'ok'
+    }
+    throw new Error('unsupported capability: SystemCapability.Telephony.CallManager')
+  }],
   ['TelephonyKit.call.getMainCallId', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Telephony.CallManager')) {
       let callId = paramInt(params, 'callId', 0)
-      let result = await call.getMainCallId(callId)
+      let result: number = await call.getMainCallId(callId)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Telephony.CallManager')
@@ -5060,21 +4835,21 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   }],
   ['TelephonyKit.call.hasCall', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Telephony.CallManager')) {
-      let result = await call.hasCall()
+      let result: boolean = await call.hasCall()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Telephony.CallManager')
   }],
   ['TelephonyKit.call.hasCallSync', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Telephony.CallManager')) {
-      let result = call.hasCallSync()
+      let result: boolean = call.hasCallSync()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Telephony.CallManager')
   }],
   ['TelephonyKit.call.hasVoiceCapability', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Telephony.CallManager')) {
-      let result = call.hasVoiceCapability()
+      let result: boolean = call.hasVoiceCapability()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Telephony.CallManager')
@@ -5082,7 +4857,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['TelephonyKit.call.isImsSwitchEnabled', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Telephony.CallManager')) {
       let slotId = paramInt(params, 'slotId', 0)
-      let result = await call.isImsSwitchEnabled(slotId)
+      let result: boolean = await call.isImsSwitchEnabled(slotId)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Telephony.CallManager')
@@ -5090,28 +4865,28 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['TelephonyKit.call.isImsSwitchEnabledSync', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Telephony.CallManager')) {
       let slotId = paramInt(params, 'slotId', 0)
-      let result = call.isImsSwitchEnabledSync(slotId)
+      let result: boolean = call.isImsSwitchEnabledSync(slotId)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Telephony.CallManager')
   }],
   ['TelephonyKit.call.isInEmergencyCall', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Telephony.CallManager')) {
-      let result = await call.isInEmergencyCall()
+      let result: boolean = await call.isInEmergencyCall()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Telephony.CallManager')
   }],
   ['TelephonyKit.call.isNewCallAllowed', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Telephony.CallManager')) {
-      let result = await call.isNewCallAllowed()
+      let result: boolean = await call.isNewCallAllowed()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Telephony.CallManager')
   }],
   ['TelephonyKit.call.isRinging', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Telephony.CallManager')) {
-      let result = await call.isRinging()
+      let result: boolean = await call.isRinging()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Telephony.CallManager')
@@ -5129,15 +4904,8 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   }],
   ['TelephonyKit.call.preloadCallUI', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Telephony.CallManager')) {
-      let result = await call.preloadCallUI()
+      let result: boolean = await call.preloadCallUI()
       return result.toString()
-    }
-    throw new Error('unsupported capability: SystemCapability.Telephony.CallManager')
-  }],
-  ['TelephonyKit.call.removeMissedIncomingCallNotification', async (params: Map<string, string>): Promise<string> => {
-    if (canIUse('SystemCapability.Telephony.CallManager')) {
-      await call.removeMissedIncomingCallNotification()
-      return 'ok'
     }
     throw new Error('unsupported capability: SystemCapability.Telephony.CallManager')
   }],
@@ -5194,7 +4962,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   }],
   ['TelephonyKit.call.unloadCallUI', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Telephony.CallManager')) {
-      let result = await call.unloadCallUI()
+      let result: boolean = await call.unloadCallUI()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Telephony.CallManager')
@@ -5217,14 +4985,14 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   }],
   ['TelephonyKit.data.isCellularDataEnabled', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Telephony.CellularData')) {
-      let result = await data.isCellularDataEnabled()
+      let result: boolean = await data.isCellularDataEnabled()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Telephony.CellularData')
   }],
   ['TelephonyKit.data.isCellularDataEnabledSync', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Telephony.CellularData')) {
-      let result = data.isCellularDataEnabledSync()
+      let result: boolean = data.isCellularDataEnabledSync()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Telephony.CellularData')
@@ -5232,7 +5000,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['TelephonyKit.data.isCellularDataRoamingEnabled', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Telephony.CellularData')) {
       let slotId = paramInt(params, 'slotId', 0)
-      let result = await data.isCellularDataRoamingEnabled(slotId)
+      let result: boolean = await data.isCellularDataRoamingEnabled(slotId)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Telephony.CellularData')
@@ -5240,7 +5008,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['TelephonyKit.data.isCellularDataRoamingEnabledSync', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Telephony.CellularData')) {
       let slotId = paramInt(params, 'slotId', 0)
-      let result = data.isCellularDataRoamingEnabledSync(slotId)
+      let result: boolean = data.isCellularDataRoamingEnabledSync(slotId)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Telephony.CellularData')
@@ -5248,7 +5016,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['TelephonyKit.eSIM.isSupported', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Telephony.CoreService.Esim')) {
       let slotId = paramInt(params, 'slotId', 0)
-      let result = eSIM.isSupported(slotId)
+      let result: boolean = eSIM.isSupported(slotId)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Telephony.CoreService.Esim')
@@ -5264,7 +5032,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['TelephonyKit.radio.getIMEI', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Telephony.CoreService')) {
       let slotId = paramInt(params, 'slotId', 0)
-      let result = await radio.getIMEI(slotId)
+      let result: string = await radio.getIMEI(slotId)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Telephony.CoreService')
@@ -5272,7 +5040,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['TelephonyKit.radio.getIMEISV', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Telephony.CoreService')) {
       let slotId = paramInt(params, 'slotId', 0)
-      let result = radio.getIMEISV(slotId)
+      let result: string = radio.getIMEISV(slotId)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Telephony.CoreService')
@@ -5280,7 +5048,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['TelephonyKit.radio.getISOCountryCodeForNetwork', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Telephony.CoreService')) {
       let slotId = paramInt(params, 'slotId', 0)
-      let result = await radio.getISOCountryCodeForNetwork(slotId)
+      let result: string = await radio.getISOCountryCodeForNetwork(slotId)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Telephony.CoreService')
@@ -5288,7 +5056,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['TelephonyKit.radio.getISOCountryCodeForNetworkSync', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Telephony.CoreService')) {
       let slotId = paramInt(params, 'slotId', 0)
-      let result = radio.getISOCountryCodeForNetworkSync(slotId)
+      let result: string = radio.getISOCountryCodeForNetworkSync(slotId)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Telephony.CoreService')
@@ -5296,7 +5064,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['TelephonyKit.radio.getMEID', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Telephony.CoreService')) {
       let slotId = paramInt(params, 'slotId', 0)
-      let result = await radio.getMEID(slotId)
+      let result: string = await radio.getMEID(slotId)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Telephony.CoreService')
@@ -5304,7 +5072,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['TelephonyKit.radio.getUniqueDeviceId', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Telephony.CoreService')) {
       let slotId = paramInt(params, 'slotId', 0)
-      let result = await radio.getUniqueDeviceId(slotId)
+      let result: string = await radio.getUniqueDeviceId(slotId)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Telephony.CoreService')
@@ -5312,14 +5080,14 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['TelephonyKit.radio.isManualNetworkScanning', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Telephony.CoreService')) {
       let slotId = paramInt(params, 'slotId', 0)
-      let result = await radio.isManualNetworkScanning(slotId)
+      let result: boolean = await radio.isManualNetworkScanning(slotId)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Telephony.CoreService')
   }],
   ['TelephonyKit.radio.isNRSupported', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Telephony.CoreService')) {
-      let result = radio.isNRSupported()
+      let result: boolean = radio.isNRSupported()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Telephony.CoreService')
@@ -5327,7 +5095,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['TelephonyKit.radio.isRadioOn', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Telephony.CoreService')) {
       let slotId = paramInt(params, 'slotId', 0)
-      let result = await radio.isRadioOn(slotId)
+      let result: boolean = await radio.isRadioOn(slotId)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Telephony.CoreService')
@@ -5342,7 +5110,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   }],
   ['TelephonyKit.sim.getMaxSimCount', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Telephony.CoreService')) {
-      let result = sim.getMaxSimCount()
+      let result: number = sim.getMaxSimCount()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Telephony.CoreService')
@@ -5350,7 +5118,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['TelephonyKit.sim.hasOperatorPrivileges', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Telephony.CoreService')) {
       let slotId = paramInt(params, 'slotId', 0)
-      let result = await sim.hasOperatorPrivileges(slotId)
+      let result: boolean = await sim.hasOperatorPrivileges(slotId)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Telephony.CoreService')
@@ -5366,21 +5134,21 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   }],
   ['TelephonyKit.sms.getDefaultSmsSimId', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Telephony.SmsMms')) {
-      let result = await sms.getDefaultSmsSimId()
+      let result: number = await sms.getDefaultSmsSimId()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Telephony.SmsMms')
   }],
   ['TelephonyKit.sms.getDefaultSmsSlotId', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Telephony.SmsMms')) {
-      let result = await sms.getDefaultSmsSlotId()
+      let result: number = await sms.getDefaultSmsSlotId()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Telephony.SmsMms')
   }],
   ['TelephonyKit.sms.getImsShortMessageFormat', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Telephony.SmsMms')) {
-      let result = await sms.getImsShortMessageFormat()
+      let result: string = await sms.getImsShortMessageFormat()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Telephony.SmsMms')
@@ -5388,14 +5156,14 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['TelephonyKit.sms.getSmscAddr', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Telephony.SmsMms')) {
       let slotId = paramInt(params, 'slotId', 0)
-      let result = await sms.getSmscAddr(slotId)
+      let result: string = await sms.getSmscAddr(slotId)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Telephony.SmsMms')
   }],
   ['TelephonyKit.sms.hasSmsCapability', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Telephony.SmsMms')) {
-      let result = sms.hasSmsCapability()
+      let result: boolean = sms.hasSmsCapability()
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Telephony.SmsMms')
@@ -5403,7 +5171,7 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
   ['TelephonyKit.sms.isImsSmsSupported', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.Telephony.SmsMms')) {
       let slotId = paramInt(params, 'slotId', 0)
-      let result = await sms.isImsSmsSupported(slotId)
+      let result: boolean = await sms.isImsSmsSupported(slotId)
       return result.toString()
     }
     throw new Error('unsupported capability: SystemCapability.Telephony.SmsMms')

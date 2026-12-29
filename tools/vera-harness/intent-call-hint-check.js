@@ -49,11 +49,12 @@ const contacts = registryEntry('com.example.contacts', 'SendMessage', 'foregroun
 const settings = registryEntry('com.example.settings', 'EnterAppPage', 'background foreground', [])
 const plain = registryEntry('com.example.torch', 'OpenTorch', 'background', [])
 if (phoneFiles.length === 0) { reg.registryEntries = () => [contacts, settings, plain] }
-const celiaRow = celia.parseCeliaIntentIndex(JSON.stringify([{bundle: 'com.example.settings', intentName: 'EnterAppPage',
-  name: 'enterAppPage', description: 'Opens the settings page of a chosen app.', params: [
-    {name: 'app', platformName: 'appBundleName', kind: 'string', values: [], required: true, description: 'the app'},
-    {name: 'tab', platformName: 'tab', kind: '', values: [], required: true, description: ''},
-    {name: 'hint', platformName: 'hint', kind: 'string', values: [], required: false, description: ''}]}]))[0]
+const celiaRow = celia.parseCeliaIntentIndex(JSON.stringify({
+  'com.example.settings/EnterAppPage': {
+    tool: 'enterAppPage', summary: 'Opens the settings page of a chosen app.', params: [
+      {name: 'app', platformName: 'appBundleName', kind: 'string', values: [], required: true, description: 'the app'},
+      {name: 'tab', platformName: 'tab', kind: '', values: [], required: true, description: ''},
+      {name: 'hint', platformName: 'hint', kind: 'string', values: [], required: false, description: ''}]}}))[0]
 
 if (phoneFiles.length === 0) {
   celia.celiaIntentIndexEntries = () => [celiaRow]

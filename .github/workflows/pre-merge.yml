@@ -58,6 +58,8 @@ jobs:
               - 'entry/src/main/ets/vera/VeraSource.ets'
               - 'entry/src/main/ets/vera/VeraWebSearch.ets'
               - 'entry/src/main/ets/vera/VeraChat.ets'
+              - 'entry/src/main/resources/rawfile/celia-intent-index.json'
+              - 'entry/src/main/resources/rawfile/intent-summaries.json'
               - 'entry/src/main/ets/vera/VeraAsk.ets'
               - 'entry/src/main/ets/vera/DeepSeekEngine.ets'
               - 'entry/src/main/ets/vera/JevProxy.ets'
@@ -104,6 +106,8 @@ jobs:
               - 'entry/src/main/ets/vera/VeraShapes.ets'
               - 'entry/src/main/ets/vera/VeraNoise.ets'
               - 'entry/src/main/resources/rawfile/models/**'
+              - 'tools/models/**'
+              - 'tools/model-catalog.py'
               - 'entry/src/main/resources/rawfile/vera-particle.glb'
               - 'tools/vera-harness/examples/**'
               - 'tools/vera-harness/fixtures/**'
@@ -148,6 +152,11 @@ jobs:
               - 'build-hap.sh'
               - 'tool-paths.sh'
               - 'tools/vera-harness/calendar-sdk-check.js'
+              - 'tools/build-sdk-index.py'
+              - 'tools/generate-sdk-backend.py'
+              - 'tools/select-sdk-backend-candidates.py'
+              - 'tools/sdk-backend-deprecation-check.py'
+              - 'tools/sdk-backend-contract-check.py'
               - '.github/Dockerfile'
               - '.github/workflows/pre-merge.yml'
             full:
@@ -485,11 +494,13 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Typecheck Calendar SDK declarations
+      - name: SDK contract checks
         shell: bash
         env:
-          VERA_CALENDAR_SDK_PATH: /opt/ohos-sdk/26.1.0/ets/api
-        run: node tools/vera-harness/calendar-sdk-check.js
+          VERA_OHOS_SDK_API: /opt/ohos-sdk/26.1.0/ets/api
+        run: |
+          node tools/vera-harness/calendar-sdk-check.js
+          python3 tools/sdk-backend-contract-check.py --sdk-dir "$VERA_OHOS_SDK_API"
       - name: Fetch OpenHarmony command-line tools
         shell: bash
         run: |

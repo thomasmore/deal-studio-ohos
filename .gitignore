@@ -48,3 +48,6 @@ tools/vera-harness/out/
 # Local selector models, playground records, and Rust output.
 /.local-jev/
 /native/local-jev/target/
+
+# Generated SDK adapter selection (tools/select-sdk-backend-candidates.py)
+/tools/sdk-backend-selected.json

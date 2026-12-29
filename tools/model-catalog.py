@@ -10,6 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / 'entry/src/main/resources/rawfile/models'
+MANIFEST = ROOT / 'tools/models'
 MODULE = ROOT / 'entry/src/main/ets/vera/VeraModels.ets'
 COMMIT = '11ff7082e566a6278553bf7623980cb93dd41e27'
 SELECTION = {
@@ -91,6 +92,14 @@ def json_bytes(value, pretty=False):
                        indent=2 if pretty else None,
                        separators=None if pretty else (',', ':'))
             + ('\n' if pretty else '')).encode()
+
+
+def packaged(name):
+    return name == 'LICENSE.txt' or name.endswith('.glb')
+
+
+def output_path(name):
+    return (OUTPUT if packaged(name) else MANIFEST) / name
 
 
 def read_glb(data):
@@ -489,25 +498,17 @@ def generate(source):
                  'limits': {'maxFileBytes': 100000, 'maxTotalBytes': 3000000, 'maxHullPoints': 64},
                  'models': models}
     outputs['models.json'] = json_bytes(catalogue, pretty=True)
-    outputs['SHA256SUMS'] = ''.join(sha(data) + '  ' + name + '\n'
-                                  for name, data in sorted(outputs.items())).encode()
     require(sum(map(len, outputs.values())) <= 3000000, 'total asset budget exceeded')
     return outputs, module_text(models).encode()
 
 
 def check_local():
-    catalogue = json.loads((OUTPUT / 'models.json').read_bytes())
+    catalogue = json.loads((MANIFEST / 'models.json').read_bytes())
     models = catalogue['models']
     require([m['name'] for m in models] == list(SELECTION), 'selection drift')
-    expected_files = {'LICENSE.txt', 'models.json', 'SHA256SUMS'} | {m['name'] + '.glb' for m in models}
-    require({p.name for p in OUTPUT.iterdir()} == expected_files, 'unexpected or missing model files')
-    sums = {}
-    for line in (OUTPUT / 'SHA256SUMS').read_text().splitlines():
-        digest, name = line.split('  ')
-        require(name in expected_files and name not in sums and name != 'SHA256SUMS', 'bad checksum entry')
-        sums[name] = digest
-        require(matches_sha(OUTPUT / name, digest), 'checksum mismatch: ' + name)
-    require(set(sums) == expected_files - {'SHA256SUMS'}, 'incomplete checksums')
+    expected_packaged = {'LICENSE.txt'} | {m['name'] + '.glb' for m in models}
+    require({p.name for p in OUTPUT.iterdir()} == expected_packaged, 'unexpected or missing model files')
+    require({p.name for p in MANIFEST.iterdir()} == {'models.json'}, 'unexpected or missing model manifest files')
     require(matches_sha(OUTPUT / 'LICENSE.txt', catalogue['provenance']['licenseSha256']), 'license hash')
     for model in models:
         data = (OUTPUT / (model['name'] + '.glb')).read_bytes()
@@ -515,7 +516,8 @@ def check_local():
         require(model['description'] == SELECTION[model['name']], 'description drift')
         for key, value in geometry(data).items():
             require(close(model[key], value), model['name'] + ': geometry drift in ' + key)
-    require(sum(p.stat().st_size for p in OUTPUT.iterdir()) <= 3000000, 'total budget')
+    total = sum(p.stat().st_size for p in OUTPUT.iterdir()) + sum(p.stat().st_size for p in MANIFEST.iterdir())
+    require(total <= 3000000, 'total budget')
     require(same_text(MODULE, module_text(models).encode()), 'VeraModels.ets is stale')
     return models
 
@@ -559,15 +561,16 @@ def main():
         if args.source:
             outputs, module = generate(args.source)
             for name, data in outputs.items():
-                require((OUTPUT / name).read_bytes() == data, 'non-reproducible output: ' + name)
+                require(output_path(name).read_bytes() == data, 'non-reproducible output: ' + name)
             require(MODULE.read_bytes() == module, 'non-reproducible module')
-        print('Verified', len(models), 'models; checksums, transformed bounds, hull containment, budgets and catalogue API')
+        print('Verified', len(models), 'models; asset hashes, transformed bounds, hull containment, budgets and catalogue API')
     else:
         require(args.source is not None, 'generation requires --source PATH')
         outputs, module = generate(args.source)
         OUTPUT.mkdir(exist_ok=True)
+        MANIFEST.mkdir(exist_ok=True)
         for name, data in outputs.items():
-            (OUTPUT / name).write_bytes(data)
+            output_path(name).write_bytes(data)
         MODULE.write_bytes(module)
         check_local()
         print('Generated', len(SELECTION), 'models;', sum(map(len, outputs.values())), 'asset bytes')

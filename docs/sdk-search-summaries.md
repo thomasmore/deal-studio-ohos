@@ -18,7 +18,7 @@
    JSDoc функции (все перегрузки, описание класса, параметры, возвращаемое,
    ошибки), отдаёт `deepseek-flash` и получает 1–2 предложения: что функция
    делает простыми словами и для чего её обычно берут. Результат лежит в
-   `tools/sdk-summaries.json` (11 684 функции, по ключу `Kit.module.name`).
+   summary-поля в `entry/src/main/resources/rawfile/sdk-index.json` (11 684 функции, по ключу `Kit.module.name`).
 2. **Одна запись на функцию.** SDK объявляет одну операцию несколько раз
    (callback- и promise-форма, старый и новый тип результата, иногда в разных
    файлах). Раньше каждое объявление было записью индекса, и в топ-8 повторялись
@@ -28,8 +28,9 @@
 3. **Текст эмбеддинга — `kit module name summary`.** Summary заменяет описание, а
    не добавляется к нему. Если summary нет, остаётся описание. Тот же текст в
    `VeraSdkEmbeddingCache.ets` и `tools/build-sdk-embeddings.py`. `FORMAT_VERSION`
-   поднят до 4: заголовок кэша хэширует только идентификаторы и модель, не текст,
-   поэтому без этого старый кэш на телефоне остался бы «валидным».
+   поднят до 5: `sourceHash` в заголовке кэша считается по нормализованному тексту
+   эмбеддинга каждой записи (и `modelHash` — по имени модели), поэтому изменение
+   summary, описания или модели делает старый кэш недействительным.
 4. **Токенный поиск** учитывает слова и описания, и summary.
 5. **Модель получает summary** в поле `description` ответа `find_sdk_function`, а
    кандидатов теперь 16 вместо 8 (`SDK_SEARCH_LIMIT`).
@@ -174,13 +175,16 @@ R@k по векторам из приложения: R@1 0,29, R@3 0,48, R@8 0,6
 исходного дерева OpenHarmony SDK.
 
 ```bash
-# summary (нужен ключ DeepSeek в ~/.deepseek-key; в репозиторий не попадает)
+# summary (нужен ключ DeepSeek в ~/.deepseek-key; в репозиторий не попадает).
+# Скрипт берёт готовые summary из текущего sdk-index.json, поэтому в модель
+# уходят только новые/изменившиеся функции; временный файл можно не хранить.
 python3 tools/build-sdk-summaries.py --sdk-dir "${SDK_API_DIR:?Export SDK_API_DIR with the SDK API source directory}" \
-    --out tools/sdk-summaries.json --include-system
+    --out /tmp/sdk-summaries.json --include-system
 
-# индекс (одна запись на функцию, с summary) и эмбеддинги
+# индекс (одна запись на функцию, с summary); без --summaries он сохраняет
+# summary, уже лежащие в старом sdk-index.json
 python3 tools/build-sdk-index.py --sdk-dir "${SDK_API_DIR:?Export SDK_API_DIR with the SDK API source directory}" \
-    --summaries tools/sdk-summaries.json \
+    --summaries /tmp/sdk-summaries.json \
     --out entry/src/main/resources/rawfile/sdk-index.json
 python3 tools/build-sdk-embeddings.py --model <embeddinggemma-300m-q4_k_m.gguf> \
     --llama-embedding entry/src/main/cpp/llama.cpp/build-host/bin/llama-embedding
@@ -191,7 +195,7 @@ python3 tools/sdk-gold-host.py --gold docs/prompts/sdk-gold-50.json \
     --llama-embedding entry/src/main/cpp/llama.cpp/build-host/bin/llama-embedding
 
 # сравнение вариантов текста эмбеддинга (оффлайн)
-python3 tools/sdk-search-lab.py --summaries tools/sdk-summaries.json ...
+python3 tools/sdk-search-lab.py --summaries /tmp/sdk-summaries.json ...
 
 # eval на телефоне (запускается со страницы Generate), потом скрипт оценки
 hdc shell aa start -a EntryAbility -b com.vera.probe.dyn --ps veraSdkEval 1
@@ -209,7 +213,7 @@ python3 tools/eval-sdk-selection.py results/sdk-eval.log
   `tools/sdk-gold-host.py`, `tools/eval-sdk-selection.py`;
   изменены `tools/build-sdk-index.py`, `tools/build-sdk-embeddings.py`,
   `tools/generate-sdk-backend.py`.
-- Данные: `tools/sdk-summaries.json`, `docs/prompts/sdk-gold-50.json`,
+- Данные: summary внутри `entry/src/main/resources/rawfile/sdk-index.json`, `docs/prompts/sdk-gold-50.json`,
   `docs/prompts/sdk-selection-gold.md`,
   `entry/src/main/resources/rawfile/sdk-selection-gold.json`.
 - Логи и результаты: `results/sdk-eval-*.log`, `results/sdk-bench-*.log`,

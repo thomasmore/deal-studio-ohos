@@ -1,7 +1,8 @@
 """
 Precomputes EmbeddingGemma vectors for every entry in entry/src/main/
-resources/rawfile/celia-intent-index.json, host-side, and writes them in the
-exact binary format VeraCeliaIntentEmbeddingCache.ets expects -- the celia
+resources/rawfile/celia-intent-index.json (the source-shaped object), host-side, and writes them in the
+exact binary format VeraCeliaIntentEmbeddingCache.ets expects via the shared
+VeraEmbeddingCache.ets loader -- the celia
 corpus doesn't vary per device (unlike the old per-device intent-embeddings.
 json), so, like the SDK surface, it is embedded once, offline: the phone only
 reads this file and reports one that does not match the index or the model.
@@ -28,23 +29,25 @@ import time
 from pathlib import Path
 
 MAGIC = 0x56434931  # 'VCI1' -- must match VeraCeliaIntentEmbeddingCache.ets's MAGIC
-FORMAT_VERSION = 1  # must match FORMAT_VERSION there
+FORMAT_VERSION = 2  # must match FORMAT_VERSION there; 2 = fingerprint covers the normalized embedding text
 MODEL_FILE = 'embeddinggemma-300m-q4_k_m.gguf'  # must match VeraEmbeddings.MODEL_FILE
 
 
 def fnv1a(s: str, seed: int) -> int:
     h = seed
-    for ch in s:
-        h = (h ^ ord(ch)) & 0xFFFFFFFF
-        h = (h * 0x01000193) & 0xFFFFFFFF
+    # UTF-16 code units, matching JavaScript/ArkTS charCodeAt in
+    # VeraEmbeddingCache.ets.
+    data = s.encode('utf-16-le')
+    for i in range(0, len(data), 2):
+        h = ((h ^ (data[i] | (data[i + 1] << 8))) * 0x01000193) & 0xFFFFFFFF
     return h
 
 
 def source_hash(entries: list) -> int:
     h = 0x811c9dc5
     for e in entries:
-        key = f"{e['bundle']}/{e['intentName']}"
-        h = fnv1a(key, h)
+        h = fnv1a(embedding_text(e), h)
+        h = fnv1a('\x00', h)
     return h
 
 
@@ -96,7 +99,13 @@ def main() -> int:
     ap.add_argument('--threads', default=8, type=int)
     args = ap.parse_args()
 
-    entries = json.loads(args.celia_index.read_text())
+    rows = json.loads(args.celia_index.read_text())
+    entries = []
+    for key in sorted(rows):
+        bundle, _, intent_name = key.partition('/')
+        row = rows[key]
+        entries.append({'bundle': bundle, 'intentName': intent_name,
+                        'name': row.get('tool', ''), 'description': row.get('summary', '')})
     print(f'{len(entries)} entries from {args.celia_index}', file=sys.stderr)
 
     all_vecs: list = []

@@ -53,16 +53,20 @@ export class CeliaIntentEntry {
   paramHints: string[] = []
 }
 
-/** JSON produced by tools/flatten-celia-intent-index.py -> typed entries, hinted once. */
+/** JSON produced by tools/build-celia-intent-index.py (object keyed bundle/IntentName) -> typed entries, hinted once. */
 export function parseCeliaIntentIndex(json: string): CeliaIntentEntry[] {
-  let raw = JSON.parse(json) as Record<string, Object>[]
+  let raw = JSON.parse(json) as Record<string, Object>
   let entries: CeliaIntentEntry[] = []
-  for (let obj of raw) {
+  let keys = Object.keys(raw)
+  keys.sort()
+  for (let key of keys) {
+    let slash = key.indexOf('/')
+    let obj = raw[key] as Record<string, Object>
     let e = new CeliaIntentEntry()
-    e.bundle = obj['bundle'] as string
-    e.intentName = obj['intentName'] as string
-    e.name = obj['name'] as string
-    e.description = obj['description'] as string
+    e.bundle = slash >= 0 ? key.substring(0, slash) : key
+    e.intentName = slash >= 0 ? key.substring(slash + 1) : ''
+    e.name = (obj['tool'] as string | undefined) ?? ''
+    e.description = (obj['summary'] as string | undefined) ?? ''
     let rawParams = obj['params'] as Record<string, Object>[]
     for (let p of rawParams) {
       let param = new CeliaParam()
