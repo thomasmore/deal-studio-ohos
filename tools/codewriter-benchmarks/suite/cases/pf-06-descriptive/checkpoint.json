@@ -1,7 +1,7 @@
 {
   "schema": "codewriter-benchmarks-planning-checkpoint",
   "id": "pf-06-descriptive",
-  "controls": "true,true,true,true,true,true,true,true",
+  "controls": "true,true,true,true,true,true",
   "input": {
     "entry": "buildScreen",
     "prompt": "Let me record cash put into or taken out of named envelopes, and show each envelope's balance and the total cash left.",
@@ -9,45 +9,27 @@
     "change": "",
     "saved": "",
     "widget": false,
-    "composition": null,
-    "generation": null,
-    "program": null,
-    "thinking": false
+    "composition": null
   },
   "responses": [
     {
       "role": "plan",
-      "key": "14933:71b8be71:-5ef8823",
-      "value": "{\"title\":\"Envelope Cash\",\"eyebrow\":\"CASH TRACKER\",\"subtitle\":\"Log cash in and out of each named envelope and see what's left.\",\"inputs\":[],\"constants\":[],\"needs\":[{\"type\":\"entries\",\"id\":\"cashEntries\",\"label\":\"Cash movements\",\"fields\":[{\"id\":\"envelope\",\"label\":\"Envelope\",\"kind\":\"text\",\"value\":\"\"},{\"id\":\"direction\",\"label\":\"Direction\",\"kind\":\"text\",\"value\":\"in\"},{\"id\":\"amount\",\"label\":\"Amount\",\"kind\":\"number\",\"measure\":\"money\",\"unit\":\"\",\"value\":0,\"decimals\":2}]},{\"type\":\"figure\",\"id\":\"totalCashLeft\",\"label\":\"Total cash left\",\"means\":\"All cash currently held across every envelope: money put in minus money taken out.\",\"format\":\"money\",\"unit\":\"\",\"formula\":\"entries.total\",\"example\":{\"given\":{\"entries.total\":250},\"result\":250}},{\"type\":\"content\",\"id\":\"envelopeBalances\",\"what\":\"Lists each named envelope with its balance, worked out from the cash movements recorded for it: money put in minus money taken out. Envelopes appear as soon as a movement names them, and the list updates as movements are added or removed.\",\"from\":\"show each envelope's balance\"}],\"questions\":[]}"
+      "key": "15051:7059718d:-7d194e5d",
+      "value": "{\"title\": \"Envelope Cash\", \"eyebrow\": \"CASH TRACKER\", \"subtitle\": \"Log cash in and out of each named envelope and see what's left.\", \"inputs\": [], \"constants\": [], \"needs\": [{\"type\": \"entries\", \"id\": \"cashEntries\", \"label\": \"Cash movements\", \"fields\": [{\"id\": \"envelope\", \"label\": \"Envelope\", \"kind\": \"text\", \"value\": \"\"}, {\"id\": \"amount\", \"label\": \"Amount\", \"kind\": \"number\", \"measure\": \"money\", \"unit\": \"\", \"value\": 0}, {\"id\": \"direction\", \"label\": \"In or out\", \"kind\": \"toggle\", \"value\": 1}]}, {\"type\": \"figure\", \"id\": \"totalCashLeft\", \"label\": \"Total cash left\", \"means\": \"All cash in the envelopes added up, money put in minus money taken out.\", \"format\": \"money\", \"unit\": \"\", \"formula\": \"entries.total\", \"example\": {\"given\": {\"entries.total\": 240}, \"result\": 240}}, {\"type\": \"content\", \"what\": \"Lists each named envelope with its balance, worked out from the cash movements logged for it (money put in minus money taken out), and shows the total cash left across all envelopes. The person adds a movement by naming the envelope, entering the amount and marking it as put in or taken out; the list updates as movements are added or removed.\", \"from\": \"record cash put into or taken out of named envelopes, and show each envelope's balance and the total cash left\"}], \"questions\": []}"
     },
     {
       "role": "selector",
-      "key": "8306:41bcf2c0:-62ad5038",
-      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"list.part\":{\"type\":\"choice\",\"choice\":\"record_log\",\"confidence\":0.77,\"probabilities\":{\"part\":0.17,\"record_log\":0.8,\"quick_log\":0,\"dose_schedule\":0,\"due_items\":0,\"points_ledger\":0.03,\"reading_status\":0}},\"ready.0\":{\"type\":\"choice\",\"choice\":\"none\",\"confidence\":0.32,\"probabilities\":{\"checklist\":0.03,\"key_facts\":0.01,\"trend_chart\":0,\"spotlight\":0,\"search_list\":0.01,\"data_table\":0.28,\"timeline\":0,\"bar_chart\":0.29,\"itinerary\":0,\"idea_deck\":0,\"none\":0.38}},\"whose.0\":{\"type\":\"choice\",\"choice\":\"own\",\"confidence\":0.82,\"probabilities\":{\"own\":0.91,\"written\":0.09}},\"real_data\":{\"type\":\"choice\",\"choice\":\"false\",\"confidence\":0.92,\"probabilities\":{\"true\":0.04,\"false\":0.96}}},\"usage\":{\"input_tokens\":2294,\"output_tokens\":240}}"
+      "key": "7227:-2bf820dd:1ad4e7f",
+      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"theme\":{\"type\":\"choice\",\"choice\":\"technical\",\"confidence\":0.82,\"probabilities\":{\"clean\":0.13,\"soft\":0.01,\"expressive\":0,\"technical\":0.86,\"playful\":0}},\"asked.value.totalCashLeft\":{\"type\":\"choice\",\"choice\":\"asked\",\"confidence\":1,\"probabilities\":{\"asked\":1,\"added\":0}},\"written.totalCashLeft\":{\"type\":\"choice\",\"choice\":\"wrong\",\"confidence\":0.44,\"probabilities\":{\"right\":0.28,\"wrong\":0.72}},\"expr.totalCashLeft\":{\"type\":\"choice\",\"choice\":\"unavailable\",\"confidence\":0.62,\"probabilities\":{\"copy:entryTotal:\":0.3,\"divide:entryTotal:entryCount\":0,\"divide_up:entryTotal:entryCount\":0,\"round_up:entryTotal:\":0,\"unavailable\":0.7}},\"steps.totalCashLeft\":{\"type\":\"choice\",\"choice\":\"one\",\"confidence\":0.18,\"probabilities\":{\"one\":0.59,\"more\":0.41}},\"show.totalCashLeft\":{\"type\":\"choice\",\"choice\":\"stat\",\"confidence\":0.31,\"probabilities\":{\"stat\":0.54,\"hero\":0.46,\"progress\":0}},\"record.layout\":{\"type\":\"choice\",\"choice\":\"none\",\"confidence\":0.5,\"probabilities\":{\"editable\":0.25,\"none\":0.75}},\"record.need.0\":{\"type\":\"choice\",\"choice\":\"total\",\"confidence\":0.67,\"probabilities\":{\"edit\":0,\"result\":0.03,\"total\":0.7,\"order\":0,\"writer\":0.11,\"details\":0,\"search\":0,\"group\":0.16,\"split\":0,\"adjust\":0,\"status\":0}},\"record.need.1\":{\"type\":\"choice\",\"choice\":\"total\",\"confidence\":0.74,\"probabilities\":{\"edit\":0,\"result\":0.02,\"total\":0.76,\"order\":0,\"writer\":0.04,\"details\":0,\"search\":0,\"group\":0.18,\"split\":0,\"adjust\":0,\"status\":0}},\"record.group\":{\"type\":\"choice\",\"choice\":\"sum_f0_f1\",\"confidence\":0.79,\"probabilities\":{\"count_f0\":0,\"sum_f0_f1\":0.84,\"split_f0_f1\":0,\"none\":0.16}},\"record.search\":{\"type\":\"choice\",\"choice\":\"none\",\"confidence\":0.66,\"probabilities\":{\"f0\":0.17,\"none\":0.83}},\"record.adjust\":{\"type\":\"choice\",\"choice\":\"none\",\"confidence\":0.14,\"probabilities\":{\"f1\":0.43,\"none\":0.57}},\"record.status\":{\"type\":\"choice\",\"choice\":\"f2\",\"confidence\":0.16,\"probabilities\":{\"f2\":0.58,\"none\":0.42}},\"record.details\":{\"type\":\"choice\",\"choice\":\"none\",\"confidence\":0.96,\"probabilities\":{\"open\":0.02,\"none\":0.98}}},\"usage\":{\"input_tokens\":2336,\"output_tokens\":688}}"
     },
     {
       "role": "selector",
-      "key": "4890:-553530e7:41f2beb1",
-      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"theme\":{\"type\":\"choice\",\"choice\":\"technical\",\"confidence\":0.81,\"probabilities\":{\"clean\":0.14,\"soft\":0.01,\"expressive\":0,\"technical\":0.85,\"playful\":0}},\"asked.value.totalCashLeft\":{\"type\":\"choice\",\"choice\":\"asked\",\"confidence\":1,\"probabilities\":{\"asked\":1,\"added\":0}},\"written.totalCashLeft\":{\"type\":\"choice\",\"choice\":\"wrong\",\"confidence\":0.22,\"probabilities\":{\"right\":0.39,\"wrong\":0.61}},\"expr.totalCashLeft\":{\"type\":\"choice\",\"choice\":\"unavailable\",\"confidence\":0.52,\"probabilities\":{\"copy:entryTotal:\":0.38,\"divide:entryTotal:entryCount\":0,\"divide_up:entryTotal:entryCount\":0,\"round_up:entryTotal:\":0,\"unavailable\":0.62}},\"steps.totalCashLeft\":{\"type\":\"choice\",\"choice\":\"one\",\"confidence\":0.1,\"probabilities\":{\"one\":0.55,\"more\":0.45}},\"show.totalCashLeft\":{\"type\":\"choice\",\"choice\":\"hero\",\"confidence\":0.34,\"probabilities\":{\"stat\":0.44,\"hero\":0.56,\"progress\":0}},\"asked.field.envelope\":{\"type\":\"choice\",\"choice\":\"asked\",\"confidence\":0.96,\"probabilities\":{\"asked\":0.98,\"added\":0.02}},\"asked.field.direction\":{\"type\":\"choice\",\"choice\":\"asked\",\"confidence\":0.88,\"probabilities\":{\"asked\":0.94,\"added\":0.06}},\"asked.field.amount\":{\"type\":\"choice\",\"choice\":\"asked\",\"confidence\":0.96,\"probabilities\":{\"asked\":0.98,\"added\":0.02}},\"within.value.totalCashLeft\":{\"type\":\"choice\",\"choice\":\"none\",\"confidence\":0.74,\"probabilities\":{\"ready.0\":0.13,\"none\":0.87}}},\"usage\":{\"input_tokens\":1583,\"output_tokens\":429}}"
-    },
-    {
-      "role": "content",
-      "key": "2635:-212bc5d:-540f25b9",
-      "value": "{\"title\":\"Envelope Cash\",\"eyebrow\":\"\",\"supporting\":\"\",\"section1_form_title\":\"Record Movement\",\"section1_who_label\":\"Envelope\",\"section1_amount_label\":\"Amount\",\"section1_currency\":\"$\",\"section1_labels\":[\"Groceries\",\"Rent\",\"Savings\",\"Travel\",\"Gifts\",\"Utilities\"]}"
-    },
-    {
-      "role": "selector",
-      "key": "8164:-5a92dc65:7d78cbf5",
-      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"does.0\":{\"type\":\"choice\",\"choice\":\"no\",\"confidence\":1,\"probabilities\":{\"yes\":0,\"no\":1}}},\"usage\":{\"input_tokens\":2670,\"output_tokens\":33}}"
+      "key": "14874:-5bc4572b:-668625d9",
+      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"does.0\":{\"type\":\"choice\",\"choice\":\"no\",\"confidence\":0.44,\"probabilities\":{\"yes\":0.28,\"no\":0.72}}},\"usage\":{\"input_tokens\":4586,\"output_tokens\":33}}"
     },
     {
       "role": "lookup",
-      "key": "367:-70091c7d:6c64e51d",
-      "value": ""
-    },
-    {
-      "role": "lookup",
-      "key": "237:-790304d1:795c52d9",
+      "key": "355:5b974520:72d2658c",
       "value": ""
     }
   ]

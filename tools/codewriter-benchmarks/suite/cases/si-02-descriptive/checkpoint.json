@@ -1,7 +1,7 @@
 {
   "schema": "codewriter-benchmarks-planning-checkpoint",
   "id": "si-02-descriptive",
-  "controls": "true,true,true,true,true,true,true,true",
+  "controls": "true,true,true,true,true,true",
   "input": {
     "entry": "buildScreen",
     "prompt": "Give each pantry product a quantity. Let me add purchases, subtract what I use, correct mistakes, and see quantities per product and total units.",
@@ -9,36 +9,18 @@
     "change": "",
     "saved": "",
     "widget": false,
-    "composition": null,
-    "generation": null,
-    "program": null,
-    "thinking": false
+    "composition": null
   },
   "responses": [
     {
       "role": "plan",
-      "key": "14960:88d632a:7ab9d728",
-      "value": "{\"title\":\"Pantry Tracker\",\"eyebrow\":\"PANTRY\",\"subtitle\":\"Track what you buy, use and have on hand\",\"inputs\":[],\"constants\":[],\"needs\":[{\"type\":\"entries\",\"id\":\"pantryEntries\",\"label\":\"Pantry movements\",\"fields\":[{\"id\":\"product\",\"label\":\"Product\",\"kind\":\"text\",\"value\":\"\"},{\"id\":\"change\",\"label\":\"Change\",\"kind\":\"number\",\"measure\":\"count\",\"unit\":\"units\",\"value\":0,\"decimals\":0}],\"uses\":[]},{\"type\":\"figure\",\"id\":\"totalUnits\",\"label\":\"Total units\",\"means\":\"The sum of all quantities on hand across every product\",\"format\":\"count\",\"unit\":\"units\",\"formula\":\"entries.total\",\"example\":{\"given\":{\"entries.total\":42},\"result\":42}},{\"type\":\"content\",\"id\":\"productQuantities\",\"what\":\"Lists each pantry product with its current quantity, worked out from the movements recorded for it: purchases add to the product's quantity, uses subtract from it, and a correction sets the product's quantity to the corrected number. The list updates as entries are added or removed.\",\"from\":\"see quantities per product\"},{\"type\":\"other\",\"what\":\"Correct mistakes by editing or removing a movement\"}],\"questions\":[]}"
+      "key": "15078:-3a8d4efa:4038a16",
+      "value": "{\"title\": \"Pantry Tracker\", \"eyebrow\": \"PANTRY\", \"subtitle\": \"Track what's in the pantry, add purchases, subtract use, fix mistakes.\", \"inputs\": [], \"constants\": [], \"needs\": [{\"type\": \"entries\", \"id\": \"pantryEntries\", \"label\": \"Pantry changes\", \"fields\": [{\"id\": \"product\", \"label\": \"Product\", \"kind\": \"text\", \"value\": \"\"}, {\"id\": \"change\", \"label\": \"Change\", \"kind\": \"number\", \"measure\": \"count\", \"unit\": \"units\", \"value\": 1, \"decimals\": 0}], \"what\": \"Each entry is one change to a product's stock: a purchase is a positive number, use is a negative number, and a correction is the difference that puts the count right. The list shows every entry with its product, change and time added, and any entry can be removed to undo it. The app keeps the running quantity for each product and the total units across all products.\"}, {\"type\": \"figure\", \"id\": \"totalUnits\", \"label\": \"Total units\", \"means\": \"All units in the pantry, purchases minus use and corrections\", \"format\": \"count\", \"unit\": \"units\", \"formula\": \"pantryEntries.total\", \"example\": {\"given\": {\"pantryEntries.total\": 42}, \"result\": 42}}], \"questions\": []}"
     },
     {
       "role": "selector",
-      "key": "8459:-223131d5:6b3eeb45",
-      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"list.part\":{\"type\":\"choice\",\"choice\":\"part\",\"confidence\":0.45,\"probabilities\":{\"part\":0.53,\"record_log\":0.46,\"quick_log\":0,\"dose_schedule\":0,\"due_items\":0,\"points_ledger\":0.01,\"reading_status\":0}},\"ready.0\":{\"type\":\"choice\",\"choice\":\"data_table\",\"confidence\":0.59,\"probabilities\":{\"checklist\":0.03,\"key_facts\":0.01,\"trend_chart\":0,\"spotlight\":0,\"search_list\":0,\"data_table\":0.63,\"timeline\":0.01,\"bar_chart\":0.03,\"itinerary\":0,\"idea_deck\":0,\"none\":0.29}},\"whose.0\":{\"type\":\"choice\",\"choice\":\"own\",\"confidence\":0.72,\"probabilities\":{\"own\":0.86,\"written\":0.14}},\"real_data\":{\"type\":\"choice\",\"choice\":\"false\",\"confidence\":0.98,\"probabilities\":{\"true\":0.01,\"false\":0.99}}},\"usage\":{\"input_tokens\":2305,\"output_tokens\":240}}"
-    },
-    {
-      "role": "selector",
-      "key": "7401:369cb145:528e12b",
-      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"theme\":{\"type\":\"choice\",\"choice\":\"technical\",\"confidence\":0.59,\"probabilities\":{\"clean\":0.31,\"soft\":0.02,\"expressive\":0,\"technical\":0.67,\"playful\":0}},\"asked.value.totalUnits\":{\"type\":\"choice\",\"choice\":\"asked\",\"confidence\":0.96,\"probabilities\":{\"asked\":0.98,\"added\":0.02}},\"written.totalUnits\":{\"type\":\"choice\",\"choice\":\"right\",\"confidence\":0.36,\"probabilities\":{\"right\":0.68,\"wrong\":0.32}},\"expr.totalUnits\":{\"type\":\"choice\",\"choice\":\"copy:entryTotal:\",\"confidence\":0.61,\"probabilities\":{\"copy:entryCount:\":0,\"copy:entryTotal:\":0.64,\"add:entryCount:entryTotal\":0.01,\"subtract:entryCount:entryTotal\":0,\"subtract:entryTotal:entryCount\":0,\"multiply:entryCount:entryCount\":0,\"multiply:entryCount:entryTotal\":0,\"multiply:entryTotal:entryTotal\":0,\"divide:entryCount:entryTotal\":0,\"divide:entryTotal:entryCount\":0,\"divide_up:entryCount:entryTotal\":0,\"divide_up:entryTotal:entryCount\":0,\"round_up:entryCount:\":0,\"round_up:entryTotal:\":0.05,\"unavailable\":0.3}},\"steps.totalUnits\":{\"type\":\"choice\",\"choice\":\"one\",\"confidence\":0.96,\"probabilities\":{\"one\":0.98,\"more\":0.02}},\"show.totalUnits\":{\"type\":\"choice\",\"choice\":\"hero\",\"confidence\":0.33,\"probabilities\":{\"stat\":0.45,\"hero\":0.55,\"progress\":0}},\"asked.field.product\":{\"type\":\"choice\",\"choice\":\"asked\",\"confidence\":0.54,\"probabilities\":{\"asked\":0.77,\"added\":0.23}},\"asked.field.change\":{\"type\":\"choice\",\"choice\":\"asked\",\"confidence\":0.64,\"probabilities\":{\"asked\":0.82,\"added\":0.18}},\"covers.0\":{\"type\":\"choice\",\"choice\":\"list\",\"confidence\":0.65,\"probabilities\":{\"value.totalUnits\":0,\"list\":0.74,\"state\":0,\"none\":0.26}},\"asked.other.0\":{\"type\":\"choice\",\"choice\":\"asked\",\"confidence\":0.98,\"probabilities\":{\"asked\":0.99,\"added\":0.01}},\"within.value.totalUnits\":{\"type\":\"choice\",\"choice\":\"none\",\"confidence\":0.76,\"probabilities\":{\"ready.0\":0.12,\"none\":0.88}},\"within.other.0\":{\"type\":\"choice\",\"choice\":\"none\",\"confidence\":0.3,\"probabilities\":{\"ready.0\":0.35,\"none\":0.65}}},\"usage\":{\"input_tokens\":2315,\"output_tokens\":663}}"
-    },
-    {
-      "role": "selector",
-      "key": "5972:2d5d9030:3036c854",
-      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"does.0\":{\"type\":\"choice\",\"choice\":\"no\",\"confidence\":1,\"probabilities\":{\"yes\":0,\"no\":1}}},\"usage\":{\"input_tokens\":1912,\"output_tokens\":33}}"
-    },
-    {
-      "role": "lookup",
-      "key": "412:-600583f1:-5b2cc007",
-      "value": ""
+      "key": "6014:6f5b11f6:ef9e662",
+      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"theme\":{\"type\":\"choice\",\"choice\":\"technical\",\"confidence\":0.74,\"probabilities\":{\"clean\":0.2,\"soft\":0.01,\"expressive\":0,\"technical\":0.79,\"playful\":0}},\"asked.value.totalUnits\":{\"type\":\"choice\",\"choice\":\"asked\",\"confidence\":1,\"probabilities\":{\"asked\":1,\"added\":0}},\"expr.totalUnits\":{\"type\":\"choice\",\"choice\":\"copy:entryTotal:\",\"confidence\":0.97,\"probabilities\":{\"copy:entryCount:\":0,\"copy:entryTotal:\":0.97,\"add:entryCount:entryTotal\":0,\"subtract:entryCount:entryTotal\":0,\"subtract:entryTotal:entryCount\":0,\"multiply:entryCount:entryCount\":0,\"multiply:entryCount:entryTotal\":0,\"multiply:entryTotal:entryTotal\":0,\"divide:entryCount:entryTotal\":0,\"divide:entryTotal:entryCount\":0,\"divide_up:entryCount:entryTotal\":0,\"divide_up:entryTotal:entryCount\":0,\"round_up:entryCount:\":0,\"round_up:entryTotal:\":0.01,\"unavailable\":0.02}},\"steps.totalUnits\":{\"type\":\"choice\",\"choice\":\"one\",\"confidence\":0.96,\"probabilities\":{\"one\":0.98,\"more\":0.02}},\"show.totalUnits\":{\"type\":\"choice\",\"choice\":\"hero\",\"confidence\":0.68,\"probabilities\":{\"stat\":0.21,\"hero\":0.79,\"progress\":0}},\"record.layout\":{\"type\":\"choice\",\"choice\":\"editable\",\"confidence\":0.86,\"probabilities\":{\"editable\":0.93,\"none\":0.07}},\"record.need.0\":{\"type\":\"choice\",\"choice\":\"total\",\"confidence\":0.83,\"probabilities\":{\"edit\":0,\"result\":0.05,\"total\":0.85,\"order\":0,\"writer\":0.04,\"details\":0,\"search\":0,\"group\":0.05,\"split\":0,\"adjust\":0.01}},\"record.group\":{\"type\":\"choice\",\"choice\":\"sum_f0_f1\",\"confidence\":0.87,\"probabilities\":{\"count_f0\":0.01,\"sum_f0_f1\":0.9,\"split_f0_f1\":0,\"none\":0.09}},\"record.search\":{\"type\":\"choice\",\"choice\":\"none\",\"confidence\":0.5,\"probabilities\":{\"f0\":0.25,\"none\":0.75}},\"record.adjust\":{\"type\":\"choice\",\"choice\":\"f1\",\"confidence\":0.7,\"probabilities\":{\"f1\":0.85,\"none\":0.15}},\"record.details\":{\"type\":\"choice\",\"choice\":\"none\",\"confidence\":0.94,\"probabilities\":{\"open\":0.03,\"none\":0.97}}},\"usage\":{\"input_tokens\":2071,\"output_tokens\":682}}"
     }
   ]
 }

@@ -1,7 +1,7 @@
 {
   "schema": "codewriter-benchmarks-planning-checkpoint",
   "id": "sc-05-descriptive",
-  "controls": "true,true,true,true,true,true,true,true",
+  "controls": "true,true,true,true,true,true",
   "input": {
     "entry": "buildScreen",
     "prompt": "Keep gifts with recipient, occasion, date, description, and cost. Let me revisit each entry and see total spending per person so I don't forget past gifts.",
@@ -9,45 +9,17 @@
     "change": "",
     "saved": "",
     "widget": false,
-    "composition": null,
-    "generation": null,
-    "program": null,
-    "thinking": false
+    "composition": null
   },
   "responses": [
     {
       "role": "plan",
-      "key": "14970:6ff0fae0:650038ba",
-      "value": "{\"title\": \"Gift Log\", \"eyebrow\": \"GIFT TRACKER\", \"subtitle\": \"Remember every gift and what you spent per person\", \"inputs\": [], \"constants\": [], \"needs\": [{\"type\": \"entries\", \"id\": \"giftEntries\", \"label\": \"Gifts\", \"fields\": [{\"id\": \"recipient\", \"label\": \"Recipient\", \"kind\": \"text\", \"value\": \"\"}, {\"id\": \"occasion\", \"label\": \"Occasion\", \"kind\": \"text\", \"value\": \"\"}, {\"id\": \"giftDate\", \"label\": \"Date\", \"kind\": \"date\", \"value\": 0}, {\"id\": \"description\", \"label\": \"Description\", \"kind\": \"text\", \"value\": \"\"}, {\"id\": \"cost\", \"label\": \"Cost\", \"kind\": \"number\", \"measure\": \"money\", \"unit\": \"\", \"value\": 0, \"decimals\": 2}]}, {\"type\": \"figure\", \"id\": \"totalSpending\", \"label\": \"Total spending\", \"means\": \"the total cost of all gifts recorded\", \"format\": \"money\", \"unit\": \"\", \"formula\": \"entries.total\", \"example\": {\"given\": {\"entries.total\": 120}, \"result\": 120}}, {\"type\": \"content\", \"what\": \"A per-person summary that groups the recorded gifts by recipient and shows each person's total spending, so past gifts are not forgotten. It reads the gift entries and updates as entries are added or removed.\", \"from\": \"see total spending per person so I don't forget past gifts\"}], \"questions\": []}"
-    },
-    {
-      "role": "selector",
-      "key": "8140:-4ecf5377:-5a5dcfd7",
-      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"list.part\":{\"type\":\"choice\",\"choice\":\"record_log\",\"confidence\":0.86,\"probabilities\":{\"part\":0.12,\"record_log\":0.88,\"quick_log\":0,\"dose_schedule\":0,\"due_items\":0,\"points_ledger\":0,\"reading_status\":0}},\"ready.0\":{\"type\":\"choice\",\"choice\":\"none\",\"confidence\":0.35,\"probabilities\":{\"checklist\":0,\"key_facts\":0.01,\"trend_chart\":0,\"spotlight\":0.01,\"search_list\":0,\"data_table\":0.23,\"timeline\":0,\"bar_chart\":0.34,\"itinerary\":0,\"idea_deck\":0,\"none\":0.41}},\"whose.0\":{\"type\":\"choice\",\"choice\":\"own\",\"confidence\":0.92,\"probabilities\":{\"own\":0.96,\"written\":0.04}},\"real_data\":{\"type\":\"choice\",\"choice\":\"false\",\"confidence\":0.86,\"probabilities\":{\"true\":0.07,\"false\":0.93}}},\"usage\":{\"input_tokens\":2258,\"output_tokens\":240}}"
-    },
-    {
-      "role": "selector",
-      "key": "2898:-5b33efb0:-26aa9efc",
-      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"theme\":{\"type\":\"choice\",\"choice\":\"technical\",\"confidence\":0.51,\"probabilities\":{\"clean\":0.3,\"soft\":0.07,\"expressive\":0,\"technical\":0.61,\"playful\":0.02}},\"asked.value.totalSpending\":{\"type\":\"choice\",\"choice\":\"added\",\"confidence\":0.46,\"probabilities\":{\"asked\":0.27,\"added\":0.73}},\"asked.field.recipient\":{\"type\":\"choice\",\"choice\":\"asked\",\"confidence\":0.72,\"probabilities\":{\"asked\":0.86,\"added\":0.14}},\"asked.field.occasion\":{\"type\":\"choice\",\"choice\":\"asked\",\"confidence\":0.74,\"probabilities\":{\"asked\":0.87,\"added\":0.13}},\"asked.field.giftDate\":{\"type\":\"choice\",\"choice\":\"asked\",\"confidence\":0.66,\"probabilities\":{\"asked\":0.83,\"added\":0.17}},\"asked.field.description\":{\"type\":\"choice\",\"choice\":\"asked\",\"confidence\":0.64,\"probabilities\":{\"asked\":0.82,\"added\":0.18}},\"within.value.totalSpending\":{\"type\":\"choice\",\"choice\":\"none\",\"confidence\":0.84,\"probabilities\":{\"ready.0\":0.08,\"none\":0.92}}},\"usage\":{\"input_tokens\":1043,\"output_tokens\":265}}"
-    },
-    {
-      "role": "content",
-      "key": "2642:-9f0bc59:-45987c1d",
-      "value": "{\"title\":\"Gift Tracker\",\"eyebrow\":\"\",\"supporting\":\"\",\"section1_form_title\":\"Add a Gift\",\"section1_who_label\":\"Recipient\",\"section1_amount_label\":\"Cost\",\"section1_currency\":\"$\",\"section1_labels\":[\"Recipient 1\",\"Recipient 2\",\"Recipient 3\"]}"
-    },
-    {
-      "role": "selector",
-      "key": "8121:6a63a0b1:-5d133b95",
-      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"does.0\":{\"type\":\"choice\",\"choice\":\"no\",\"confidence\":0.86,\"probabilities\":{\"yes\":0.07,\"no\":0.93}}},\"usage\":{\"input_tokens\":2658,\"output_tokens\":33}}"
+      "key": "15088:2d306aec:-33a15a7c",
+      "value": "{\"title\": \"Gift Log\", \"eyebrow\": \"GIFT TRACKER\", \"subtitle\": \"Record each gift and see what you've spent per person.\", \"inputs\": [], \"constants\": [], \"needs\": [{\"type\": \"entries\", \"id\": \"giftEntries\", \"label\": \"Gifts\", \"fields\": [{\"id\": \"recipient\", \"label\": \"Recipient\", \"kind\": \"text\", \"value\": \"\"}, {\"id\": \"occasion\", \"label\": \"Occasion\", \"kind\": \"text\", \"value\": \"\"}, {\"id\": \"giftDate\", \"label\": \"Date\", \"kind\": \"date\", \"value\": \"\"}, {\"id\": \"description\", \"label\": \"Description\", \"kind\": \"text\", \"value\": \"\"}, {\"id\": \"cost\", \"label\": \"Cost\", \"kind\": \"number\", \"measure\": \"money\", \"unit\": \"$\", \"value\": 0, \"decimals\": 2}]}, {\"type\": \"figure\", \"id\": \"totalSpending\", \"label\": \"Total spending\", \"means\": \"The total cost of all gifts recorded\", \"format\": \"money\", \"unit\": \"$\", \"formula\": \"entries.total\", \"example\": {\"given\": {\"entries.total\": 245.5}, \"result\": 245.5}}, {\"type\": \"figure\", \"id\": \"spendingPerPerson\", \"label\": \"Spending per person\", \"means\": \"The total cost of gifts recorded for each recipient\", \"format\": \"money\", \"unit\": \"$\", \"formula\": \"entries.total\", \"example\": {\"given\": {\"entries.total\": 245.5}, \"result\": 245.5}}], \"questions\": [], \"screens\": [{\"id\": \"giftList\", \"needs\": [\"giftEntries\", \"totalSpending\", \"spendingPerPerson\"]}, {\"id\": \"giftDetail\", \"needs\": [\"giftEntries\"]}], \"startScreen\": \"giftList\", \"transitions\": [{\"from\": \"giftList\", \"to\": \"giftDetail\", \"on\": \"tap a gift entry to revisit it\", \"record\": \"giftEntries\"}, {\"from\": \"giftDetail\", \"to\": \"giftList\", \"on\": \"save or cancel the entry\"}]}"
     },
     {
       "role": "lookup",
-      "key": "337:68531a7a:2cc1671e",
-      "value": ""
-    },
-    {
-      "role": "lookup",
-      "key": "190:-18c62b42:-671aad0c",
+      "key": "16:-450fb4a8:6986e11c",
       "value": ""
     }
   ]

@@ -1,7 +1,7 @@
 {
   "schema": "codewriter-benchmarks-planning-checkpoint",
   "id": "hf-05-descriptive",
-  "controls": "true,true,true,true,true,true,true,true",
+  "controls": "true,true,true,true,true,true",
   "input": {
     "entry": "buildScreen",
     "prompt": "I take one tablet a day. Let me tick the days I took it, correct missed ticks, and see consecutive completed days through today.",
@@ -9,35 +9,32 @@
     "change": "",
     "saved": "",
     "widget": false,
-    "composition": null,
-    "generation": null,
-    "program": null,
-    "thinking": false
+    "composition": null
   },
   "responses": [
     {
       "role": "plan",
-      "key": "14943:-2742dff2:4c716140",
-      "value": "{\"title\":\"Daily Tablet\",\"eyebrow\":\"DAILY DOSE\",\"subtitle\":\"Tick each day you took your tablet and see your streak.\",\"inputs\":[],\"constants\":[],\"needs\":[{\"type\":\"content\",\"what\":\"A calendar of days for the current month, each day shown as a square that can be ticked or unticked. Tapping a day toggles whether the tablet was taken that day, so a missed tick can be added later and a wrong tick can be removed. Days after today cannot be ticked. The app keeps the ticks between visits.\",\"from\":\"Let me tick the days I took it, correct missed ticks\"},{\"type\":\"figure\",\"id\":\"streakDays\",\"label\":\"Consecutive days\",\"means\":\"How many days in a row, ending today, have been ticked as taken.\",\"format\":\"count\",\"unit\":\"days\",\"formula\":\"0\",\"example\":{\"given\":{},\"result\":0}}],\"questions\":[]}"
+      "key": "15061:-59d70bae:7e8fb33e",
+      "value": "{\"title\": \"Daily Tablet Tracker\", \"eyebrow\": \"DAILY DOSE\", \"subtitle\": \"Tick each day you took your tablet and see your streak.\", \"inputs\": [], \"constants\": [], \"needs\": [{\"type\": \"content\", \"what\": \"A calendar of days for the current month and the months before it, each day shown as a square that is empty, ticked, or marked as missed. The person taps a day to tick it, taps a ticked day again to clear the tick, and can tick a day that was missed to correct it. Today is highlighted and can be ticked. The calendar keeps every tick and correction between visits. It also shows how many days in the month are ticked and how many are missed.\", \"from\": \"Let me tick the days I took it, correct missed ticks\"}, {\"type\": \"figure\", \"id\": \"streakDays\", \"label\": \"Consecutive days\", \"means\": \"The number of days in a row, ending today, that are ticked as taken; if today is not yet ticked, the run ending yesterday is shown.\", \"format\": \"count\", \"unit\": \"days\", \"formula\": \"if(todayTicked, runEndingToday, runEndingYesterday)\", \"example\": {\"given\": {\"todayTicked\": 1, \"runEndingToday\": 12}, \"result\": 12}}], \"questions\": []}"
     },
     {
       "role": "selector",
-      "key": "4331:-56c460bf:-23317167",
-      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"ready.0\":{\"type\":\"choice\",\"choice\":\"none\",\"confidence\":0.85,\"probabilities\":{\"checklist\":0.13,\"key_facts\":0,\"trend_chart\":0,\"spotlight\":0,\"search_list\":0,\"data_table\":0,\"timeline\":0.01,\"bar_chart\":0,\"itinerary\":0,\"idea_deck\":0,\"none\":0.86}},\"whose.0\":{\"type\":\"choice\",\"choice\":\"own\",\"confidence\":0.7,\"probabilities\":{\"own\":0.85,\"written\":0.15}},\"real_data\":{\"type\":\"choice\",\"choice\":\"false\",\"confidence\":0.96,\"probabilities\":{\"true\":0.02,\"false\":0.98}}},\"usage\":{\"input_tokens\":1368,\"output_tokens\":168}}"
+      "key": "7695:-6325f134:526dab8a",
+      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"theme\":{\"type\":\"choice\",\"choice\":\"clean\",\"confidence\":0.61,\"probabilities\":{\"clean\":0.69,\"soft\":0.21,\"expressive\":0,\"technical\":0.1,\"playful\":0}},\"asked.value.streakDays\":{\"type\":\"choice\",\"choice\":\"asked\",\"confidence\":1,\"probabilities\":{\"asked\":1,\"added\":0}},\"functional.need.0\":{\"type\":\"choice\",\"choice\":\"none\",\"confidence\":0.5,\"probabilities\":{\"checklist\":0.42,\"calendar_event\":0.01,\"progress_goal\":0,\"key_facts\":0,\"trend_chart\":0,\"note\":0,\"rating\":0,\"spotlight\":0,\"search_list\":0,\"data_table\":0.01,\"timeline\":0.02,\"bar_chart\":0,\"itinerary\":0,\"reminders\":0.01,\"idea_deck\":0,\"none\":0.53}},\"functional.data.0\":{\"type\":\"choice\",\"choice\":\"own\",\"confidence\":1,\"probabilities\":{\"own\":1,\"written\":0}},\"real_data\":{\"type\":\"choice\",\"choice\":\"false\",\"confidence\":0.94,\"probabilities\":{\"true\":0.03,\"false\":0.97}},\"functional.calendar_event.__EVENT_HOUR_IDX__\":{\"type\":\"choice\",\"choice\":\"none\",\"confidence\":1,\"probabilities\":{\"9\":0,\"12\":0,\"15\":0,\"18\":0,\"none\":1}},\"functional.itinerary.__NAVIGATE_IDX__\":{\"type\":\"choice\",\"choice\":\"false\",\"confidence\":1,\"probabilities\":{\"true\":0,\"false\":1}},\"functional.itinerary.__CALENDAR_IDX__\":{\"type\":\"choice\",\"choice\":\"false\",\"confidence\":0.98,\"probabilities\":{\"true\":0.01,\"false\":0.99}},\"functional.reminders.__CALENDAR_IDX__\":{\"type\":\"choice\",\"choice\":\"false\",\"confidence\":0.82,\"probabilities\":{\"true\":0.09,\"false\":0.91}}},\"usage\":{\"input_tokens\":2342,\"output_tokens\":470}}"
     },
     {
       "role": "selector",
-      "key": "2156:-1c6347f2:-7798d62a",
-      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"theme\":{\"type\":\"choice\",\"choice\":\"clean\",\"confidence\":0.64,\"probabilities\":{\"clean\":0.71,\"soft\":0.23,\"expressive\":0,\"technical\":0.05,\"playful\":0.01}},\"asked.value.streakDays\":{\"type\":\"choice\",\"choice\":\"asked\",\"confidence\":1,\"probabilities\":{\"asked\":1,\"added\":0}},\"written.streakDays\":{\"type\":\"choice\",\"choice\":\"wrong\",\"confidence\":0.54,\"probabilities\":{\"right\":0.23,\"wrong\":0.77}},\"within.value.streakDays\":{\"type\":\"choice\",\"choice\":\"none\",\"confidence\":0.78,\"probabilities\":{\"ready.0\":0.11,\"none\":0.89}}},\"usage\":{\"input_tokens\":858,\"output_tokens\":155}}"
-    },
-    {
-      "role": "selector",
-      "key": "1518:-6e80237d:5ddf9a4d",
-      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"does.0\":{\"type\":\"choice\",\"choice\":\"no\",\"confidence\":1,\"probabilities\":{\"yes\":0,\"no\":1}}},\"usage\":{\"input_tokens\":638,\"output_tokens\":33}}"
+      "key": "1545:43e8ea6e:1b559f00",
+      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"does.0\":{\"type\":\"choice\",\"choice\":\"no\",\"confidence\":1,\"probabilities\":{\"yes\":0,\"no\":1}}},\"usage\":{\"input_tokens\":642,\"output_tokens\":33}}"
     },
     {
       "role": "lookup",
-      "key": "434:40a18cb5:-fdc7dbb",
+      "key": "453:531fdd22:-2ad84930",
+      "value": ""
+    },
+    {
+      "role": "lookup",
+      "key": "307:5eef4b2b:-2d914467",
       "value": ""
     }
   ]

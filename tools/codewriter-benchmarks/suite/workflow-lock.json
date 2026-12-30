@@ -2,32 +2,28 @@
   "schema": "codewriter-benchmarks-lock",
   "files": [
     {
-      "path": "entry/src/main/ets/vera/agent/AgentAlign.ets",
-      "sha256": "ef8b80bce4c957d9fa509d9b5862e61beaf97822b829bc816666d1979233a838"
-    },
-    {
       "path": "entry/src/main/ets/vera/agent/AgentAppContract.ets",
-      "sha256": "1156fbd5dbe435476679042852052d7e8fd3da713f1b88d5157fe245427f7e4f"
+      "sha256": "de4430764cd005500f07c96439efa988dea0f360580dadeb6907b3e6038244ef"
     },
     {
       "path": "entry/src/main/ets/vera/agent/AgentAppHost.ets",
-      "sha256": "285494d8aed6fbdab3db9358f4d4414b5e1844ebae7cd931571597b94f3e9032"
+      "sha256": "57e7a9a75ccda3db7454c2893eaf7e7df0591fe4a8faabac4a28a6e5176a88b6"
     },
     {
       "path": "entry/src/main/ets/vera/agent/AgentClaims.ets",
-      "sha256": "a316c8d39f94be8c5aee463f916127fbc34b9d61938683ece183867e569665be"
+      "sha256": "65aeba84180528ab433b21ec6b3b7989f72cb861b66ea49fe115e346b72e0be2"
     },
     {
       "path": "entry/src/main/ets/vera/agent/AgentCustom.ets",
-      "sha256": "ac10f3357008aa16b441e19c65316604637bd0110887047e883239cf8050b960"
+      "sha256": "996e65c9ae4cfd373cfe31d648b90dedbfd572134d40df07aedda81d0ee48f0e"
     },
     {
       "path": "entry/src/main/ets/vera/agent/AgentHole.ets",
-      "sha256": "447ae2d1285cbcfec92c0b3032bb7a692301a9b1ce065ca86a40413a39eeb4b8"
+      "sha256": "80a8368c5c1a46c5a33fa9b5a2ca17f49a64561c3a991d22055348b706f0f619"
     },
     {
       "path": "entry/src/main/ets/vera/agent/AgentHost.ets",
-      "sha256": "543115c868c7d0c3b290b900bce8c5d6ea2e52049e57b2d26a445cce479742ba"
+      "sha256": "774d0b13a74c1c66ab55dde1c04ac116ccffa723e4ffb45c33bcb095a0d5999e"
     },
     {
       "path": "entry/src/main/ets/vera/agent/AgentQuestions.ets",
@@ -43,31 +39,39 @@
     },
     {
       "path": "entry/src/main/ets/vera/agent/AgentSectionEdit.ets",
-      "sha256": "f16b61f4c32673941cbd2b90b430fa55b1096b821b152bb4e0eeb438f3a6175b"
+      "sha256": "9c5d73ef2aaacf258cedb59bb993e332935cbe8eb66f8a64212e6e37440a005e"
     },
     {
       "path": "entry/src/main/ets/vera/agent/AgentSurface.ets",
-      "sha256": "7d31267810a76b9bb96289fac0415321f3d5a91407011ec9522d87bdb83918e4"
+      "sha256": "596adf2fc84432cb3dcafc21e08129d1c11bd1abf75247b6076b96298e05a8bb"
     },
     {
       "path": "entry/src/main/ets/vera/agent/AgentSurfaceEdit.ets",
-      "sha256": "b09f335bfcee3accd45270920a7196431261a46bfad8909946c0c06aaa957cad"
+      "sha256": "65dbc149469ba137bbb0d60fd4dc46cab0777f8f373ff295f1498311e93b01c4"
     },
     {
       "path": "entry/src/main/ets/vera/agent/AgentWidget.ets",
       "sha256": "ff46dc645488b816a4b298c18df9eb57fe79fa43bd43b4af970424dfd7781230"
     },
     {
+      "path": "entry/src/main/ets/vera/agent/AppFormat.ets",
+      "sha256": "cf416f67240d920958daaa63c1fc212730efaec41557786d85591d3ff8b77107"
+    },
+    {
       "path": "entry/src/main/ets/vera/agent/PreparedOperation.ets",
-      "sha256": "9487aa93c3acef774fa1e0a7bc86ee7b13afb20208dd0128b27d994f4831ec35"
+      "sha256": "d46da3b68c798629ee8eb86d8a23d7797610ffff2277ce6d45f15f028e3a3382"
+    },
+    {
+      "path": "entry/src/main/ets/vera/agent/SectionFormat.ets",
+      "sha256": "978f57311b15739cd7b23adb500406a56ad2bb4b633f4f16d7ff4473a6eba4ae"
     },
     {
       "path": "entry/src/main/ets/vera/agent/VeraAgent.ets",
-      "sha256": "25104eff6fc24d2e39ac2981e8d3538e7bc5e47d3aca4b46bb16c706cd0b1973"
+      "sha256": "335a22be7fc276b0e0982ce1435df85cea5f0305f90ee859b8903ccbe0e59d5b"
     },
     {
       "path": "entry/src/main/ets/vera/agent/VeraBuildRoute.ets",
-      "sha256": "a102085c73bd873abb8f74238a4dfbed5d0cc651e628152d517d60af266c3db3"
+      "sha256": "ad89f8bcd428ae1c4533de73333dd97f59bab8c7e63fa9be70464ce4762b0939"
     },
     {
       "path": "entry/src/main/ets/vera/agent/WidgetCheckTask.ets",
@@ -83,7 +87,7 @@
     },
     {
       "path": "entry/src/main/ets/vera/AppNavigation.ets",
-      "sha256": "adf2c8150476e6c6c3221bb81f18665016e955447011665aa5fdc7f7cdfc817f"
+      "sha256": "6268f2751b3bdb1d1db10c4e7480ea0ee7d8f48297354e09e49806567578bf35"
     },
     {
       "path": "entry/src/main/ets/vera/Asks3D.ets",
@@ -99,19 +103,19 @@
     },
     {
       "path": "entry/src/main/ets/vera/benchmarks/BenchmarkRunner.ets",
-      "sha256": "fc6b60f749ac7bb57d6b86a9aec9fa54dfc8b74e2c401af8b0fdd8085c3b11fd"
+      "sha256": "d272484c6ca17663ddcefa56135987534682a0fd89821a42acb52e9e4ecf8774"
     },
     {
       "path": "entry/src/main/ets/vera/benchmarks/BenchmarkWriters.ets",
-      "sha256": "f1f6dcfbb0d659c5dfa43a198633bad39b3abb8c6363df630a9cb4b2af74e18e"
+      "sha256": "9d0963c9be7cd6e614e86190d9b19b5c4ee737d6e43a63e5f18544d60fcea6e7"
     },
     {
       "path": "entry/src/main/ets/vera/benchmarks/DeviceBenchmarkAdapter.ets",
-      "sha256": "c94132b73f9dc4e18260aab92eeac4767a0cff0efb625ab16b750619c25ebdeb"
+      "sha256": "16222725abeeb56f0c6affd81bafb529ff8619fa50c79064402c63efac8cee90"
     },
     {
       "path": "entry/src/main/ets/vera/benchmarks/PlanningCheckpoint.ets",
-      "sha256": "d4b8b584af02d2f272c6ca5e911ea97efe3b667bb17e2d4936d2f36870d9bc05"
+      "sha256": "175e41f6ba01b1c877cd984fac5afb5873862c246bf38cf06f7a0c7a3e9e6cb1"
     },
     {
       "path": "entry/src/main/ets/vera/CardStyle.ets",
@@ -123,119 +127,83 @@
     },
     {
       "path": "entry/src/main/ets/vera/codewriter/CodeRequestHandlers.ets",
-      "sha256": "675e1f346f7ae7bd1a5e0cac17867ef9cf9d5e9228e359028af0fa17fdbdf10d"
+      "sha256": "719ad22bc2ecb851d9c371f8f53fb3dc8e2740cbd2c1d4dac32f6fb7dd2bcf9d"
     },
     {
       "path": "entry/src/main/ets/vera/codewriter/EmptyCodeResponse.ets",
-      "sha256": "7deadefae223921103f02e3646536eab709c5fc7c6cee005dca2928c7256565b"
+      "sha256": "e4f8d7f9b0669c6e1c27ad9cd71abc06ea3e85384d1a1e2426179600ad31f030"
     },
     {
-      "path": "entry/src/main/ets/vera/codewriter/inference/implementations/ChatCompletionsProtocol.ets",
-      "sha256": "32ecd5727d3fb06b9da3069276f990962e47fe3492969801fa578665f20830f7"
+      "path": "entry/src/main/ets/vera/codewriter/local/LocalPrompt.ets",
+      "sha256": "44bd4488e677493486336dd0aab9f4f7eb688bf73560765561585ef7077db5ba"
     },
     {
-      "path": "entry/src/main/ets/vera/codewriter/inference/implementations/HttpInferenceServer.ets",
-      "sha256": "ec5ccdbeb662fd896e0e840fc51f1830a70c26ae05121b8215490bcba6f27921"
-    },
-    {
-      "path": "entry/src/main/ets/vera/codewriter/inference/implementations/LlamaChatInferenceServer.ets",
-      "sha256": "470b55594935ab26df56d93cd5c0d11a8b5ac407b2b8dc0bd9796aed03dca9e1"
-    },
-    {
-      "path": "entry/src/main/ets/vera/codewriter/inference/implementations/LlamaPrefixInferenceServer.ets",
-      "sha256": "ed7235c55beb4d051c31369d60093a3f931e53c096a3498e5ac2de0899bcd67f"
-    },
-    {
-      "path": "entry/src/main/ets/vera/codewriter/inference/implementations/QwenChatTemplate.ets",
-      "sha256": "1d1817830c315653e37faa8ef0fd3bd8a7dd604a0defb315beca0a7d0e688e3d"
-    },
-    {
-      "path": "entry/src/main/ets/vera/codewriter/inference/InferenceServer.ets",
-      "sha256": "8d0fb7390309e07b88693db2b0f5a399c507f8394e40def7ba174936aef9980b"
+      "path": "entry/src/main/ets/vera/codewriter/local/LocalSignatures.ets",
+      "sha256": "ba952e1556f1070528ec1069a59b90df1126c41424c93daebf72f8704d280bf3"
     },
     {
       "path": "entry/src/main/ets/vera/codewriter/pipelines/CatalogueLanguage.ets",
       "sha256": "fda6f58f113dd66410eadf7c70c27da2845f21b2d037a0428b9fc78513a52b6f"
     },
     {
-      "path": "entry/src/main/ets/vera/codewriter/pipelines/conversation/turn/Default.ets",
-      "sha256": "d44d5cc13d23d3da592870cbedaf6fa831396d0e7ab8cba6ecbb36d858708129"
-    },
-    {
-      "path": "entry/src/main/ets/vera/codewriter/pipelines/conversation/turn/Trained.ets",
-      "sha256": "7d9797a932aef6d9385973578aa830dbfd4d1d769e129a000fd8accfd939b8ad"
-    },
-    {
       "path": "entry/src/main/ets/vera/codewriter/pipelines/function/bodies/Default.ets",
-      "sha256": "f18458d242c4e64a36daf0e33572c386de8f343d07fb546c08020206d6fbd460"
+      "sha256": "396f9a1f6f1e8df05200553c7ecc1ceeaf65b30deace40b56f267db1d27d691c"
     },
     {
       "path": "entry/src/main/ets/vera/codewriter/pipelines/function/bodies/Trained.ets",
-      "sha256": "d60b253385db3706aefc2ab02f4da1d872f83f7bdaaf3686cbd84a7625bae927"
+      "sha256": "b29f6b2372a8dda1a9cb1680d00c3958b741e1255463e2ee4a84d529ecbbadd6"
     },
     {
       "path": "entry/src/main/ets/vera/codewriter/pipelines/function/FunctionBodyFormat.ets",
-      "sha256": "cbb9740c1da9bc5e2b04c81f0f1500ccb7fe18727be9e077e3b5d26ff1c2fb0c"
+      "sha256": "64450e1fd1c72be229a2321b4c067072d08994bc9f8f42c30c551cc60eebabf9"
     },
     {
       "path": "entry/src/main/ets/vera/codewriter/pipelines/function/repair/Default.ets",
-      "sha256": "70806954efcbb610236762b3fb17c29bdcbd37943a9eda062bfe04841c85a0bf"
+      "sha256": "b74d34fe83bb6c6ac30916526b74ffad1908e5d9191284899f53c9900f0f44c4"
     },
     {
       "path": "entry/src/main/ets/vera/codewriter/pipelines/function/repair/Trained.ets",
-      "sha256": "2ebf5b0264ca2d440e782471898888b0b6da9eb70cc628282ce36ce9c445ad4a"
+      "sha256": "ffea34d53a6bd8f789e2eb6052ef4d4f443181651b05c87d8186f57aa02d1dd1"
+    },
+    {
+      "path": "entry/src/main/ets/vera/codewriter/pipelines/PipelineResponse.ets",
+      "sha256": "8d229dc30675d8d14b2d3f84663ebc18c0a589323709864041d8b78677c7bb4a"
     },
     {
       "path": "entry/src/main/ets/vera/codewriter/pipelines/program/edit/Default.ets",
-      "sha256": "ff2a2b5d07826df2ceff2e9a10b2be9194fe6653f627caf146341a7dbd11c08d"
-    },
-    {
-      "path": "entry/src/main/ets/vera/codewriter/pipelines/program/edit/Replacement.ets",
-      "sha256": "ec96b8f9c1dc963b4241bac111f0f2bae63a5fdf1d83439fd9772f034b6279cf"
+      "sha256": "85b178a28cdc7a5e5450791649aad06e2c0bf442502c5d4041871b64cc4560f6"
     },
     {
       "path": "entry/src/main/ets/vera/codewriter/pipelines/program/edit/Trained.ets",
-      "sha256": "884e3f036aac0d1f9fa0ae17ee8ab2e386d21e368487ceacdcc7189c4febb687"
-    },
-    {
-      "path": "entry/src/main/ets/vera/codewriter/pipelines/program/initial/Default.ets",
-      "sha256": "4d5e0e1cd1815ed7e27d462e23c5c15becf6bdb83b3bd6ecab57f1833e6bee77"
-    },
-    {
-      "path": "entry/src/main/ets/vera/codewriter/pipelines/program/initial/Trained.ets",
-      "sha256": "7675e3886f7fde3a7a7c7e30347bed1898ca4689c0121c66277b9225e6cc5b82"
+      "sha256": "9a536fc8f0f07086433242db5e1b4ffe1ef97b3149ad0a991d8d4fc09d8aab3d"
     },
     {
       "path": "entry/src/main/ets/vera/codewriter/pipelines/program/ProgramLanguage.ets",
-      "sha256": "555965a8551e37f85afb3a2b96de842fdc1d5029f8e12f0955818207159dd4ca"
+      "sha256": "850e6e2f0471da7837cce5465d792b092f5434e16b36049f2680fa64c7fa5d56"
     },
     {
       "path": "entry/src/main/ets/vera/codewriter/pipelines/program/repair/Default.ets",
-      "sha256": "1157b5c9b72cdccf2d24931becb2d429162bf368c877f6efc02ddb9c4b9f264c"
-    },
-    {
-      "path": "entry/src/main/ets/vera/codewriter/pipelines/program/repair/Replacement.ets",
-      "sha256": "58eff98c50e16d9d218e7ae938a701266567d6c9a7a87b7c67cdbf0c78eac124"
+      "sha256": "c407e31532790ad59956435c55296607d77a75a4323f31917305bf401bcf3d27"
     },
     {
       "path": "entry/src/main/ets/vera/codewriter/pipelines/program/repair/Trained.ets",
-      "sha256": "a81e5d995eb89ef0ab054de5ec05a2454f129465feb68123777881d8908e6a4e"
+      "sha256": "f2a65c1f5256094f98c2d5f59ca6a3606f421a90b3e55a66fab9374ef2fec79b"
     },
     {
       "path": "entry/src/main/ets/vera/codewriter/pipelines/program/rewrite/Default.ets",
-      "sha256": "b41ce7e5a84865a1740283069dfb254ea6de5247cb8300c471de536597319443"
+      "sha256": "ff9d96d44802c400ca3d5ff2f2f78b8462df871f61904791aa001c7b5ed0c823"
     },
     {
       "path": "entry/src/main/ets/vera/codewriter/pipelines/program/rewrite/Trained.ets",
-      "sha256": "d015c1f220e45ea4198aa9ba05bf232bafafa316c6fad593a6cedb04f139e675"
+      "sha256": "cf534dfdccc93266d10be52a0c10cdcb5edce228712b1e74fdc994651d2985c2"
     },
     {
       "path": "entry/src/main/ets/vera/codewriter/pipelines/program/surface/Default.ets",
-      "sha256": "a79b440b307181eaad056a710509f2ae4fe6c09478f983cd03b168eb08addcd5"
+      "sha256": "73361f28961cddeb51d78b645727577f0563dbaf2e2ef8c081a41089dc378128"
     },
     {
       "path": "entry/src/main/ets/vera/codewriter/pipelines/program/surface/Trained.ets",
-      "sha256": "f213c856d9c9217b533edb22a80cafa29dd056a6878673548a8b4f58076d9b3a"
+      "sha256": "7e86fe2b36fe4fe36cc745fcc2731eb734e29f073c30387f4aa3b4bcda07192a"
     },
     {
       "path": "entry/src/main/ets/vera/codewriter/pipelines/section/CompactSectionRules.ets",
@@ -243,43 +211,47 @@
     },
     {
       "path": "entry/src/main/ets/vera/codewriter/pipelines/section/edit/Compact.ets",
-      "sha256": "bd47f920720724450f7fc7d0b3d13e81c7e0b82ecdbd16e0a63475279114ea6d"
+      "sha256": "efc2e5def2ff59b29a45f1107edc16b2391a18e085c7a63623144b98e830bc83"
     },
     {
       "path": "entry/src/main/ets/vera/codewriter/pipelines/section/edit/Default.ets",
-      "sha256": "0a7cb3c3fe322fae1a2cf44955e9bbdc33a240b45cebce242aafc78fe25080de"
+      "sha256": "921505d692cad2af84bb7753720510cc78c437217a344b385c550b03918c75cf"
     },
     {
       "path": "entry/src/main/ets/vera/codewriter/pipelines/section/edit/Trained.ets",
-      "sha256": "725bb7838763f728c2d111db2a210521785f3ce380775e522c881cdd52832a9a"
+      "sha256": "230aa6822270df2157104ba39068a1adc59c0aabb4c263a2b3a277929aedb3b1"
     },
     {
       "path": "entry/src/main/ets/vera/codewriter/pipelines/section/initial/Compact.ets",
-      "sha256": "7925eb6a74ffd636bc8f1c4af368124f00d28bcb1ce62ca91c72d157e76f7ee7"
+      "sha256": "657b77bbc2dfd04f9d6c992d60566ac824c4bbb1d0bc789baeb524074b9adbc3"
     },
     {
       "path": "entry/src/main/ets/vera/codewriter/pipelines/section/initial/Default.ets",
-      "sha256": "3f4de7f4f88ce8b9cbd7fc45d443efb1a39ca4917aef2e22f81a7f23ba95e48a"
+      "sha256": "02d4e52d47a546bf66a902cc3ea12d58a88813c29f6a20291c54fcfed6c5eaa9"
     },
     {
       "path": "entry/src/main/ets/vera/codewriter/pipelines/section/initial/Trained.ets",
-      "sha256": "41f4b64b66dfcca0a4e4b2c7256a0a1147cf8aeaa08fcfb9eb23b1b8e9f5f929"
+      "sha256": "c0a51071b36e0b6e3f1099b252105e304f403bb6e3575a2bbaf8515566669fe7"
     },
     {
       "path": "entry/src/main/ets/vera/codewriter/pipelines/section/rewrite/Compact.ets",
-      "sha256": "d0f59cdff317547c1b9fed292c9ee965c3dae3a7a5186ee2bff2187165952e9c"
+      "sha256": "2a69fc8bbe9d4700dc9c157dd2265a44194edf36799f85c964e1402e97ebb099"
     },
     {
       "path": "entry/src/main/ets/vera/codewriter/pipelines/section/rewrite/Default.ets",
-      "sha256": "fc8bea5a78e79049c37c8abcc77f68e8b42506cf167aa906e732570c38bd72ee"
+      "sha256": "66ad6cdf197fd43d1354d9e442f2e0c72677f8608ae72a38faab9774ce068ec4"
     },
     {
       "path": "entry/src/main/ets/vera/codewriter/pipelines/section/rewrite/Trained.ets",
-      "sha256": "8e8bc75e706cd5f9b6d1b49de7ab36303beaf318fbe7222f95bd81521424463d"
+      "sha256": "f0dcd6986aedc9fdff9584664009c50e18c889589e49f477d2796bf41be1eed4"
+    },
+    {
+      "path": "entry/src/main/ets/vera/codewriter/pipelines/section/SectionPrompt.ets",
+      "sha256": "c722d9a71b5ed474282606488575039540f47dc86b71de15ad7754f203788f3d"
     },
     {
       "path": "entry/src/main/ets/vera/codewriter/pipelines/section/SectionRules.ets",
-      "sha256": "e5e132bbd43c1bb9c931422e1e3f41d8fe33f36e216362511e26bff64979375b"
+      "sha256": "b668a2f7bd279d7146d6ae2a6e7f83ea3530c4023310e82e20accf4b28f7e421"
     },
     {
       "path": "entry/src/main/ets/vera/codewriter/pipelines/SourceText.ets",
@@ -287,79 +259,211 @@
     },
     {
       "path": "entry/src/main/ets/vera/codewriter/pipelines/widget/initial/Default.ets",
-      "sha256": "225bfa681239e373443622640465e5ce22ff55abb2b84e30a6941c7744239d52"
+      "sha256": "f7400070d062283e528dbf003682ab861aed076473c1d3068db94923dce4c723"
     },
     {
       "path": "entry/src/main/ets/vera/codewriter/pipelines/widget/initial/Trained.ets",
-      "sha256": "e088bb5dc82cc010de1c74630005b9d988f7cdb8a382b48a917bb67d26df9b26"
+      "sha256": "d47e26f66b7af5e43bd159f9428d46d5b3c6c8e9fcf687d2157d5d31d3e7b7cb"
     },
     {
       "path": "entry/src/main/ets/vera/codewriter/pipelines/widget/repair/Default.ets",
-      "sha256": "c3b4f098d3978fedce6140517e17009bc9ac93198bf78ba39cabea5a6baefc19"
+      "sha256": "41b7916f9ae91b66a750efb24d45c6bdd5da25928f57585f38027ee3f9cd4cd2"
     },
     {
       "path": "entry/src/main/ets/vera/codewriter/pipelines/widget/repair/Trained.ets",
-      "sha256": "0de30ceacf3bc97d2864c5bcf3d686031a969f634c45f792b70c10c917538b42"
+      "sha256": "4150695c6dea680baac53a36e21890dda3123c4ef6c150aba49a48e55000d709"
+    },
+    {
+      "path": "entry/src/main/ets/vera/codewriter/pipelines/widget/WidgetPrompt.ets",
+      "sha256": "aa9c0e90e723efd436bcede6705469d8a894a889e423523ba905da7029887512"
     },
     {
       "path": "entry/src/main/ets/vera/codewriter/routing/CodeRequestRouter.ets",
-      "sha256": "646f82d85843c983d013c56c83d8fa36b5266c21d4bb186dec6ad6182df68185"
+      "sha256": "878302f206ec7e5d05b2e1b88276bbbff369457e0bc7028a84f8afc332bfc1aa"
+    },
+    {
+      "path": "entry/src/main/ets/vera/codewriter/routing/CodeWriter.ets",
+      "sha256": "dcabf620edfc21fa9dc60ed3acbd656b20f8d7cc38c9af146c076fb119004f58"
     },
     {
       "path": "entry/src/main/ets/vera/codewriter/routing/implementations/CompactSectionRouter.ets",
-      "sha256": "c4f105e07424a101df9c43432d994a0be4f6bb062cd254f30eceeb2ef5317aa8"
+      "sha256": "67a7163231318ac66d72ddb04ffb7fb933513326415352022b93102435d9a724"
     },
     {
       "path": "entry/src/main/ets/vera/codewriter/routing/implementations/DefaultCodeRequestRouter.ets",
-      "sha256": "2aa2c0b8ff499d377d391289c64ab0532852d207a034170257d5f85b82ac539a"
+      "sha256": "4981c3d883c517a59ce530dd82aadee23b9f9419f48a93900bb4c9336a063a7c"
     },
     {
       "path": "entry/src/main/ets/vera/codewriter/routing/implementations/InstalledTrainedModelRouter.ets",
-      "sha256": "2585875bf25aacac6b44d3c4d3a0f2868c2a702dcf0399cf8c841d0818d36bf5"
-    },
-    {
-      "path": "entry/src/main/ets/vera/codewriter/routing/implementations/ReplacementProgramRouter.ets",
-      "sha256": "0a481be46c9dc9a7487e5793c7817c333d9f943c384e9110ca058408e05dd325"
+      "sha256": "4c8ba2a43392ff88b3273665baafa4e73cd2ad3b43dd8367e3e0625e787b515f"
     },
     {
       "path": "entry/src/main/ets/vera/codewriter/routing/implementations/TrainedModelRouter.ets",
-      "sha256": "7d47feadb3e48e80a45702b8077a28e6da6adee8fbcb42c1aab37fc93e330f02"
+      "sha256": "27a1a8ce31a2adb9afe447f8dd44acd8ffbf69dce12f7ab8d9f1e7cf659594df"
     },
     {
       "path": "entry/src/main/ets/vera/codewriter/tools/AppToolDeclarations.ets",
-      "sha256": "86dd174d5888efea6e7710790e848ac463db4af70fd9a8d06b64dc8a75a85401"
+      "sha256": "9dbc0365140d3ac3107809e2ceb5e02b0facefe75b43cfe98437f33a1de61977"
     },
     {
       "path": "entry/src/main/ets/vera/DataValue.ets",
       "sha256": "4d87ccdc6edd347bf14b54be1cf1cab6f4f496515514890b62179eafdc6b23f0"
     },
     {
-      "path": "entry/src/main/ets/vera/DeepSeekEngine.ets",
-      "sha256": "d9f1c01c4d956e48bd77259d1d4861b8ca6c88b2267d93dab7fc5baaeedf2131"
+      "path": "entry/src/main/ets/vera/FormBindingContract.ets",
+      "sha256": "3d21cf8babe364cc45d16c1942a1f3dccb4cf2e2a2dd666c852f4c9b857cce86"
+    },
+    {
+      "path": "entry/src/main/ets/vera/FormBindingIo.ets",
+      "sha256": "c3369be91cb1998089f0edd4301394107e069e89170732e6465bbf4d9b9f3399"
+    },
+    {
+      "path": "entry/src/main/ets/vera/FormBindingReceiver.ets",
+      "sha256": "7cad587288dc155888b89b69330b3cd5ee1e84633d78549a1b9ba38da85209e9"
     },
     {
       "path": "entry/src/main/ets/vera/FormBindings.ets",
-      "sha256": "92bd003ee2249dd5a441725e63bd99dc927bd533995c120d1193d2a76986c644"
+      "sha256": "4e90c197058fe20025574bbf019fcbf967841aec1b9bea2175048faf0e6074ca"
+    },
+    {
+      "path": "entry/src/main/ets/vera/FormBindingTransport.ets",
+      "sha256": "f8b362286b6a1d7123aa8746b39bc97d6c87c23a67d9c5e1d26ec0f4dc49e24b"
+    },
+    {
+      "path": "entry/src/main/ets/vera/FormBindingWriter.ets",
+      "sha256": "ae48cbb7880304b8334b543e5770a811b5dec58ceab9b74580372a8cc4c910ab"
+    },
+    {
+      "path": "entry/src/main/ets/vera/FormCardFrames.ets",
+      "sha256": "85041b53e9dd4002ae238595c362854a63fd5a51149d0d714d13b0bb27088a96"
+    },
+    {
+      "path": "entry/src/main/ets/vera/FormCardPublication.ets",
+      "sha256": "5de8b21b847ca28a1defb1e80b7d07e62f1ca3f78ead6b33ec33db612a217e06"
     },
     {
       "path": "entry/src/main/ets/vera/FormUpdater.ets",
-      "sha256": "12f990c4a6d8d0580795279463187f2ff43b70636b675d132b99a60db2e09832"
+      "sha256": "ad846605e00212bc01b7dbf73841cbb68c6810b7a3eb08823123edb78befebe5"
+    },
+    {
+      "path": "entry/src/main/ets/vera/FunctionalLayouts.ets",
+      "sha256": "aef2d4ae018e6b52a4acc15ce3eeb8e0ad4a6f909c1f724f4afc1972f8c23519"
     },
     {
       "path": "entry/src/main/ets/vera/GfxPaint.ets",
-      "sha256": "cb5dc31d4edbe2623136a86f7bd3164eb45a74a11becfd1872ad27c26d2282ae"
+      "sha256": "e96e787c87606141b6d1e5c7773608dca9bd3438090d34076b2017e531542894"
+    },
+    {
+      "path": "entry/src/main/ets/vera/harness/ChatHarness.ets",
+      "sha256": "40e414dd0a1b901232cbc0c3796db774508a58579a063138f3800195949810b8"
+    },
+    {
+      "path": "entry/src/main/ets/vera/harness/CodeGenHarness.ets",
+      "sha256": "4ee55a558a9927274213a1297c34b48e838313a858eb2bd711584681bee5a0b5"
+    },
+    {
+      "path": "entry/src/main/ets/vera/harness/Discovery.ets",
+      "sha256": "07f60cde4868a75107e68ae020be1c90f9f039048935ca66d71a5d5d861c3fe2"
+    },
+    {
+      "path": "entry/src/main/ets/vera/harness/model/cloud/ChatCompletionsTransport.ets",
+      "sha256": "98d65fb691f28004b561d4c1d6e3641cd93010aeefc130b42ee92f1a23b90429"
+    },
+    {
+      "path": "entry/src/main/ets/vera/harness/model/cloud/ChatEndpoint.ets",
+      "sha256": "17dae2f998d4d637aebe20e575485a0231e494819f8b9cb444cc1db4a48ad8fe"
+    },
+    {
+      "path": "entry/src/main/ets/vera/harness/model/decision/JevProxy.ets",
+      "sha256": "d8b365bfad5afc9ea6044217747ca72405b61734b672e294f5183ad1d176e063"
+    },
+    {
+      "path": "entry/src/main/ets/vera/harness/model/decision/LocalJev.ets",
+      "sha256": "1e90fe70c61f16f5968f04412c5a59d29d4f5dea812150093254b74345e89624"
+    },
+    {
+      "path": "entry/src/main/ets/vera/harness/model/DecisionModel.ets",
+      "sha256": "dcffda634ad654f6db08ab7330cc3829637366700ccace97ecdb659bdf920bff"
+    },
+    {
+      "path": "entry/src/main/ets/vera/harness/model/Inference.ets",
+      "sha256": "d89adb2e7d9fe75941ae2fe7ae6ed1159408382cd61e13976c52e59fd8d8c691"
+    },
+    {
+      "path": "entry/src/main/ets/vera/harness/model/local/LocalInferenceServer.ets",
+      "sha256": "e883ba52417e866f8eabfa3651b81175b47b661aa941465ca70780dd65579a38"
+    },
+    {
+      "path": "entry/src/main/ets/vera/harness/model/local/LocalModel.ets",
+      "sha256": "a07184403f1673aa283059f0d43518f63fc460975bc6ad83509e724d28e6beab"
+    },
+    {
+      "path": "entry/src/main/ets/vera/harness/model/local/LocalModelConfig.ets",
+      "sha256": "726bb3068c6848587d0eca94e186393e94ea22c00766e4c2e8a63bc1819169a1"
+    },
+    {
+      "path": "entry/src/main/ets/vera/harness/model/local/QwenTemplate.ets",
+      "sha256": "90e34658ea3c79cdcc2e99aa6a4e4cad987e6265e37692b3a9e58082b7703317"
+    },
+    {
+      "path": "entry/src/main/ets/vera/harness/model/ModelGateway.ets",
+      "sha256": "50b3ce65668cdfcc56078466d6ba2d93e5d2a607f7d4fafb2921682a2052bf94"
+    },
+    {
+      "path": "entry/src/main/ets/vera/harness/model/Pricing.ets",
+      "sha256": "a9c9f7c4697dcdb1ab867059dd29a9054614ea2ba614273b78e9079502618140"
+    },
+    {
+      "path": "entry/src/main/ets/vera/harness/ToolContract.ets",
+      "sha256": "7a1d988ed4c00b4151d763c2b87404fe75082fe2d8c1a598fba2422eb7d353bc"
+    },
+    {
+      "path": "entry/src/main/ets/vera/harness/ToolLoop.ets",
+      "sha256": "10a1711293c801148b559538e98574cb3b1912b1e317f51e262edd9d0fcea84a"
+    },
+    {
+      "path": "entry/src/main/ets/vera/harness/tools/DiscoveryTool.ets",
+      "sha256": "de3b79c1c396647415b2564982bad0d6881ad5255762b74c856c00f84a894907"
+    },
+    {
+      "path": "entry/src/main/ets/vera/harness/tools/ProposeWidgetTool.ets",
+      "sha256": "56364c69ec12545bde0ec80f0e1684f3a868fca1eae167affdf74d461a0408eb"
+    },
+    {
+      "path": "entry/src/main/ets/vera/harness/tools/ToolSchema.ets",
+      "sha256": "3e0a40e401bb697b9fed342649d01a4b18aa7ce6ddcf439e51d5a30d3386ee74"
+    },
+    {
+      "path": "entry/src/main/ets/vera/harness/tools/ToolSupport.ets",
+      "sha256": "220a2fad2662b9498a10402cc8976b7fbe328860180ef979a29834178a472898"
+    },
+    {
+      "path": "entry/src/main/ets/vera/harness/tools/UiSearchTool.ets",
+      "sha256": "08e8194f889baa7fe8448b9f78ab43a7fc84a407f04af41c206e6cf2ae70bea7"
+    },
+    {
+      "path": "entry/src/main/ets/vera/harness/tools/WebSearchTool.ets",
+      "sha256": "933832828a75aa5b06c534ec4d50cf93d946c39ec7f9fe3b5d80b7add828d17a"
     },
     {
       "path": "entry/src/main/ets/vera/IntentProbe.ets",
       "sha256": "871fce209799d40326d7779f2ae62c03512a9e80fd24d4b36364e0a670b7c14b"
     },
     {
-      "path": "entry/src/main/ets/vera/JevProxy.ets",
-      "sha256": "49c6c8fdd82a36b1c9558476a41378c411a5a3baea83d59281ebe4cb2e5c3853"
+      "path": "entry/src/main/ets/vera/LayoutEdit.ets",
+      "sha256": "b7a4de2dc96aebba392777dddef12af65136d07858d590c1b69f4a9fb0182941"
     },
     {
-      "path": "entry/src/main/ets/vera/JevSelector.ets",
-      "sha256": "c1c7e3c8ef2598d847b3fdcb5bfbe64201d4ae15d300d21d96b2592f61df96ec"
+      "path": "entry/src/main/ets/vera/LayoutEditChoices.ets",
+      "sha256": "317dcc88e0525613223792fc10d7d2b5e25caae33d1f1803541948f89e05dbd2"
+    },
+    {
+      "path": "entry/src/main/ets/vera/LayoutRecipe.ets",
+      "sha256": "189509cb8f5b896a767c9258904269bdb5eec6c18ecede1618716b55a199478d"
+    },
+    {
+      "path": "entry/src/main/ets/vera/LayoutState.ets",
+      "sha256": "8028c6964d0fa4e27e075505b2e3fcb25008c7e8410e334769239aca10954605"
     },
     {
       "path": "entry/src/main/ets/vera/LiveBlock.ets",
@@ -367,55 +471,31 @@
     },
     {
       "path": "entry/src/main/ets/vera/LiveFormService.ets",
-      "sha256": "2ffd9cc8e4c86abdbfa2c689c6f4ee3b79835a7428f6b0cc6facd381e3cf52f4"
+      "sha256": "de14a36b71275101c119e1916b98db7ae34297ea8b426903070fcefbb808863b"
     },
     {
       "path": "entry/src/main/ets/vera/LiveWidgetPublish.ets",
-      "sha256": "5a64b7151ef3d93b3a8f84f2bf0d6015c9662e75c69c1f2160513522afe1adde"
+      "sha256": "7543e0c97969231fdc2be0bbcd8e16284c3c6348e04f35cce5e02b2a20321a2b"
     },
     {
       "path": "entry/src/main/ets/vera/LlamaEngine.ets",
-      "sha256": "bb830657f0bf821708f892a5cd565b766964a46346df8c9c6a568d76eb7ea33a"
-    },
-    {
-      "path": "entry/src/main/ets/vera/LocalJev.ets",
-      "sha256": "b4218c6ef8341925581dbbab6cb5b4b0d744ded9454c76c1712185388592618d"
-    },
-    {
-      "path": "entry/src/main/ets/vera/LocalModel.ets",
-      "sha256": "c1da5e94fad5170e59680e0083f17a287fa6b6fd8bf7351e08728238a70d3c57"
-    },
-    {
-      "path": "entry/src/main/ets/vera/LocalModelConfig.ets",
-      "sha256": "d6ae0d60041fbbb69193535c022bdc4ae522191927a1c9573dd5805a5220d995"
+      "sha256": "b4a7f083c4f50fcf806928ecd7a0f615495755c0f0bd543d3ae6c3632937fb98"
     },
     {
       "path": "entry/src/main/ets/vera/LocalPassthrough.ets",
       "sha256": "49b5e97817713c92766955fd5281266f8ac0d138713de67c6f801e56f0a4fc9b"
     },
     {
-      "path": "entry/src/main/ets/vera/LocalPrompt.ets",
-      "sha256": "0a41129b8daf391c70dc73cd098223b58feebbffcf538d81ec55d11d0556cf52"
-    },
-    {
-      "path": "entry/src/main/ets/vera/LocalRequest.ets",
-      "sha256": "58c718593b54b53659c341bdbca4b9fe2ee40f8632e281b2970e7e6505e5bd38"
-    },
-    {
-      "path": "entry/src/main/ets/vera/LocalSignatures.ets",
-      "sha256": "38039cdc70ae76afaf5aa56816a09fe4af7f59759da6c7a02ec6d861a5cb7c5f"
-    },
-    {
       "path": "entry/src/main/ets/vera/ModelUnreachable.ets",
-      "sha256": "992f203b7480ba8f4e5913b5eae75aad12171f06b4ffc5d8b3999b4297046519"
+      "sha256": "d5cb820b70fcc889506fbee5958d3e9cbd773dc06be6263bf75279c1d77e7054"
     },
     {
       "path": "entry/src/main/ets/vera/NeedsChoose.ets",
-      "sha256": "8b8b85c2d2d64fed873b5a93cfd384299c83930a783f8eaff9b9b5bcddc99eeb"
+      "sha256": "1363e29ac2433f852480a7f5ef252be89c3b3e9e6eb0b80bf0c89124ed41b536"
     },
     {
       "path": "entry/src/main/ets/vera/NeedsPlan.ets",
-      "sha256": "bde05255a3c9631161c8aaedde64ed3180f8e35e2a4b9078311b974199a4b6d3"
+      "sha256": "5cfb956bc41173a77b6d238cb25fb9642d3cf6c6dc5493aa8999c399e0481af8"
     },
     {
       "path": "entry/src/main/ets/vera/OperationCancellation.ets",
@@ -439,39 +519,71 @@
     },
     {
       "path": "entry/src/main/ets/vera/ProjectStateMigration.ets",
-      "sha256": "4eeeb72d81c1d2fd492361130091bec36b274111225d716109448200e9c71643"
+      "sha256": "003dd3f16a2d7cbb2f188103d3253ec9844b8915e5282a0645d7ac3c15bdc525"
     },
     {
       "path": "entry/src/main/ets/vera/ProjectStore.ets",
-      "sha256": "ed8fdfb52e6d57856068b18c6c66b44a28402c614ed18c0e2dd8fcf0bb7055ca"
+      "sha256": "546cd1d379d4051cb75eb4cdcfc908bde7c152559c543b7ca8a9ea51cb85dd61"
     },
     {
       "path": "entry/src/main/ets/vera/ProjectText.ets",
       "sha256": "f483b0d005133641a70cdf5c7531f65da48167cd28ab288fec61ed90a452ae06"
     },
     {
-      "path": "entry/src/main/ets/vera/QwenTemplate.ets",
-      "sha256": "fb00bd5a7b2d4118ea86cf3a63c7a39177bc32a286f818fb604cf659767dbd82"
+      "path": "entry/src/main/ets/vera/RawfileText.ets",
+      "sha256": "b714d4aa7a507704eedf73f5f475acd06412e4542392a323afe35d7d8fe59e4d"
+    },
+    {
+      "path": "entry/src/main/ets/vera/RecordBench.ets",
+      "sha256": "346e411627924a0f1187572f8f72e0ec5dd6ccb6f7e0b333a92e6009a03ce746"
+    },
+    {
+      "path": "entry/src/main/ets/vera/RecordLayout.ets",
+      "sha256": "87278c4189f605e5b5ef21a323c065cdddae6b3a91c477f80832346933c7f14a"
+    },
+    {
+      "path": "entry/src/main/ets/vera/RecordSummary.ets",
+      "sha256": "36653bcbb11f67fa98940796e3f0b41ef0d64fc8f139b2468aa0e8857ab90353"
+    },
+    {
+      "path": "entry/src/main/ets/vera/RunBreakdown.ets",
+      "sha256": "33d4009362c05ae045c4e497ba0e13344336b82e7440ca07d336999555eca199"
+    },
+    {
+      "path": "entry/src/main/ets/vera/RunFeatures.ets",
+      "sha256": "a984fabc5655957d98295915bd988add3422acee77ec50516f94a9e0df4cc4f0"
+    },
+    {
+      "path": "entry/src/main/ets/vera/RunOutcome.ets",
+      "sha256": "7d6bb600ad16f572add2697ea89af3afc235175949dbb46365dac5bb6265a790"
     },
     {
       "path": "entry/src/main/ets/vera/RunStages.ets",
       "sha256": "7a43927a0eefc350fcd8876049e4fd554212449add19f14dd15bfc3cd7989f3e"
     },
     {
+      "path": "entry/src/main/ets/vera/RunTelemetry.ets",
+      "sha256": "613e4601f46855b648a99052b9d5377d3f1441c363b151ede74612efe7234017"
+    },
+    {
       "path": "entry/src/main/ets/vera/ScreenPlan.ets",
-      "sha256": "361416f1b9f7ba7514603e2fcbf7b0dae8cd6f0dfd78ffb4ad1650b3661706f0"
+      "sha256": "62b9fbd344dbf566b6ded9aeb46731e87e468b98cc2d9cc188fe88a8b47f7e94"
+    },
+    {
+      "path": "entry/src/main/ets/vera/SdkCallShape.ets",
+      "sha256": "8e36cba8cdc000175fbaa74a1b23bc3a210286e4e15c464c0664d3dfbc673072"
     },
     {
       "path": "entry/src/main/ets/vera/SectionFill.ets",
-      "sha256": "a8bf1bd15ba950ad7eb758f409a2af9a96ac586799a9dac2d7e388899c69dacd"
+      "sha256": "471f56ea693d30a3f700247c360b4c32b5cab8d5f5a34724eed77f56d86352ef"
     },
     {
       "path": "entry/src/main/ets/vera/SectionFillApp.ets",
-      "sha256": "07b8b20e6320f676d9ee1d5d819390fe318bc3e2d52c3bfcd88e97d536b026af"
+      "sha256": "cd2c208ab89212a07862b25166aa81e6ab267098ef1980e3746e44718ca413f0"
     },
     {
       "path": "entry/src/main/ets/vera/SelectorMetrics.ets",
-      "sha256": "ccf4f23c2d37674c38f4bf5337ab2003573aee8fc56515550d88d0bcc31ff553"
+      "sha256": "472937fd86901fd93555be18699e8670a18a2705a4fcdcf386300411d7a54ec2"
     },
     {
       "path": "entry/src/main/ets/vera/ServiceHealth.ets",
@@ -479,11 +591,11 @@
     },
     {
       "path": "entry/src/main/ets/vera/SettingsStore.ets",
-      "sha256": "1ae42df5bdba89d18ed0c10e2d4a8e83d713fcd9d7f072a8613bddde180a2b34"
+      "sha256": "7487d70b07c4c2404c85c6e8f97413d92b4959b5c0c3ae1ce05342fe5dcf94a2"
     },
     {
       "path": "entry/src/main/ets/vera/SourceAppCalls.ets",
-      "sha256": "1df20566b9010ac98a10f25c8ef33ac2e3cdc285b03c36af13478fca6848ea57"
+      "sha256": "eb97392c941e10c07e8b69254369d4e92c6b4d9d0e852652fb518ee8b11b5782"
     },
     {
       "path": "entry/src/main/ets/vera/ToolLog.ets",
@@ -499,7 +611,7 @@
     },
     {
       "path": "entry/src/main/ets/vera/VeraAsk.ets",
-      "sha256": "6fb39e9955bca3283d64e57346c103f08e2d711f50db622a3c20aaf33597bc15"
+      "sha256": "117313755600103818489348c77ea92bc90e01b29f505f0f9c7f0578f586ded3"
     },
     {
       "path": "entry/src/main/ets/vera/VeraBudget.ets",
@@ -511,43 +623,43 @@
     },
     {
       "path": "entry/src/main/ets/vera/VeraCamera.ets",
-      "sha256": "309b5dc1091654d5030d8490a8707fdee7c1877974153e193f5d675cce405699"
+      "sha256": "de5b97351ff810a76fc840bb08ccbad9b04df84db4fb9605e6584c574a3d57eb"
     },
     {
       "path": "entry/src/main/ets/vera/VeraCapabilities.ets",
-      "sha256": "a49cbf4db62e07696e69c2c9b2ae25122d2710eb8fd723987dfa932aeefb7ee6"
+      "sha256": "f7bb8a8e1a77171ab032d48856f5196bb20632b4705086b21d9419ecb4b6ef83"
     },
     {
       "path": "entry/src/main/ets/vera/VeraCatalogFile.ets",
-      "sha256": "89f6c1d438aa557042251ab71bc4e546634c831ef9e4ea640d29a124d98e9e7e"
+      "sha256": "734217c3ab63f8fb96b6cd19df9e815b70ef330461ff4d590526ff7079b9cddc"
     },
     {
       "path": "entry/src/main/ets/vera/VeraCeliaIntentEmbeddingCache.ets",
-      "sha256": "0d4f9f9f3be0fbf3aa6b34bbf1a96c4412b12d18e75133ce2b5a4adf0736e4e9"
+      "sha256": "403bf8856363f257269665fe97f47162e838d74357d5bd007402c4b64a9f9632"
     },
     {
       "path": "entry/src/main/ets/vera/VeraCeliaIntentIndex.ets",
-      "sha256": "b07732c54392e522c7466da9aedcfb3c6e82c0376cb63872339014af2408d051"
+      "sha256": "c8496b2957db228222186591ad96a68e6f8bacce5dd5397c14cc139bd34fc542"
     },
     {
       "path": "entry/src/main/ets/vera/VeraChat.ets",
-      "sha256": "8187f5a01736a78fab9c8660664d6d04f6d506b2dcff65c2fec945c3dd49a537"
+      "sha256": "95f3faa4cb17c27ed9667917801b8b79c1fe928c4a07441ee509b0aef7f33df8"
     },
     {
       "path": "entry/src/main/ets/vera/VeraChatStats.ets",
-      "sha256": "d96572a5a09abaee05585cb6cbf5193959c5305385ec22004b633acec946c81f"
+      "sha256": "a50b4fb678eb060e27323bdf6ff392974a5cbc75ccfdaa252623ac28c6068ad3"
     },
     {
       "path": "entry/src/main/ets/vera/VeraCompiler.ets",
-      "sha256": "03e0676a2f976f7fafe84d601b88bfb19ea9cf8de72736c55095153d8dd86b80"
+      "sha256": "92913bc4cd502c11bb23eeb26a09f3523a5a0e3d3b23d9c3ceb53509195e5e45"
     },
     {
       "path": "entry/src/main/ets/vera/VeraCompose.ets",
-      "sha256": "19b5fe9403878adc27c4e1281b2fcacaa1f91a091b7ed06a693b8bff6db1672a"
+      "sha256": "059cf35ca1b08f6c91697fd9e86f3a0f6d724cb673d178bf6f464075e2567e10"
     },
     {
       "path": "entry/src/main/ets/vera/VeraComposition.ets",
-      "sha256": "2d0a87108dbc20980e78aa8f3878f0cdb5a582b7b367d434993c82a78bf8d380"
+      "sha256": "7f4ef36a0885e415f561af7f3ed47db8bc2aaadcc7c020acb7d52ddb89615d5a"
     },
     {
       "path": "entry/src/main/ets/vera/VeraConsentStore.ets",
@@ -558,12 +670,20 @@
       "sha256": "520cb8f728024c92f35bb9cb9b6e8aac4c59a09e7e2acdc0650ad6a7a1bd4f4c"
     },
     {
+      "path": "entry/src/main/ets/vera/VeraEmbeddingCache.ets",
+      "sha256": "5e2867c1ee1254cbb205ab0f6d9184a0faf7cb5ea2b3d72fd9f7b29c5dcefbe2"
+    },
+    {
       "path": "entry/src/main/ets/vera/VeraEmbeddings.ets",
-      "sha256": "ad12f2888827f11942aa693e7a6aa1aeffd9e2e3d757d817bca331ab085f4b4a"
+      "sha256": "8b83425f13738aedc1979be5ed12e637a242206e9170e6bab92c78006b0d0c0e"
+    },
+    {
+      "path": "entry/src/main/ets/vera/VeraFormPragmas.ets",
+      "sha256": "edb2c4c8d7893d3680a3a243d9fd4d95d59285af8cd624ea462467c3f5112e33"
     },
     {
       "path": "entry/src/main/ets/vera/VeraGfx.ets",
-      "sha256": "787462f3e64be95cb2153b87fd5056aeead1c3b9675148c6ae7a6b0b90658455"
+      "sha256": "c4e1a03ea6850750c48ec28c344af7006ac926f0bbfd68424e8bf232249dd60e"
     },
     {
       "path": "entry/src/main/ets/vera/VeraHoles.ets",
@@ -571,47 +691,39 @@
     },
     {
       "path": "entry/src/main/ets/vera/VeraIcons.ets",
-      "sha256": "87390cd41760d138719dd2eab4d738650b88a531c02a11e2e55e84b1a333a64b"
+      "sha256": "2bb83e3d75c0037c5a5f051f3dd6515558e345587224a53949aa938655517afc"
     },
     {
       "path": "entry/src/main/ets/vera/VeraIntentCatalog.ets",
-      "sha256": "c417e63c3703d58c7da38e4b9908e4a3a23befebee6ced61bccab10b72d62a31"
+      "sha256": "b43d46f0ba0e2f14d46f27f200633443a1ac886c298efc18dfad574432582e6d"
     },
     {
       "path": "entry/src/main/ets/vera/VeraIntentEmbeddingCache.ets",
-      "sha256": "e4054c9c6512566a3526275091051b53d7a28ebcf674baf2385b80905045d471"
+      "sha256": "e4df9ff0ae09ece283fcddb91b3a2293e23db7f4d3bac915f4129c8e8df83ca6"
     },
     {
       "path": "entry/src/main/ets/vera/VeraIntentIndex.ets",
-      "sha256": "e8b4340fef2462528c9fe56a085360efac8c7c3b43f9df23cc471dc1e2f6a891"
-    },
-    {
-      "path": "entry/src/main/ets/vera/VeraIntentPanel.ets",
-      "sha256": "a3c892a7196270333b0bfcc609076831365058e19042171f947d7b8ed8a6b37e"
+      "sha256": "d89de061eb51c52e4c471c70e06b8cfc332cc31a6c3f99c7629746ae4c75a2da"
     },
     {
       "path": "entry/src/main/ets/vera/VeraIntentRegistry.ets",
-      "sha256": "d14fe32290f9073c77667c5940eeab5badc7d4a2f26f25d41fb0dbd9f982577d"
+      "sha256": "a78e3b952c3df81d613e3ed25607b8a5d5148cddea653d8400e3d1702fa36d0c"
     },
     {
       "path": "entry/src/main/ets/vera/VeraIntents.ets",
-      "sha256": "dccb3fa82b55be32d9c48a4bd7db00dbfe94cc2097cbe041e9b5d1b793da82d4"
+      "sha256": "0d6c1e98997616e7f6ef8ef36196636bc98591fdf5e14e5ab42c250352cb878e"
     },
     {
       "path": "entry/src/main/ets/vera/VeraInterpreter.ets",
-      "sha256": "b2ed7ea116e1d478e3491add56cfcfaf23deeb6434631ebb4aebd821cd401aed"
-    },
-    {
-      "path": "entry/src/main/ets/vera/VeraLayouts.ets",
-      "sha256": "c455e039e1763bb7e1887bdcc9e19630e746633327dcdae12df71e839572d3f4"
+      "sha256": "a0a369f8ea7f6830cffb50190ce61fe767d9021e171847259b8774a73a26b856"
     },
     {
       "path": "entry/src/main/ets/vera/VeraLive.ets",
-      "sha256": "68cacdb1765b656790bc91ab6559d358ade170551db93091d391d80457a68317"
+      "sha256": "a19c9916d56bdc1d7fa524720c95e08e7ad983bca23ddd632dd6dc0146ebcb5b"
     },
     {
       "path": "entry/src/main/ets/vera/VeraLiveWidget.ets",
-      "sha256": "3d91e51c4808980e5eee465cea962bdfa1d6bf7d073d837fd5d52c5e12eb84c5"
+      "sha256": "c23a4cab6ac417a89a016bfb26abfaa3d19048a8876f142b8d708a9a2346f8a0"
     },
     {
       "path": "entry/src/main/ets/vera/VeraLocomotion.ets",
@@ -654,24 +766,16 @@
       "sha256": "7bdd2294d94cc21faf56180e0b67526f884165ad80529e6339d714bc84b94b24"
     },
     {
-      "path": "entry/src/main/ets/vera/VeraPickVerify.ets",
-      "sha256": "8d2444ddb21dee51e0f35c7217ce7406766d35359bec35d6e950248cf4964b18"
-    },
-    {
-      "path": "entry/src/main/ets/vera/VeraPrograms.ets",
-      "sha256": "c51744af2840b51c03ca14b06ee30bded5029cd8a01a14e412f58b1f55df7727"
-    },
-    {
       "path": "entry/src/main/ets/vera/VeraReachability.ets",
-      "sha256": "d1029848a18e0e0e3f8e06f47603243c79ad355aecff7f2de1d828407082a1b4"
+      "sha256": "b235fea60e204f09bf2c73b58465af8ab4b19c91e3e8830fdf6ed0ba3ded3505"
     },
     {
       "path": "entry/src/main/ets/vera/VeraRepair.ets",
-      "sha256": "0f4900b818d8d614f4d6dcc2f90f4b934eefdaf29800b6c6b249e68075ac3728"
+      "sha256": "eb6ef8d8457774e41bc79e93ff6ce48b700d364620439d635358af9f8a8eb6ee"
     },
     {
       "path": "entry/src/main/ets/vera/VeraRunLog.ets",
-      "sha256": "67a26117e356c70d51059de50ca12ab843a3a5155fceaa008eade9be713e8774"
+      "sha256": "85d32a6ff5c5939665d5a484e5e0520ef619a15bfc6c7b0dc5639e34ebf2e358"
     },
     {
       "path": "entry/src/main/ets/vera/VeraScene.ets",
@@ -679,7 +783,7 @@
     },
     {
       "path": "entry/src/main/ets/vera/VeraSdkBackend.ets",
-      "sha256": "c5b5ee2792ac56e0326ca4557987eae16805ca2ffbdfa654260e78ffdb8f35c9"
+      "sha256": "d00bd3c1d84ea8a2d427e83b2511047636fbac0d2a235cf7be7d55443fec92a2"
     },
     {
       "path": "entry/src/main/ets/vera/VeraSdkContracts.ets",
@@ -687,15 +791,15 @@
     },
     {
       "path": "entry/src/main/ets/vera/VeraSdkEmbeddingCache.ets",
-      "sha256": "2cf5d44bdfa881e260eba09f5521712998d228af8566ef733f79f214350e26c2"
+      "sha256": "494dad9567ecbe4865b39fd45e5483d3bd9b790aae5b620194405c4ba60ddc25"
     },
     {
       "path": "entry/src/main/ets/vera/VeraSdkEval.ets",
-      "sha256": "91eafbc3848724868cc524ac025682e4f0c5e73885f42e933ef6b60382cda8f0"
+      "sha256": "c2a32e14f7babae3313ccd03a711d8915d0bf931dd9895c8dd56b955df94e70f"
     },
     {
       "path": "entry/src/main/ets/vera/VeraSdkIndex.ets",
-      "sha256": "9cecc13835e81bf1822b9602a7e8343165658d940478f2fab6f17933166fe2d5"
+      "sha256": "843d5acaa2b03d4d555a398538bb6abb478b93c5a9992bc157f6d4e5c59e6462"
     },
     {
       "path": "entry/src/main/ets/vera/VeraSdkProbe.ets",
@@ -707,11 +811,7 @@
     },
     {
       "path": "entry/src/main/ets/vera/VeraSectionCompose.ets",
-      "sha256": "5f4e7d1656932ae11dc2019d302c4bc4a87ad8d5ffd03cb594d9f6a146fde107"
-    },
-    {
-      "path": "entry/src/main/ets/vera/VeraSelector.ets",
-      "sha256": "fe2089d725b5b18819ec05894302fc5d700d86b437e8f7e4f9ce5c6df8e6756d"
+      "sha256": "7c3eacd3047b1445add0d063a48239ed73469c1e9d30af47e6d5f78f7e18c35b"
     },
     {
       "path": "entry/src/main/ets/vera/VeraShapes.ets",
@@ -719,7 +819,7 @@
     },
     {
       "path": "entry/src/main/ets/vera/VeraSmoke.ets",
-      "sha256": "fd88a8e2e389f55fc0930c3a9396b4187322149cd4a1c0a46dd390dfa5a1b918"
+      "sha256": "3dd7cdba77907646e1c0bca7e67783999e46ba328d66caba4fdbc23d950bb66b"
     },
     {
       "path": "entry/src/main/ets/vera/VeraSource.ets",
@@ -743,19 +843,19 @@
     },
     {
       "path": "entry/src/main/ets/vera/VeraSurfaces.ets",
-      "sha256": "33132f46a28a0bd52daf00f7835c31ec55e967ce8022000500a7f93983d05421"
+      "sha256": "44e5375c1bb524cb9e039eb775641a7b3d5e36dcfb60b15c2da652d665fa05f4"
     },
     {
       "path": "entry/src/main/ets/vera/VeraTemplateContent.ets",
-      "sha256": "59f9b55e493ceac2e2677f34f7fc4609fd3f6068788cbb951668ed1e9faeacfd"
+      "sha256": "2e3787dcad4edd0b70bec6a0f0524e0f611a53eea0a7c48f324bf6bffe9f4417"
     },
     {
       "path": "entry/src/main/ets/vera/VeraTemplates.ets",
-      "sha256": "e91c95ef33cf86ec5970f4b4b75b9079607ef47fe115caf003fb12d2b61d57c0"
+      "sha256": "f6f8a16eae3eb0a474737be8b993e54301c0676f68649469b78e8727c37ec4f5"
     },
     {
       "path": "entry/src/main/ets/vera/VeraTemplateSelectFlag.ets",
-      "sha256": "1f2b70618a370313d7f7a3105164857e554bb70d0f339b4ef12ed70c3879eaab"
+      "sha256": "3c78731932e574a2bd54c2323b726e0a78b4565c1049b7e262283861c103d47d"
     },
     {
       "path": "entry/src/main/ets/vera/VeraTextures.ets",
@@ -767,23 +867,15 @@
     },
     {
       "path": "entry/src/main/ets/vera/VeraTiming.ets",
-      "sha256": "583bdca5d08f685454b3f8df9e31574ef2a2ad7c795292fc8c3e3957fd398c5f"
+      "sha256": "85bfe97598ab4154d4b12c92663dbe1f300c666c5d7eae43ed3ec4645dad056f"
     },
     {
       "path": "entry/src/main/ets/vera/VeraUi.ets",
       "sha256": "31efd46aaf78a372e7ce69b5121b8e9ea3b97e632b6549fa5ef747b89adfc194"
     },
     {
-      "path": "entry/src/main/ets/vera/VeraUiAb.ets",
-      "sha256": "324cb290dcafa8a989317c46f89f75d7792d6a548ed83955212e48377c0753aa"
-    },
-    {
       "path": "entry/src/main/ets/vera/VeraUiCatalog.ets",
-      "sha256": "54697dc9ae19e632698be80598dc40d1dd9cfcdaf16a5b81861a72e8edf5fdba"
-    },
-    {
-      "path": "entry/src/main/ets/vera/VeraUiEval.ets",
-      "sha256": "38eefb85a41ff84fa01987c6c3340de20ef6a4fe149ef4c6649c63c59b6debcd"
+      "sha256": "9192581a8624b3dff723d2fb5d775033e2a1d138b51b4eaeaafb3b96b0bda840"
     },
     {
       "path": "entry/src/main/ets/vera/VeraUiIndex.ets",
@@ -791,15 +883,15 @@
     },
     {
       "path": "entry/src/main/ets/vera/VeraUiSelect.ets",
-      "sha256": "2c2d4dd9335a4083a4e82bfb98124be575edb54c377c6cfcdc282d2726935873"
+      "sha256": "bba92fe7322dd768a22d63678de61a56a5fc1a84a86c634552243414d496ca8e"
     },
     {
       "path": "entry/src/main/ets/vera/VeraWebSearch.ets",
-      "sha256": "0fd72f14fe121a226e6accbb5e4e016ca3dc5d0a17e029e590de460810fdd196"
+      "sha256": "63601f52a5cce7bb806fcaf8b504756fcfbef4400784e4cb363e9e158ab583e3"
     },
     {
       "path": "entry/src/main/ets/vera/VeraWidgetContext.ets",
-      "sha256": "ce4c665349cefa05d1785cf77bf15bbff3a36f9bd7098a71d966d686e0d57d19"
+      "sha256": "d0614dbb3f8226fb02e8d1baa79b1fd618ea07063f95b6ccc2359f02692e635c"
     },
     {
       "path": "entry/src/main/ets/vera/VeraWidgetPreview.ets",
@@ -807,11 +899,23 @@
     },
     {
       "path": "entry/src/main/ets/vera/VeraWidgetRefine.ets",
-      "sha256": "3653858cdd6c45031786bc7fd8dd184234637976a86657092065652ae2ba371b"
+      "sha256": "1d3302d818c154adbb6320e16c2d7e6c7f94a7bad5a7c0328ab4ae55aa81ab09"
     },
     {
       "path": "entry/src/main/ets/vera/VeraWorldPlay.ets",
       "sha256": "63f443809f7818dfaeb3b0c2c7a5f7a2b82a6a3a433e180f461c698a2a342437"
+    },
+    {
+      "path": "entry/src/main/ets/vera/VersionMetrics.ets",
+      "sha256": "dd0dbade98e9a83120c4c1738dc480ba229f7fbb556df493666cbc02d74ee8bf"
+    },
+    {
+      "path": "entry/src/main/ets/vera/WidgetActionCall.ets",
+      "sha256": "698f59ef71202f1bbe9de1f3348a2b6a743a0591f1f6cc133018a3e86092437d"
+    },
+    {
+      "path": "entry/src/main/ets/vera/WidgetClock.ets",
+      "sha256": "801aa31578d76801f6a578a4f0031da8080e9f853efa9ff40c2bfce02ae73b6c"
     },
     {
       "path": "entry/src/main/ets/vera/WidgetRemove.ets",
@@ -819,11 +923,11 @@
     },
     {
       "path": "entry/src/main/ets/vera/WidgetStatus.ets",
-      "sha256": "7876a440126c9cdbca8808b61d1d0f15c731e25663c1c2e58047a8b3e191d7cb"
+      "sha256": "283da5c9b76b2129355ed410ab0ae977a832925ecb754911dc1fc8cc2587eadd"
     },
     {
       "path": "entry/src/main/ets/runtime/AppActor.ets",
-      "sha256": "7684b964100051155100d1f330e8b9a64951e9f53b30c2979a7c68cd4e1635da"
+      "sha256": "81fa3f53ab69714e73d988d471cc7f7de33954aa584918caed3e8941dce5a1a5"
     },
     {
       "path": "entry/src/main/ets/runtime/CommitPolicy.ets",
@@ -838,8 +942,24 @@
       "sha256": "1c5e961737aa2bc3d8a440d9197c33a2d15f5f0351700874f136f5d7eabb99fe"
     },
     {
+      "path": "entry/src/main/ets/runtime/HostPublication.ets",
+      "sha256": "827a6c474d11ea9b0ac7ed07112374d86934b24eec5f671e01f532920fe25d9a"
+    },
+    {
+      "path": "entry/src/main/ets/runtime/HostRecords.ets",
+      "sha256": "d3ee932d516812218780595e281239abc16e967421c16da98f85b2c3e1a153d7"
+    },
+    {
+      "path": "entry/src/main/ets/runtime/HostTurnResult.ets",
+      "sha256": "1279ce326d2cc264b91a0e687f7c7db869eaec0b9570273c731dd9d99c48ba43"
+    },
+    {
+      "path": "entry/src/main/ets/runtime/HostWidgetEvents.ets",
+      "sha256": "6c1844bbe22d97415c57f2f69c2b45fbfc4ce61f6ef61256413be4c2a332d1f4"
+    },
+    {
       "path": "entry/src/main/ets/runtime/InProcessHost.ets",
-      "sha256": "8e27793a2f24cc9bb120181d45bc8b449b61948f2f3f0ebc84170d0ad8f90502"
+      "sha256": "8723d2935b55955d55b4db84f4df47bf757f3938db44f2160d4fe4dedd1439da"
     },
     {
       "path": "entry/src/main/ets/runtime/shared/Messages.ets",
@@ -847,7 +967,7 @@
     },
     {
       "path": "entry/src/main/ets/runtime/shared/StatePort.ets",
-      "sha256": "80c6230f3cad96be8590c6823dc64fe52e99206780b65dd54fe634e1c5003964"
+      "sha256": "32d72da7acbc98944d75f3755b52f388d3b11d56cbfbf811c686f72b220ebe57"
     },
     {
       "path": "entry/src/main/ets/runtime/StateCleanupTaskPool.ets",
@@ -867,15 +987,51 @@
     },
     {
       "path": "entry/src/main/ets/runtime/StateIoTaskPool.ets",
-      "sha256": "4335f1e059b4313a0419bb159fcef6a3d28be0d75d774339cdc6f25a79ca0bb0"
+      "sha256": "6f6c66f7f85658bc3541e6cd797b26591099660d0822147e98c37b4044c0d870"
     },
     {
       "path": "entry/src/main/ets/runtime/StateManager.ets",
-      "sha256": "22297ca897c16e81d69e6e3fbc260109d13af7a5699c3dcc37996cdfe43a0fde"
+      "sha256": "f19bbf19ee0312be56dcac17263c1050c22a7800a14f8fa30428c709fa31642a"
     },
     {
       "path": "entry/src/main/ets/runtime/trace/StageTrace.ets",
       "sha256": "81be881725eaa34241151d3b2247d2fe515d7129abe0b06c355cf61f731b7891"
+    },
+    {
+      "path": "entry/src/main/ets/runtime/WidgetActionPort.ets",
+      "sha256": "3bf6ca2efdd5a87f327ddbcad1212d38cd39d68692aa7efbf93b5dfd459588d2"
+    },
+    {
+      "path": "entry/src/main/ets/runtime/WidgetActionValidation.ets",
+      "sha256": "200053f736e60698db35c021291df1676d47582296de1e134a5fef3c7764ca33"
+    },
+    {
+      "path": "entry/src/main/ets/runtime/WidgetBackground.ets",
+      "sha256": "9e2d56f0787bdf47c786eb58f8ce70084fc3136cbc18b813818abe44d0bd5f7e"
+    },
+    {
+      "path": "entry/src/main/ets/runtime/WidgetFrameBuilder.ets",
+      "sha256": "de4d77f7b55676d1a3365eb5c14bdb831cec32f865d2bf4b1d2d8a8108be65be"
+    },
+    {
+      "path": "entry/src/main/ets/runtime/WidgetFrameDigest.ets",
+      "sha256": "164d67a030114360c0ac90e77ca7e300486b692b392cc5b759ba36ca113d11ba"
+    },
+    {
+      "path": "entry/src/main/ets/runtime/WidgetSettle.ets",
+      "sha256": "d867cf064955b49caddf7c4881620d9a4deecb03bc84a21201d3f4d058025a3c"
+    },
+    {
+      "path": "entry/src/main/ets/runtime/WidgetSnapshotIo.ets",
+      "sha256": "eb0564c011880261320a22444e414879c7ba5f0fb861c672f1a667acaac877dc"
+    },
+    {
+      "path": "entry/src/main/ets/runtime/WidgetSnapshotStore.ets",
+      "sha256": "2127c8d5e7e13772b7cb0410ac802c39950836ea4b286b6903a5d08588bbf517"
+    },
+    {
+      "path": "entry/src/main/ets/runtime/WidgetStateReader.ets",
+      "sha256": "7562f597561d16eaa977f9f6194170a36832376496aa557c0c1942b7e5d605ad"
     },
     {
       "path": "entry/src/main/cpp/llama_chat.h",
@@ -883,23 +1039,23 @@
     },
     {
       "path": "entry/src/main/cpp/napi_llama.cpp",
-      "sha256": "066c1f6f08ace243eeddeab4e86389b6f1b8803b7f45e4837c3f8584c5c92c41"
+      "sha256": "078dedb671742fff21b7f13b9c497ed5bad07836fe20319b2e0f044ac1065089"
     },
     {
       "path": "entry/src/main/cpp/CMakeLists.txt",
-      "sha256": "8b4bde1bfcbaf74450bc975645659a7a2a7e0077b6d2edbab758cfae39eb4395"
+      "sha256": "d7e4ed78d6dd25c281f8e406e2684ed620ce61f9411bc914805b552942dd5f8f"
     },
     {
       "path": "entry/src/main/ets/entryability/EntryAbility.ets",
-      "sha256": "9817bd98aa99ca5f01d219060aaf14e7e1a6a86cec58c2f98d1c34579171ffca"
+      "sha256": "3d8428417e45b5500d20f33463bb0e6c999dbaf94bc72d54d90971dc0efde207"
     },
     {
       "path": "entry/src/main/ets/components/LaunchTrust.ets",
-      "sha256": "a33941ad765b586f0ead50f762a9b4519cebd43bafa26d87ce52a3b466272000"
+      "sha256": "815e10a0cb024fb24aa51a5c40d02c96489324b5bfe46464ea2df0bef36750d6"
     },
     {
       "path": "entry/src/main/ets/pages/GeneratePage.ets",
-      "sha256": "0d7198651fea39b9c761b100cd2a6a17f5e948bb9fe62b6948a455a7a03a385b"
+      "sha256": "cdb5fc83ff7c77690bc7e27fa9353fb57aaff4ed534bbc00868a34baba027a8d"
     },
     {
       "path": "entry/src/main/resources/rawfile/vera-skill.txt",
@@ -915,27 +1071,27 @@
     },
     {
       "path": "entry/src/main/resources/rawfile/local-model.json",
-      "sha256": "e4d526e5f5bee94790ab1c109e42a1511100405f27000d7a22a122ce616b5229"
+      "sha256": "be8252ccafd17255df64ee097aa8f0b9b48d9be66af6a2a14220d0b1ad2453b5"
     },
     {
       "path": "entry/src/main/resources/rawfile/local-requests.json",
-      "sha256": "33339a9ee19eddcb0f931c7ce273f7f569cc9268113425e7d1dab9c38580302d"
+      "sha256": "c29a0552cb63f7f6198e28bd87f9639822726f2accdb87a17357bfbff6711669"
     },
     {
       "path": "tools/vera-harness/source-loader.js",
-      "sha256": "b60e6c1bf1386ff67c30fd88942a06231e6f083af0b2ae8287894133ef2480c3"
+      "sha256": "1a7e68aecfb34e91d95e53fa76294894c08331f20edef5602424c64e9f4bded7"
     },
     {
       "path": "tools/vera-harness/src/VeraSdkIndex.ts",
-      "sha256": "78f517c4e89435321e431539b19fca9b4fb91cd1263aca7455599f43bc5d1bfb"
+      "sha256": "b370b3fd9d260dd14c416e8d93bc4f3e974efb5e0fe45a1834766ab936ebfa92"
     },
     {
       "path": "tools/vera-harness/writer-transport.js",
-      "sha256": "1dc01e1d5745530e0069eccd05df54240c447c42d6fcbdc8f557689257ad42ad"
+      "sha256": "58aba223678caee7439c0e11d7cc8215c646c1b5d0c4cf22627a9670f4e5d7b1"
     },
     {
       "path": "tools/vera-harness/trained-local-inference.js",
-      "sha256": "c8e8878d72e9ea4e087f1133b702a4833c2784a8bee2886f979fa2f3dc07f1b6"
+      "sha256": "c6de6386ff01c93e09ac55aaf9d2f277038b3d6bb7dde88a1fc3c019b2245a3c"
     }
   ],
   "engineFiles": [
@@ -945,11 +1101,11 @@
     },
     {
       "path": "production-adapter.js",
-      "sha256": "b568d018e2773b1a6e9d8384cc55f9e0277f30af7b9e39dae233481089c03fe2"
+      "sha256": "8037d9afb15c97311e5fc739dd1e765f0bde74e0e8ec30ea1956364575440947"
     },
     {
       "path": "writer.js",
-      "sha256": "a526028467b00d7e2fd32b6b7f1b11d7cf2d3c3c0df85a80afb20474bcc6c041"
+      "sha256": "ccab40e00ef24a6147ea571b07db5e8c64c53f0eadb4d1fe3d0adcbc0f43fbd8"
     },
     {
       "path": "checks.js",
@@ -957,7 +1113,7 @@
     },
     {
       "path": "run.js",
-      "sha256": "0aa941aa4bdb6a6a737371626c88500c946a71c5fcd143af2c022cfba7ad203d"
+      "sha256": "caa3de7484ebac3f940be9443a8cfabafbc577157a90eaae67e7cea140e23822"
     },
     {
       "path": "worker.js",
@@ -965,11 +1121,11 @@
     },
     {
       "path": "capture.js",
-      "sha256": "a5e47f2734e6cab27d005047590dea68c1b1567572872997afef97d2ca5b9f30"
+      "sha256": "f3137bba2fcbd6ad0c4f3a0e538ec6ee266d1c568f2f1bcbc3446547faaf4844"
     },
     {
       "path": "device.js",
-      "sha256": "a82d48d314cbe567353d6e28d097dd25b82cb26142fad89450dfa9d76ea2f0c9"
+      "sha256": "653d3da9e5647822b4fb5b44e608c5c566673e1249cdd8961e200ff99ad5d3ed"
     },
     {
       "path": "validate-writer.js",
@@ -977,7 +1133,7 @@
     },
     {
       "path": "codewriter-benchmarks.js",
-      "sha256": "7f866fd91e85c57246748a99704b1913f18bd7dbd94774fd429a284c93b3143c"
+      "sha256": "eca228c0958e0178d4b57889665c8250c8ec64e2ff42451f3003d11ad1a45fbc"
     },
     {
       "path": "pipeline-runner.js",
@@ -997,11 +1153,11 @@
     },
     {
       "path": "report.js",
-      "sha256": "d09db29bcbd0a433f903d34f98fed702df52214c311ea29b60167ead4df10e2c"
+      "sha256": "d504cf28c4554705b7ecf2a6ea34c48f125f340901883f9427afe4a301a7eb5f"
     },
     {
       "path": "local-model.js",
-      "sha256": "00036f16089792e447368c82cbc6cac3945e29ca8d883b64e580c58273d43e71"
+      "sha256": "3d04ceb39aaa5d1b88f9208513b1b99d1175ef24cf5c72c67313443087a9397a"
     }
   ],
   "settings": {

@@ -1,7 +1,7 @@
 {
   "schema": "codewriter-benchmarks-planning-checkpoint",
   "id": "si-05-descriptive",
-  "controls": "true,true,true,true,true,true,true,true",
+  "controls": "true,true,true,true,true,true",
   "input": {
     "entry": "buildScreen",
     "prompt": "For my stall, log incoming and sold T-shirts by size as positive and negative quantities. Show each size's balance, a size comparison chart, and total stock.",
@@ -9,51 +9,23 @@
     "change": "",
     "saved": "",
     "widget": false,
-    "composition": null,
-    "generation": null,
-    "program": null,
-    "thinking": false
+    "composition": null
   },
   "responses": [
     {
       "role": "plan",
-      "key": "14972:5e650fb2:-78983e44",
-      "value": "{\"title\": \"T-Shirt Stock\", \"eyebrow\": \"STALL STOCK\", \"subtitle\": \"Log shirts in and out by size and see what's left\", \"inputs\": [], \"constants\": [], \"needs\": [{\"type\": \"entries\", \"id\": \"stockEntries\", \"label\": \"Stock movements\", \"fields\": [{\"id\": \"size\", \"label\": \"Size\", \"kind\": \"text\", \"value\": \"\"}, {\"id\": \"quantity\", \"label\": \"Quantity\", \"kind\": \"number\", \"measure\": \"count\", \"unit\": \"shirts\", \"value\": 0}]}, {\"type\": \"content\", \"id\": \"sizeBalances\", \"what\": \"Lists each T-shirt size that has been logged, with its balance worked out as the sum of the positive and negative quantities recorded for that size, so the person can see how many of each size are left.\", \"from\": \"Show each size's balance\"}, {\"type\": \"content\", \"id\": \"sizeChart\", \"what\": \"Draws a bar chart comparing the sizes, one bar per size, with the bar length showing that size's balance so the person can compare sizes at a glance.\", \"from\": \"a size comparison chart\"}, {\"type\": \"content\", \"id\": \"totalStock\", \"what\": \"Shows the total stock across all sizes, the sum of every size's balance.\", \"from\": \"total stock\"}], \"questions\": []}"
+      "key": "15090:6997a746:5e92b782",
+      "value": "{\"title\": \"T-Shirt Stock\", \"eyebrow\": \"STALL STOCK\", \"subtitle\": \"Log shirts in and out by size and see what's left\", \"inputs\": [], \"constants\": [], \"needs\": [{\"type\": \"entries\", \"id\": \"stockEntries\", \"label\": \"Stock movements\", \"fields\": [{\"id\": \"size\", \"label\": \"Size\", \"kind\": \"text\", \"value\": \"\"}, {\"id\": \"quantity\", \"label\": \"Quantity\", \"kind\": \"number\", \"measure\": \"count\", \"unit\": \"shirts\", \"value\": 0, \"decimals\": 0}]}, {\"type\": \"figure\", \"id\": \"totalStock\", \"label\": \"Total stock\", \"means\": \"All shirts in minus all shirts sold, across every size\", \"format\": \"count\", \"unit\": \"shirts\", \"formula\": \"entries.total\", \"example\": {\"given\": {\"entries.total\": 42}, \"result\": 42}}, {\"type\": \"content\", \"what\": \"A size comparison chart drawn from the logged movements: one bar per size, its length being that size's balance (incoming minus sold), with the size name under each bar and the balance beside it. Bars grow and shrink as entries are added or removed, and the chart lists sizes in the order they first appear. It shows no numbers of its own beyond the balances already worked out.\", \"from\": \"a size comparison chart\"}], \"questions\": []}"
     },
     {
       "role": "selector",
-      "key": "14795:79aa9773:-15bab533",
-      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"list.part\":{\"type\":\"choice\",\"choice\":\"record_log\",\"confidence\":0.92,\"probabilities\":{\"part\":0.07,\"record_log\":0.93,\"reminders\":0,\"quick_log\":0,\"dose_schedule\":0,\"due_items\":0,\"points_ledger\":0,\"reading_status\":0}},\"ready.0\":{\"type\":\"choice\",\"choice\":\"data_table\",\"confidence\":0.5,\"probabilities\":{\"checklist\":0.03,\"key_facts\":0.03,\"trend_chart\":0,\"spotlight\":0,\"search_list\":0,\"data_table\":0.55,\"timeline\":0,\"bar_chart\":0.09,\"itinerary\":0,\"idea_deck\":0,\"none\":0.3}},\"whose.0\":{\"type\":\"choice\",\"choice\":\"own\",\"confidence\":0.6,\"probabilities\":{\"own\":0.8,\"written\":0.2}},\"ready.1\":{\"type\":\"choice\",\"choice\":\"bar_chart\",\"confidence\":1,\"probabilities\":{\"checklist\":0,\"key_facts\":0,\"trend_chart\":0,\"spotlight\":0,\"search_list\":0,\"data_table\":0,\"timeline\":0,\"bar_chart\":1,\"itinerary\":0,\"idea_deck\":0,\"none\":0}},\"whose.1\":{\"type\":\"choice\",\"choice\":\"own\",\"confidence\":0.44,\"probabilities\":{\"own\":0.72,\"written\":0.28}},\"ready.2\":{\"type\":\"choice\",\"choice\":\"key_facts\",\"confidence\":0.46,\"probabilities\":{\"checklist\":0,\"key_facts\":0.51,\"trend_chart\":0,\"spotlight\":0.31,\"search_list\":0,\"data_table\":0,\"timeline\":0,\"bar_chart\":0,\"itinerary\":0,\"idea_deck\":0,\"none\":0.18}},\"whose.2\":{\"type\":\"choice\",\"choice\":\"own\",\"confidence\":0.42,\"probabilities\":{\"own\":0.71,\"written\":0.29}},\"real_data\":{\"type\":\"choice\",\"choice\":\"false\",\"confidence\":0.96,\"probabilities\":{\"true\":0.02,\"false\":0.98}}},\"usage\":{\"input_tokens\":4012,\"output_tokens\":524}}"
+      "key": "7864:400b36ab:43c43317",
+      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"theme\":{\"type\":\"choice\",\"choice\":\"technical\",\"confidence\":0.87,\"probabilities\":{\"clean\":0.09,\"soft\":0.01,\"expressive\":0,\"technical\":0.9,\"playful\":0}},\"asked.value.totalStock\":{\"type\":\"choice\",\"choice\":\"asked\",\"confidence\":1,\"probabilities\":{\"asked\":1,\"added\":0}},\"written.totalStock\":{\"type\":\"choice\",\"choice\":\"right\",\"confidence\":0.8,\"probabilities\":{\"right\":0.9,\"wrong\":0.1}},\"expr.totalStock\":{\"type\":\"choice\",\"choice\":\"copy:entryTotal:\",\"confidence\":0.96,\"probabilities\":{\"copy:entryCount:\":0,\"copy:entryTotal:\":0.96,\"add:entryCount:entryTotal\":0,\"subtract:entryCount:entryTotal\":0,\"subtract:entryTotal:entryCount\":0,\"multiply:entryCount:entryCount\":0,\"multiply:entryCount:entryTotal\":0,\"multiply:entryTotal:entryTotal\":0,\"divide:entryCount:entryTotal\":0,\"divide:entryTotal:entryCount\":0,\"divide_up:entryCount:entryTotal\":0,\"divide_up:entryTotal:entryCount\":0,\"round_up:entryCount:\":0,\"round_up:entryTotal:\":0.02,\"unavailable\":0.02}},\"steps.totalStock\":{\"type\":\"choice\",\"choice\":\"one\",\"confidence\":0.62,\"probabilities\":{\"one\":0.81,\"more\":0.19}},\"show.totalStock\":{\"type\":\"choice\",\"choice\":\"stat\",\"confidence\":0.44,\"probabilities\":{\"stat\":0.63,\"hero\":0.36,\"progress\":0.01}},\"record.layout\":{\"type\":\"choice\",\"choice\":\"none\",\"confidence\":0.48,\"probabilities\":{\"editable\":0.26,\"none\":0.74}},\"record.need.0\":{\"type\":\"choice\",\"choice\":\"total\",\"confidence\":0.74,\"probabilities\":{\"edit\":0,\"result\":0.06,\"total\":0.77,\"order\":0,\"writer\":0.04,\"details\":0,\"search\":0,\"group\":0.13,\"split\":0,\"adjust\":0}},\"record.need.1\":{\"type\":\"choice\",\"choice\":\"group\",\"confidence\":0.9,\"probabilities\":{\"edit\":0,\"result\":0.01,\"total\":0.02,\"order\":0,\"writer\":0.06,\"details\":0,\"search\":0,\"group\":0.91,\"split\":0,\"adjust\":0}},\"record.group\":{\"type\":\"choice\",\"choice\":\"sum_f0_f1\",\"confidence\":0.99,\"probabilities\":{\"count_f0\":0,\"sum_f0_f1\":0.99,\"split_f0_f1\":0,\"none\":0.01}},\"record.search\":{\"type\":\"choice\",\"choice\":\"none\",\"confidence\":0.7,\"probabilities\":{\"f0\":0.15,\"none\":0.85}},\"record.adjust\":{\"type\":\"choice\",\"choice\":\"f1\",\"confidence\":0.4,\"probabilities\":{\"f1\":0.7,\"none\":0.3}},\"record.details\":{\"type\":\"choice\",\"choice\":\"none\",\"confidence\":0.98,\"probabilities\":{\"open\":0.01,\"none\":0.99}}},\"usage\":{\"input_tokens\":2538,\"output_tokens\":806}}"
     },
     {
       "role": "selector",
-      "key": "1805:122709d7:-3764ec33",
-      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"theme\":{\"type\":\"choice\",\"choice\":\"technical\",\"confidence\":0.9,\"probabilities\":{\"clean\":0.08,\"soft\":0,\"expressive\":0,\"technical\":0.92,\"playful\":0}},\"asked.field.size\":{\"type\":\"choice\",\"choice\":\"asked\",\"confidence\":0.74,\"probabilities\":{\"asked\":0.87,\"added\":0.13}},\"asked.field.quantity\":{\"type\":\"choice\",\"choice\":\"asked\",\"confidence\":0.86,\"probabilities\":{\"asked\":0.93,\"added\":0.07}}},\"usage\":{\"input_tokens\":732,\"output_tokens\":121}}"
-    },
-    {
-      "role": "content",
-      "key": "2865:2ec6f5bf:12b9a90f",
-      "value": "{\"title\": \"T-Shirt Stock Log\", \"eyebrow\": \"\", \"supporting\": \"\", \"section1_form_title\": \"Log T-Shirt Stock\", \"section1_who_label\": \"Size\", \"section1_amount_label\": \"Quantity\", \"section1_currency\": \"\", \"section1_labels\": [\"XS\", \"S\", \"M\", \"L\", \"XL\", \"XXL\"]}"
-    },
-    {
-      "role": "selector",
-      "key": "9106:62527542:295fac62",
-      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"does.0\":{\"type\":\"choice\",\"choice\":\"no\",\"confidence\":0.96,\"probabilities\":{\"yes\":0.02,\"no\":0.98}},\"does.1\":{\"type\":\"choice\",\"choice\":\"no\",\"confidence\":1,\"probabilities\":{\"yes\":0,\"no\":1}},\"does.2\":{\"type\":\"choice\",\"choice\":\"no\",\"confidence\":0.66,\"probabilities\":{\"yes\":0.17,\"no\":0.83}}},\"usage\":{\"input_tokens\":2940,\"output_tokens\":93}}"
-    },
-    {
-      "role": "lookup",
-      "key": "331:-608cef4f:57fa3b4f",
-      "value": ""
-    },
-    {
-      "role": "lookup",
-      "key": "278:6f36078a:-4e3344e6",
-      "value": ""
-    },
-    {
-      "role": "lookup",
-      "key": "201:289cfc33:-2329395f",
-      "value": ""
+      "key": "13407:1b415175:7f8d8497",
+      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"does.0\":{\"type\":\"choice\",\"choice\":\"yes\",\"confidence\":0.18,\"probabilities\":{\"yes\":0.59,\"no\":0.41}}},\"usage\":{\"input_tokens\":4170,\"output_tokens\":33}}"
     }
   ]
 }

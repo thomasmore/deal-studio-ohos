@@ -1,7 +1,7 @@
 {
   "schema": "codewriter-benchmarks-planning-checkpoint",
   "id": "pt-02-descriptive",
-  "controls": "true,true,true,true,true,true,true,true",
+  "controls": "true,true,true,true,true,true",
   "input": {
     "entry": "buildScreen",
     "prompt": "I'll give each task a benefit score and estimated minutes. Put the highest benefit per minute first so I can choose worthwhile quick wins.",
@@ -9,31 +9,33 @@
     "change": "",
     "saved": "",
     "widget": false,
-    "composition": null,
-    "generation": null,
-    "program": null,
-    "thinking": false
+    "composition": null
   },
   "responses": [
     {
       "role": "plan",
       "key": "6415:-45322b2e:314d7a48",
-      "value": "{\"surface\":\"none\",\"engine\":\"flat\",\"travel\":\"none\",\"title\":\"\",\"design\":\"\",\"scene\":\"\"}"
+      "value": "{\"surface\": \"none\", \"engine\": \"flat\", \"travel\": \"none\", \"title\": \"\", \"design\": \"\", \"scene\": \"\"}"
     },
     {
       "role": "plan",
-      "key": "14953:c756e33:4ac4074b",
-      "value": "{\"title\": \"Quick Wins Ranker\", \"eyebrow\": \"TASK RANKER\", \"subtitle\": \"Score each task by benefit and minutes, then see the best value first.\", \"inputs\": [], \"constants\": [], \"needs\": [{\"type\": \"entries\", \"id\": \"tasks\", \"label\": \"Tasks\", \"fields\": [{\"id\": \"taskName\", \"label\": \"Task\", \"kind\": \"text\", \"value\": \"\"}, {\"id\": \"benefit\", \"label\": \"Benefit\", \"kind\": \"number\", \"measure\": \"number\", \"unit\": \"\", \"value\": 0, \"decimals\": 0}, {\"id\": \"minutes\", \"label\": \"Minutes\", \"kind\": \"number\", \"measure\": \"minutes\", \"unit\": \"minutes\", \"value\": 0, \"decimals\": 0}]}, {\"type\": \"figure\", \"id\": \"rankedTasks\", \"label\": \"Ranked tasks\", \"means\": \"The tasks listed from highest benefit per minute to lowest, so the best quick wins appear first.\", \"format\": \"plain\", \"unit\": \"\", \"formula\": \"entries.count\", \"example\": {\"given\": {\"entries.count\": 3}, \"result\": 3}}], \"questions\": []}"
+      "key": "15071:70cde7c7:1ad4a9b5",
+      "value": "{\"title\": \"Quick Wins\", \"eyebrow\": \"TASK RANKER\", \"subtitle\": \"Rank tasks by benefit per minute to spot quick wins\", \"inputs\": [], \"constants\": [], \"needs\": [{\"type\": \"entries\", \"id\": \"tasks\", \"label\": \"Tasks\", \"fields\": [{\"id\": \"taskName\", \"label\": \"Task\", \"kind\": \"text\", \"value\": \"\"}, {\"id\": \"benefitScore\", \"label\": \"Benefit score\", \"kind\": \"number\", \"measure\": \"number\", \"unit\": \"\", \"value\": 5, \"decimals\": 0}, {\"id\": \"estimatedMinutes\", \"label\": \"Estimated minutes\", \"kind\": \"number\", \"measure\": \"minutes\", \"unit\": \"minutes\", \"value\": 10, \"decimals\": 0}]}, {\"type\": \"figure\", \"id\": \"benefitPerMinute\", \"label\": \"Benefit per minute\", \"means\": \"The benefit score of the most recently added task divided by its estimated minutes\", \"format\": \"plain\", \"unit\": \"\", \"decimals\": 2, \"shown\": false, \"formula\": \"entries.total / entries.secondTotal\", \"example\": {\"given\": {\"entries.total\": 15, \"entries.secondTotal\": 30}, \"result\": 0.5}}, {\"type\": \"content\", \"id\": \"rankedList\", \"what\": \"Lists the tasks the person has added, sorted from highest benefit per minute to lowest, showing each task's name, benefit score, estimated minutes and benefit per minute, so the quick wins appear at the top; the list updates as tasks are added or removed.\", \"from\": \"Put the highest benefit per minute first so I can choose worthwhile quick wins.\"}], \"questions\": []}"
     },
     {
       "role": "selector",
-      "key": "4241:-7dc7a931:-4b5d758f",
-      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"list.part\":{\"type\":\"choice\",\"choice\":\"part\",\"confidence\":0.93,\"probabilities\":{\"part\":0.94,\"record_log\":0,\"quick_log\":0,\"dose_schedule\":0,\"due_items\":0.05,\"points_ledger\":0.01,\"reading_status\":0}}},\"usage\":{\"input_tokens\":1271,\"output_tokens\":74}}"
+      "key": "8652:-e130c93:52765b",
+      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"theme\":{\"type\":\"choice\",\"choice\":\"technical\",\"confidence\":0.62,\"probabilities\":{\"clean\":0.28,\"soft\":0.02,\"expressive\":0,\"technical\":0.7,\"playful\":0}},\"asked.value.benefitPerMinute\":{\"type\":\"choice\",\"choice\":\"asked\",\"confidence\":0.3,\"probabilities\":{\"asked\":0.65,\"added\":0.35}},\"written.benefitPerMinute\":{\"type\":\"choice\",\"choice\":\"wrong\",\"confidence\":1,\"probabilities\":{\"right\":0,\"wrong\":1}},\"expr.benefitPerMinute\":{\"type\":\"choice\",\"choice\":\"unavailable\",\"confidence\":0.99,\"probabilities\":{\"copy:entryCount:\":0,\"copy:entryTotal:\":0,\"multiply:entryCount:entryCount\":0,\"multiply:entryCount:entryTotal\":0,\"multiply:entryTotal:entryTotal\":0,\"divide:entryCount:entryTotal\":0,\"divide:entryTotal:entryCount\":0.01,\"unavailable\":0.99}},\"steps.benefitPerMinute\":{\"type\":\"choice\",\"choice\":\"more\",\"confidence\":0.3,\"probabilities\":{\"one\":0.35,\"more\":0.65}},\"show.benefitPerMinute\":{\"type\":\"choice\",\"choice\":\"stat\",\"confidence\":0.91,\"probabilities\":{\"stat\":0.94,\"hero\":0.06,\"progress\":0}},\"row.operation\":{\"type\":\"choice\",\"choice\":\"divide\",\"confidence\":1,\"probabilities\":{\"multiply\":0,\"add\":0,\"subtract\":0,\"reverse\":0,\"none\":0,\"divide\":1,\"inverse\":0}},\"row.total\":{\"type\":\"choice\",\"choice\":\"omit\",\"confidence\":0.96,\"probabilities\":{\"sum\":0.02,\"omit\":0.98}},\"record.layout\":{\"type\":\"choice\",\"choice\":\"none\",\"confidence\":0.28,\"probabilities\":{\"editable\":0.06,\"computed\":0.42,\"none\":0.52}},\"record.need.0\":{\"type\":\"choice\",\"choice\":\"rank\",\"confidence\":0.43,\"probabilities\":{\"edit\":0,\"result\":0.45,\"total\":0.02,\"order\":0,\"writer\":0.05,\"details\":0,\"search\":0,\"group\":0,\"split\":0,\"adjust\":0,\"rank\":0.48}},\"record.need.1\":{\"type\":\"choice\",\"choice\":\"rank\",\"confidence\":0.94,\"probabilities\":{\"edit\":0,\"result\":0.03,\"total\":0,\"order\":0,\"writer\":0.02,\"details\":0,\"search\":0,\"group\":0,\"split\":0,\"adjust\":0,\"rank\":0.95}},\"record.group\":{\"type\":\"choice\",\"choice\":\"none\",\"confidence\":0.99,\"probabilities\":{\"count_f0\":0,\"sum_f0_f1\":0.01,\"split_f0_f1\":0,\"sum_f0_f2\":0,\"split_f0_f2\":0,\"none\":0.99}},\"record.search\":{\"type\":\"choice\",\"choice\":\"none\",\"confidence\":0.72,\"probabilities\":{\"f0\":0.14,\"none\":0.86}},\"record.adjust\":{\"type\":\"choice\",\"choice\":\"none\",\"confidence\":0.94,\"probabilities\":{\"f1\":0.02,\"f2\":0.02,\"none\":0.96}},\"record.rank\":{\"type\":\"choice\",\"choice\":\"high\",\"confidence\":0.89,\"probabilities\":{\"high\":0.93,\"low\":0,\"none\":0.07}},\"record.details\":{\"type\":\"choice\",\"choice\":\"none\",\"confidence\":0.86,\"probabilities\":{\"open\":0.07,\"none\":0.93}}},\"usage\":{\"input_tokens\":2783,\"output_tokens\":873}}"
     },
     {
       "role": "selector",
-      "key": "4170:-179c7f7b:6c41c56d",
-      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"theme\":{\"type\":\"choice\",\"choice\":\"technical\",\"confidence\":0.46,\"probabilities\":{\"clean\":0.41,\"soft\":0.02,\"expressive\":0,\"technical\":0.57,\"playful\":0}},\"asked.value.rankedTasks\":{\"type\":\"choice\",\"choice\":\"asked\",\"confidence\":0.88,\"probabilities\":{\"asked\":0.94,\"added\":0.06}},\"written.rankedTasks\":{\"type\":\"choice\",\"choice\":\"wrong\",\"confidence\":1,\"probabilities\":{\"right\":0,\"wrong\":1}},\"expr.rankedTasks\":{\"type\":\"choice\",\"choice\":\"unavailable\",\"confidence\":0.93,\"probabilities\":{\"copy:entryCount:\":0,\"copy:entryTotal:\":0,\"multiply:entryCount:entryCount\":0,\"multiply:entryCount:entryTotal\":0,\"multiply:entryTotal:entryTotal\":0,\"divide:entryCount:entryTotal\":0,\"divide:entryTotal:entryCount\":0.06,\"unavailable\":0.94}},\"steps.rankedTasks\":{\"type\":\"choice\",\"choice\":\"more\",\"confidence\":0.9,\"probabilities\":{\"one\":0.05,\"more\":0.95}},\"show.rankedTasks\":{\"type\":\"choice\",\"choice\":\"stat\",\"confidence\":0.88,\"probabilities\":{\"stat\":0.92,\"hero\":0.04,\"progress\":0.04}},\"asked.field.taskName\":{\"type\":\"choice\",\"choice\":\"added\",\"confidence\":0.14,\"probabilities\":{\"asked\":0.43,\"added\":0.57}},\"asked.field.benefit\":{\"type\":\"choice\",\"choice\":\"asked\",\"confidence\":0.56,\"probabilities\":{\"asked\":0.78,\"added\":0.22}},\"asked.field.minutes\":{\"type\":\"choice\",\"choice\":\"asked\",\"confidence\":0.74,\"probabilities\":{\"asked\":0.87,\"added\":0.13}}},\"usage\":{\"input_tokens\":1482,\"output_tokens\":443}}"
+      "key": "6737:-61ed5b76:-5318e4c4",
+      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"does.0\":{\"type\":\"choice\",\"choice\":\"no\",\"confidence\":1,\"probabilities\":{\"yes\":0,\"no\":1}}},\"usage\":{\"input_tokens\":2214,\"output_tokens\":33}}"
+    },
+    {
+      "role": "lookup",
+      "key": "266:-78fdf5fa:70854220",
+      "value": ""
     }
   ]
 }

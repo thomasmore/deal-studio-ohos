@@ -1,7 +1,7 @@
 {
   "schema": "codewriter-benchmarks-planning-checkpoint",
   "id": "pt-01-terse",
-  "controls": "true,true,true,true,true,true,true,true",
+  "controls": "true,true,true,true,true,true",
   "input": {
     "entry": "buildScreen",
     "prompt": "Move my work tasks from planned to doing to finished.",
@@ -9,45 +9,27 @@
     "change": "",
     "saved": "",
     "widget": false,
-    "composition": null,
-    "generation": null,
-    "program": null,
-    "thinking": false
+    "composition": null
   },
   "responses": [
     {
       "role": "plan",
-      "key": "14868:14496b1c:551e790c",
-      "value": "{\"title\": \"Task Board\", \"eyebrow\": \"TASK BOARD\", \"subtitle\": \"Move work tasks from planned to doing to finished.\", \"inputs\": [], \"constants\": [], \"needs\": [{\"type\": \"entries\", \"id\": \"tasks\", \"label\": \"Work tasks\", \"fields\": [{\"id\": \"taskName\", \"label\": \"Task\", \"kind\": \"text\", \"value\": \"\"}, {\"id\": \"status\", \"label\": \"Status\", \"kind\": \"text\", \"value\": \"Planned\"}]}, {\"type\": \"content\", \"what\": \"Shows the work tasks grouped into three columns: Planned, Doing and Finished. Each task card shows its name and status. Tapping a task's move button advances it one step: Planned to Doing, Doing to Finished. Finished tasks stay in the Finished column. The phone keeps the board between visits.\", \"from\": \"Move my work tasks from planned to doing to finished.\"}, {\"type\": \"action\", \"id\": \"advanceTask\", \"when\": \"the person taps a task's move button\", \"what\": \"The phone changes that task's status to the next stage: Planned becomes Doing, Doing becomes Finished.\", \"asked\": true, \"on\": \"row_tap\", \"from\": \"Move my work tasks from planned to doing to finished.\"}], \"questions\": []}"
+      "key": "14986:-7784c700:-3a7c1a0e",
+      "value": "{\"title\": \"Task Board\", \"eyebrow\": \"TASK BOARD\", \"subtitle\": \"Move each work task from planned to doing to finished.\", \"inputs\": [], \"constants\": [], \"needs\": [{\"type\": \"entries\", \"id\": \"tasks\", \"label\": \"Work tasks\", \"fields\": [{\"id\": \"taskName\", \"label\": \"Task\", \"kind\": \"text\", \"value\": \"\"}, {\"id\": \"stage\", \"label\": \"Stage\", \"kind\": \"number\", \"measure\": \"count\", \"unit\": \"\", \"value\": 0, \"decimals\": 0}]}, {\"type\": \"content\", \"id\": \"stageGuide\", \"what\": \"Shows the three stages a task moves through, Planned, Doing and Finished, and lets the person move a task forward one stage at a time by tapping it, with the stage shown on each task.\", \"from\": \"Move my work tasks from planned to doing to finished.\"}], \"questions\": []}"
     },
     {
       "role": "selector",
-      "key": "4532:53d9e105:2c4531e5",
-      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"ready.0\":{\"type\":\"choice\",\"choice\":\"none\",\"confidence\":0.84,\"probabilities\":{\"checklist\":0.11,\"key_facts\":0,\"trend_chart\":0,\"spotlight\":0,\"search_list\":0,\"data_table\":0.04,\"timeline\":0,\"bar_chart\":0,\"itinerary\":0,\"idea_deck\":0,\"none\":0.85}},\"whose.0\":{\"type\":\"choice\",\"choice\":\"own\",\"confidence\":0.8,\"probabilities\":{\"own\":0.9,\"written\":0.1}},\"real_data\":{\"type\":\"choice\",\"choice\":\"false\",\"confidence\":0.76,\"probabilities\":{\"true\":0.12,\"false\":0.88}}},\"usage\":{\"input_tokens\":1389,\"output_tokens\":168}}"
+      "key": "3157:2daacbcb:38069a17",
+      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"theme\":{\"type\":\"choice\",\"choice\":\"clean\",\"confidence\":0.81,\"probabilities\":{\"clean\":0.85,\"soft\":0.05,\"expressive\":0,\"technical\":0.09,\"playful\":0.01}},\"record.layout\":{\"type\":\"choice\",\"choice\":\"none\",\"confidence\":0.64,\"probabilities\":{\"editable\":0.18,\"none\":0.82}},\"record.need.0\":{\"type\":\"choice\",\"choice\":\"writer\",\"confidence\":0.49,\"probabilities\":{\"edit\":0.09,\"result\":0.14,\"total\":0,\"order\":0,\"writer\":0.54,\"details\":0.01,\"search\":0,\"group\":0,\"split\":0,\"adjust\":0.22}},\"record.group\":{\"type\":\"choice\",\"choice\":\"none\",\"confidence\":0.87,\"probabilities\":{\"count_f0\":0.01,\"sum_f0_f1\":0.09,\"split_f0_f1\":0,\"none\":0.9}},\"record.search\":{\"type\":\"choice\",\"choice\":\"none\",\"confidence\":0.44,\"probabilities\":{\"f0\":0.28,\"none\":0.72}},\"record.adjust\":{\"type\":\"choice\",\"choice\":\"f1\",\"confidence\":0.04,\"probabilities\":{\"f1\":0.52,\"none\":0.48}},\"record.details\":{\"type\":\"choice\",\"choice\":\"none\",\"confidence\":0.98,\"probabilities\":{\"open\":0.01,\"none\":0.99}}},\"usage\":{\"input_tokens\":1175,\"output_tokens\":315}}"
     },
     {
       "role": "selector",
-      "key": "8101:-7003c292:-48dfe6be",
-      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"theme\":{\"type\":\"choice\",\"choice\":\"clean\",\"confidence\":0.92,\"probabilities\":{\"clean\":0.94,\"soft\":0.03,\"expressive\":0,\"technical\":0.03,\"playful\":0}},\"asked.field.taskName\":{\"type\":\"choice\",\"choice\":\"added\",\"confidence\":0.96,\"probabilities\":{\"asked\":0.02,\"added\":0.98}},\"asked.field.statusItem\":{\"type\":\"choice\",\"choice\":\"added\",\"confidence\":0.64,\"probabilities\":{\"asked\":0.18,\"added\":0.82}},\"effect.advanceTask\":{\"type\":\"choice\",\"choice\":\"unavailable\",\"confidence\":0.94,\"probabilities\":{\"vibrate\":0.04,\"beep\":0.01,\"calendar_add\":0,\"navigate\":0,\"calendar_clear\":0,\"calendar_open\":0,\"unavailable\":0.95}},\"arg.advanceTask.calendar_add.title\":{\"type\":\"choice\",\"choice\":\"entry.taskName\",\"confidence\":0.84,\"probabilities\":{\"entry.taskName\":0.88,\"entry.statusItem\":0.01,\"fixed.title\":0,\"unavailable\":0.11}},\"arg.advanceTask.calendar_add.time\":{\"type\":\"choice\",\"choice\":\"unavailable\",\"confidence\":1,\"probabilities\":{\"unavailable\":1}},\"arg.advanceTask.calendar_add.repeat\":{\"type\":\"choice\",\"choice\":\"fixed.once\",\"confidence\":0.96,\"probabilities\":{\"fixed.once\":0.97,\"fixed.daily\":0.01,\"unavailable\":0.02}},\"arg.advanceTask.calendar_add.remind\":{\"type\":\"choice\",\"choice\":\"fixed.none\",\"confidence\":0.48,\"probabilities\":{\"fixed.zero\":0.01,\"fixed.none\":0.65,\"unavailable\":0.34}},\"arg.advanceTask.navigate.place\":{\"type\":\"choice\",\"choice\":\"entry.taskName\",\"confidence\":0.47,\"probabilities\":{\"entry.taskName\":0.6,\"entry.statusItem\":0.01,\"fixed.title\":0,\"unavailable\":0.39}},\"arg.advanceTask.navigate.latitude\":{\"type\":\"choice\",\"choice\":\"fixed.blank\",\"confidence\":0.66,\"probabilities\":{\"fixed.blank\":0.83,\"unavailable\":0.17}},\"arg.advanceTask.navigate.longitude\":{\"type\":\"choice\",\"choice\":\"fixed.blank\",\"confidence\":0.58,\"probabilities\":{\"fixed.blank\":0.79,\"unavailable\":0.21}},\"moment.advanceTask\":{\"type\":\"choice\",\"choice\":\"row_button\",\"confidence\":0.87,\"probabilities\":{\"entry_added\":0,\"row_button\":0.9,\"button\":0.1,\"unavailable\":0}},\"within.event.advanceTask\":{\"type\":\"choice\",\"choice\":\"ready.0\",\"confidence\":0.82,\"probabilities\":{\"ready.0\":0.91,\"none\":0.09}}},\"usage\":{\"input_tokens\":2424,\"output_tokens\":636}}"
-    },
-    {
-      "role": "selector",
-      "key": "7610:60007af0:49a8d4b2",
-      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"need.0\":{\"type\":\"choice\",\"choice\":\"none\",\"confidence\":0.85,\"probabilities\":{\"checklist\":0.07,\"timer\":0,\"calendar_event\":0,\"progress_goal\":0,\"key_facts\":0,\"trend_chart\":0,\"note\":0,\"rating\":0,\"spotlight\":0,\"search_list\":0,\"data_table\":0,\"timeline\":0,\"bar_chart\":0,\"record_log\":0,\"itinerary\":0.05,\"reminders\":0,\"quick_log\":0,\"dose_schedule\":0,\"due_items\":0,\"points_ledger\":0.01,\"idea_deck\":0,\"interval_timer\":0.01,\"reading_status\":0,\"none\":0.86}},\"whose.0\":{\"type\":\"choice\",\"choice\":\"own\",\"confidence\":0.92,\"probabilities\":{\"own\":0.96,\"written\":0.04}},\"real_data\":{\"type\":\"choice\",\"choice\":\"false\",\"confidence\":0.48,\"probabilities\":{\"true\":0.26,\"false\":0.74}}},\"usage\":{\"input_tokens\":2203,\"output_tokens\":270}}"
-    },
-    {
-      "role": "selector",
-      "key": "5019:-1ae738df:-5d07e485",
-      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"does.0\":{\"type\":\"choice\",\"choice\":\"no\",\"confidence\":1,\"probabilities\":{\"yes\":0,\"no\":1}}},\"usage\":{\"input_tokens\":1695,\"output_tokens\":33}}"
+      "key": "5483:2984fdfd:164da44b",
+      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"does.0\":{\"type\":\"choice\",\"choice\":\"no\",\"confidence\":1,\"probabilities\":{\"yes\":0,\"no\":1}}},\"usage\":{\"input_tokens\":1841,\"output_tokens\":33}}"
     },
     {
       "role": "lookup",
-      "key": "422:1bf7a3f:64b0aff7",
-      "value": ""
-    },
-    {
-      "role": "lookup",
-      "key": "152:-5be31d9c:6fc0c854",
+      "key": "194:2de19c08:5388461a",
       "value": ""
     }
   ]

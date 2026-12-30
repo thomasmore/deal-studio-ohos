@@ -1,7 +1,7 @@
 {
   "schema": "codewriter-benchmarks-planning-checkpoint",
   "id": "el-01-terse",
-  "controls": "true,true,true,true,true,true,true,true",
+  "controls": "true,true,true,true,true,true",
   "input": {
     "entry": "buildScreen",
     "prompt": "Track books I plan to read, am reading, or have finished.",
@@ -9,41 +9,18 @@
     "change": "",
     "saved": "",
     "widget": false,
-    "composition": null,
-    "generation": null,
-    "program": null,
-    "thinking": false
+    "composition": null
   },
   "responses": [
     {
       "role": "plan",
-      "key": "14872:36052580:-810b258",
-      "value": "{\"title\": \"Reading List\", \"eyebrow\": \"BOOK TRACKER\", \"subtitle\": \"Keep your to-read, reading and finished books in one place\", \"inputs\": [], \"constants\": [], \"needs\": [{\"type\": \"entries\", \"id\": \"books\", \"label\": \"Books\", \"fields\": [{\"id\": \"title\", \"label\": \"Title\", \"kind\": \"text\", \"value\": \"\"}, {\"id\": \"author\", \"label\": \"Author\", \"kind\": \"text\", \"value\": \"\"}, {\"id\": \"status\", \"label\": \"Status\", \"kind\": \"text\", \"value\": \"Plan to read\"}]}, {\"type\": \"content\", \"what\": \"Shows the three reading statuses the person can pick for a book: Plan to read, Reading, and Finished. The person chooses one when adding a book and can change it later by editing the book's status.\", \"from\": \"Track books I plan to read, am reading, or have finished.\"}], \"questions\": []}"
+      "key": "14990:-7dbbbaa4:4f91add6",
+      "value": "{\"title\": \"Reading Tracker\", \"eyebrow\": \"BOOKS\", \"subtitle\": \"Keep your to-read, reading and finished books in one place\", \"inputs\": [], \"constants\": [], \"needs\": [{\"type\": \"entries\", \"id\": \"books\", \"label\": \"Books\", \"fields\": [{\"id\": \"title\", \"label\": \"Title\", \"kind\": \"text\", \"value\": \"\"}, {\"id\": \"author\", \"label\": \"Author\", \"kind\": \"text\", \"value\": \"\"}, {\"id\": \"status\", \"label\": \"Status\", \"kind\": \"text\", \"value\": \"To read\"}, {\"id\": \"pages\", \"label\": \"Pages\", \"kind\": \"number\", \"measure\": \"count\", \"unit\": \"pages\", \"value\": 0}]}], \"questions\": []}"
     },
     {
       "role": "selector",
-      "key": "8191:-73dbddc1:57946213",
-      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"list.part\":{\"type\":\"choice\",\"choice\":\"part\",\"confidence\":1,\"probabilities\":{\"part\":1,\"record_log\":0,\"reminders\":0,\"quick_log\":0,\"dose_schedule\":0,\"due_items\":0,\"points_ledger\":0,\"reading_status\":0}},\"ready.0\":{\"type\":\"choice\",\"choice\":\"none\",\"confidence\":0.57,\"probabilities\":{\"checklist\":0.11,\"key_facts\":0,\"trend_chart\":0,\"spotlight\":0,\"search_list\":0.01,\"data_table\":0.26,\"timeline\":0,\"bar_chart\":0,\"itinerary\":0,\"idea_deck\":0.01,\"none\":0.61}},\"whose.0\":{\"type\":\"choice\",\"choice\":\"written\",\"confidence\":0.14,\"probabilities\":{\"own\":0.43,\"written\":0.57}},\"real_data\":{\"type\":\"choice\",\"choice\":\"false\",\"confidence\":0.6,\"probabilities\":{\"true\":0.2,\"false\":0.8}}},\"usage\":{\"input_tokens\":2294,\"output_tokens\":247}}"
-    },
-    {
-      "role": "selector",
-      "key": "1664:3ec844e:-5d14f3f2",
-      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"theme\":{\"type\":\"choice\",\"choice\":\"clean\",\"confidence\":0.7,\"probabilities\":{\"clean\":0.76,\"soft\":0.22,\"expressive\":0,\"technical\":0,\"playful\":0.02}},\"asked.field.title\":{\"type\":\"choice\",\"choice\":\"asked\",\"confidence\":0.86,\"probabilities\":{\"asked\":0.93,\"added\":0.07}},\"asked.field.author\":{\"type\":\"choice\",\"choice\":\"asked\",\"confidence\":0.26,\"probabilities\":{\"asked\":0.63,\"added\":0.37}},\"asked.field.statusItem\":{\"type\":\"choice\",\"choice\":\"asked\",\"confidence\":0.94,\"probabilities\":{\"asked\":0.97,\"added\":0.03}}},\"usage\":{\"input_tokens\":727,\"output_tokens\":157}}"
-    },
-    {
-      "role": "selector",
-      "key": "7726:3855a376:4bf19cb6",
-      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"need.0\":{\"type\":\"choice\",\"choice\":\"none\",\"confidence\":0.83,\"probabilities\":{\"checklist\":0.06,\"timer\":0,\"calendar_event\":0,\"progress_goal\":0,\"key_facts\":0,\"trend_chart\":0,\"note\":0,\"rating\":0,\"spotlight\":0,\"search_list\":0,\"data_table\":0.03,\"timeline\":0,\"bar_chart\":0,\"record_log\":0.03,\"itinerary\":0,\"reminders\":0,\"quick_log\":0,\"dose_schedule\":0,\"due_items\":0,\"points_ledger\":0,\"idea_deck\":0,\"interval_timer\":0,\"reading_status\":0.04,\"none\":0.84}},\"whose.0\":{\"type\":\"choice\",\"choice\":\"own\",\"confidence\":0.86,\"probabilities\":{\"own\":0.93,\"written\":0.07}},\"real_data\":{\"type\":\"choice\",\"choice\":\"false\",\"confidence\":0.04,\"probabilities\":{\"true\":0.48,\"false\":0.52}}},\"usage\":{\"input_tokens\":2229,\"output_tokens\":270}}"
-    },
-    {
-      "role": "selector",
-      "key": "6102:3e396103:-5f79e1cb",
-      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"does.0\":{\"type\":\"choice\",\"choice\":\"no\",\"confidence\":0.98,\"probabilities\":{\"yes\":0.01,\"no\":0.99}}},\"usage\":{\"input_tokens\":1997,\"output_tokens\":33}}"
-    },
-    {
-      "role": "lookup",
-      "key": "208:-2c0ca9f1:63efc633",
-      "value": ""
+      "key": "2936:2d7d6bf1:313ff81f",
+      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"theme\":{\"type\":\"choice\",\"choice\":\"clean\",\"confidence\":0.71,\"probabilities\":{\"clean\":0.77,\"soft\":0.12,\"expressive\":0,\"technical\":0.09,\"playful\":0.02}},\"record.layout\":{\"type\":\"choice\",\"choice\":\"none\",\"confidence\":0.18,\"probabilities\":{\"editable\":0.41,\"none\":0.59}},\"record.group\":{\"type\":\"choice\",\"choice\":\"count_f2\",\"confidence\":0.6,\"probabilities\":{\"count_f0\":0,\"sum_f0_f3\":0,\"split_f0_f3\":0,\"count_f1\":0,\"sum_f1_f3\":0,\"split_f1_f3\":0,\"count_f2\":0.64,\"sum_f2_f3\":0.12,\"split_f2_f3\":0,\"none\":0.24}},\"record.search\":{\"type\":\"choice\",\"choice\":\"none\",\"confidence\":0.91,\"probabilities\":{\"f0\":0,\"f1\":0,\"f2\":0,\"all\":0.07,\"none\":0.93}},\"record.adjust\":{\"type\":\"choice\",\"choice\":\"none\",\"confidence\":0.2,\"probabilities\":{\"f3\":0.4,\"none\":0.6}},\"record.details\":{\"type\":\"choice\",\"choice\":\"none\",\"confidence\":0.82,\"probabilities\":{\"open\":0.09,\"none\":0.91}}},\"usage\":{\"input_tokens\":1126,\"output_tokens\":313}}"
     }
   ]
 }

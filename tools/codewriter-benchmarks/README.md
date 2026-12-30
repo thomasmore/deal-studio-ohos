@@ -25,8 +25,11 @@ Replay supplies frozen responses, rejects missing or unused decisions before cod
 and reconstructs the production continuation. Later response-induced dependencies
 remain ordinary workflow calls.
 
-The 30 prompts in `requests.json` were recaptured through production preparation.
-The saved decisions form a new baseline. Compare writers using the same suite.
+The 30 prompts in `requests.json` were recaptured through production preparation on
+December 30, 2026 after the record schema and layout selector changed. The capture
+used 38 planning calls, 47 selector calls and 28 offline lookup responses. No content
+or writer calls were made. The [rebase check](../../docs/planner-rebase.md) describes
+the separate planner comparison. Compare writers using the same suite.
 Each request has a case ID and one production operation input.
 
 ```json

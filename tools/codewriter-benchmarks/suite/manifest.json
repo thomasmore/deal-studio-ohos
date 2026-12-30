@@ -2,7 +2,7 @@
   "schema": "codewriter-benchmarks-suite",
   "id": "codewriter-benchmarks",
   "captureComplete": true,
-  "workflowLockSha256": "b6dba10fb19f8efadeb094e30ef7756d54832d3bf68fa5a15f231f943d2a320c",
+  "workflowLockSha256": "fe1302042a5fb64f0b9a63f5dbd6d013b50857348f7c1d8a33295ed6efb8a069",
   "source": {
     "path": "requests.json",
     "sha256": "eae32b2889751804649a925c0dbb8344d263fbaccf31ab7762baea53967d9186"
@@ -11,152 +11,152 @@
     {
       "id": "hf-01-terse",
       "directory": "cases/hf-01-terse",
-      "checkpointSha256": "805d9c4a63606b7d489a15a15dedfa610d032ab18f6b3815ad7fb0c7467b722f"
+      "checkpointSha256": "0789f085572da1e10cb94345d89d0736dcf7786433ccffee22bb9faf018a5f41"
     },
     {
       "id": "hf-02-descriptive",
       "directory": "cases/hf-02-descriptive",
-      "checkpointSha256": "1e989a1f56375334eeb44650afb9c771b18567334aeb0a6ce386a0d43719450e"
+      "checkpointSha256": "479a29fe6cebe0403793b71514a6e19eabadee5a0a5f07d386e81d856353b4bb"
     },
     {
       "id": "hf-05-descriptive",
       "directory": "cases/hf-05-descriptive",
-      "checkpointSha256": "b15b642de5c63e481c9be32ea8c2b55b20499d61daa23286182c209bfa31321b"
+      "checkpointSha256": "012787b9b967f426c7f7add7a1e22e268d8469ab869dcd2318706af724e4b576"
     },
     {
       "id": "pf-01-terse",
       "directory": "cases/pf-01-terse",
-      "checkpointSha256": "8aaec344a96cf86354fab6f2b50c52b20844e3397a15330c2353d48b8b5c80eb"
+      "checkpointSha256": "67924cc257c0623ae64fcfc457222bc57c8b331a439a1b27a7f4d2b6bd109156"
     },
     {
       "id": "pf-03-terse",
       "directory": "cases/pf-03-terse",
-      "checkpointSha256": "76b81cec21c99890a34d7d91b647ee09987b8cf910347023a5ce832984c83741"
+      "checkpointSha256": "66c6c9bfb23d968493be5e2d39525d396e7615aef57c62ec3cbbbd6165eb6052"
     },
     {
       "id": "pf-06-descriptive",
       "directory": "cases/pf-06-descriptive",
-      "checkpointSha256": "1ce573398afca5b7e8597550f848142d692ec6a43d7aeb919d65a4c7622d3464"
+      "checkpointSha256": "641d030d8a22c7d2d5b4c155474c499aae340356babe734fe5dab654df002de3"
     },
     {
       "id": "pt-01-terse",
       "directory": "cases/pt-01-terse",
-      "checkpointSha256": "3db7179d5a8cf429ff433d7fcd57455313a9863791df2efee797cae08dae757d"
+      "checkpointSha256": "884940adf6740b923b94c68f0340d8e22b042edf99d92f0f6480605a4772ac7b"
     },
     {
       "id": "pt-02-descriptive",
       "directory": "cases/pt-02-descriptive",
-      "checkpointSha256": "1e80ce77c332f73cebe20db27e6ea96b7b4c77a7e7631a180baffaeed597c1b1"
+      "checkpointSha256": "6917f15f53b11a00f774254a7c58e53dc2c5fbf542222bbdcd9c08986250fa22"
     },
     {
       "id": "pt-06-descriptive",
       "directory": "cases/pt-06-descriptive",
-      "checkpointSha256": "15479ca75d96f14c9513baa7c34b3e0b7f23086e62c7b0612557fa716b88fa20"
+      "checkpointSha256": "65b7ba13f1cbdfb2899c88ba52eb2a654588a3aae8a97d16cdd6578a62a3b514"
     },
     {
       "id": "hc-02-descriptive",
       "directory": "cases/hc-02-descriptive",
-      "checkpointSha256": "e26a98791523c6df43335c0573d8ed9989266db6c5f27ba6039185ff78147db4"
+      "checkpointSha256": "6bd7c202d4811d56e283dba94d527c11e76ef714b6430258c5fafc4b6456e3f3"
     },
     {
       "id": "hc-05-descriptive",
       "directory": "cases/hc-05-descriptive",
-      "checkpointSha256": "3abbe56e26df5a0581eaca779e43b280fb1ecf75a081f6679992b516b77c7ad2"
+      "checkpointSha256": "8d67f27eea03fa7ee472e14029e7b4228e832687f0ed22b2bd002d803bdf557f"
     },
     {
       "id": "hc-06-descriptive",
       "directory": "cases/hc-06-descriptive",
-      "checkpointSha256": "1d187754a907dda99e5a482573c045b0ae088d2993a31add745bdbbabcae9e09"
+      "checkpointSha256": "d9253313646e35f0ba6c7bc7c1ee244dca3ff9aef44d67ee7c718fd52efccc34"
     },
     {
       "id": "tp-01-terse",
       "directory": "cases/tp-01-terse",
-      "checkpointSha256": "e6c6a650e0b4d3192ceff9a49764dbd340c1cc7bbd84d3149e264b805259cb06"
+      "checkpointSha256": "5dab1afe6e893a2bac7843e9aaa6d302973111281d4e76482cd92e9bec55ad9d"
     },
     {
       "id": "tp-02-descriptive",
       "directory": "cases/tp-02-descriptive",
-      "checkpointSha256": "d819bbbfdde58015466dceaab004f7d96e4f9323cf358353c4aa4d02c52caf25"
+      "checkpointSha256": "ba9dfc7bac25dfb5ddf0d9e198ae97834b999f81120a66d01770458acb32ddf4"
     },
     {
       "id": "tp-06-descriptive",
       "directory": "cases/tp-06-descriptive",
-      "checkpointSha256": "2ca5c3ea4f3591deaba7a4065510d7e7a4e7b9af133ddefec9a94fd7d11b896d"
+      "checkpointSha256": "00458dbd25527639d95aa183cc29d4bd82460edf0a87356a3856c81ce5d0f650"
     },
     {
       "id": "el-01-terse",
       "directory": "cases/el-01-terse",
-      "checkpointSha256": "e3cdefca2c342779e15d691d5d7f6a9d482a9fabcb6cc91ac3d649f651024543"
+      "checkpointSha256": "6c3334360cf403ac2d6ca83ecfaa597c0fc00957fb6eb7f8b451cf91de8ce5ac"
     },
     {
       "id": "el-02-descriptive",
       "directory": "cases/el-02-descriptive",
-      "checkpointSha256": "84b52be69527543c091378fcf5453a1c27c23c76a87cd9ca3a0433f5e5010ebe"
+      "checkpointSha256": "44e8288a71939d6c05378bb7ef9c63f7ea67fe652c1a01737fce34dd02979e28"
     },
     {
       "id": "el-05-descriptive",
       "directory": "cases/el-05-descriptive",
-      "checkpointSha256": "b18c4b4caf10ec2421fd46c7092e21bfd76d6a1e09fe68e04c12b6c490dfaac4"
+      "checkpointSha256": "f64b0bf5dc1277b745d661d41fb7821dacd3d3448731a61f08c0104b0c3d0267"
     },
     {
       "id": "gs-01-terse",
       "directory": "cases/gs-01-terse",
-      "checkpointSha256": "9328c73a7bcde4b143f8425eb7be491b60762dcd5ddd1ead9265e5539659480e"
+      "checkpointSha256": "9c9021d7909262915d60ed3bc15b7003c05b67ac6a0e9d9d81e67acc84933dc3"
     },
     {
       "id": "gs-05-descriptive",
       "directory": "cases/gs-05-descriptive",
-      "checkpointSha256": "e446913f55d84333ca195f4bd1fcd40159bfb1990f73de01ae9c0658fdc85601"
+      "checkpointSha256": "fb9ab41ceee568ceb841ba1ee1a87e98900854f3cc53f0d1175182dcfe8c63f5"
     },
     {
       "id": "gs-06-descriptive",
       "directory": "cases/gs-06-descriptive",
-      "checkpointSha256": "965ebc26bbad753d5bf0e0552cde5443a9627af4ab05ad49521268d8042c8c6e"
+      "checkpointSha256": "dfb2e0db7a764809f84eed985af3667efdd80d6fcf4c2a4e1aa33f011a05e8fa"
     },
     {
       "id": "sc-01-terse",
       "directory": "cases/sc-01-terse",
-      "checkpointSha256": "c33acbd8b6788d5b6d12450a91a342c502dc2045a49d4fc493723ffec37742fa"
+      "checkpointSha256": "814d9899724dba68d19ba3eef0a02d8cedeca0ce9fe59b1768b016a2b9dbdce1"
     },
     {
       "id": "sc-05-descriptive",
       "directory": "cases/sc-05-descriptive",
-      "checkpointSha256": "2bdd65b83a3dfbe4d113b3fa81455aca6c5a95e504ad4c6ff3f49cd7ad9a363c"
+      "checkpointSha256": "73e5f9ed0ae1274f1db0765974f1c30c7e435ba8baa92d87470199a59bdb1348"
     },
     {
       "id": "sc-06-descriptive",
       "directory": "cases/sc-06-descriptive",
-      "checkpointSha256": "833548b4b3406380f54ea5601f0b055f8272379a0b3afd1744136419cafd109a"
+      "checkpointSha256": "deb685c9631d61dcbfe1a293f90bf531627a9f025ed21beb16241bea43f9b4a4"
     },
     {
       "id": "si-01-terse",
       "directory": "cases/si-01-terse",
-      "checkpointSha256": "f3afae0dfce8c7404c4be0d800a3d4afe75f94f18e801f1bc5bd131e8bf194c8"
+      "checkpointSha256": "408ef29031f7d32593bb1a1a50a58bf2a3a5c1b8d331f3d50ff024dbccb934b8"
     },
     {
       "id": "si-02-descriptive",
       "directory": "cases/si-02-descriptive",
-      "checkpointSha256": "e39963b822f7bb628621b9ca3a7b0a441b128f538adb1d1142bb0df79d2b5bb8"
+      "checkpointSha256": "f2f43817b5176ce27b55a395f55e388a9b62ce8b1350f493e97834a96f69535f"
     },
     {
       "id": "si-05-descriptive",
       "directory": "cases/si-05-descriptive",
-      "checkpointSha256": "7ca8cb5aeeea80986da81952f6b94310f6798b6e8f280a20435fd422ffbc39be"
+      "checkpointSha256": "8f1e5e86f6182977be4c85f7c9586e0fbca3febe68ffe917736d0eee4099fcf7"
     },
     {
       "id": "ts-01-terse",
       "directory": "cases/ts-01-terse",
-      "checkpointSha256": "9592747b49c9b7cf0ed5c79fc45347ecb4ebcec364acdcca4f1490e146114122"
+      "checkpointSha256": "eb83e08cb6af2e38713060853b5a3a461f1d0742565a957a15e5f8efc6e257b3"
     },
     {
       "id": "ts-04-descriptive",
       "directory": "cases/ts-04-descriptive",
-      "checkpointSha256": "ce3f74b318dcb93cea410a176d6ad806c1368ec08cd6f13dbfdafebdf20c5eac"
+      "checkpointSha256": "a4e0885fdd88c6f74b73827cadcddf9e88008445c2ca918f95ea849d47feec22"
     },
     {
       "id": "ts-06-descriptive",
       "directory": "cases/ts-06-descriptive",
-      "checkpointSha256": "a0f3e2287285525796dc3ebb67c570b64b277b2b3dd699f189f68e78bfc79978"
+      "checkpointSha256": "0ae32a31d12c33d9089b5030f3d3afa6325a3f7a5533c332ebb61149590b24b6"
     }
   ]
 }

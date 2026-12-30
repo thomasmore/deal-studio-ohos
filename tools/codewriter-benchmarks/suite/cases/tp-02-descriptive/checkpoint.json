@@ -1,7 +1,7 @@
 {
   "schema": "codewriter-benchmarks-planning-checkpoint",
   "id": "tp-02-descriptive",
-  "controls": "true,true,true,true,true,true,true,true",
+  "controls": "true,true,true,true,true,true",
   "input": {
     "entry": "buildScreen",
     "prompt": "I'll enter the places and visit times for a day out. Show them in time order, let me mark each visited, and show progress without routing.",
@@ -9,45 +9,37 @@
     "change": "",
     "saved": "",
     "widget": false,
-    "composition": null,
-    "generation": null,
-    "program": null,
-    "thinking": false
+    "composition": null
   },
   "responses": [
     {
       "role": "plan",
-      "key": "14953:577be817:77031ed9",
-      "value": "{\"title\": \"Day Out Plan\", \"eyebrow\": \"DAY OUT\", \"subtitle\": \"Places in time order, ticked off as you go\", \"inputs\": [], \"constants\": [], \"needs\": [{\"type\": \"entries\", \"id\": \"stops\", \"label\": \"Places to visit\", \"fields\": [{\"id\": \"place\", \"label\": \"Place\", \"kind\": \"text\", \"value\": \"\"}, {\"id\": \"visitTime\", \"label\": \"Visit time\", \"kind\": \"time\", \"value\": 540}, {\"id\": \"visited\", \"label\": \"Visited\", \"kind\": \"toggle\", \"value\": 0}]}, {\"type\": \"content\", \"id\": \"timeOrder\", \"what\": \"The places the person has entered are listed in time order, earliest visit time first, with each place's name, its visit time and whether it is marked visited. The person can mark or unmark any place as visited, and the list reorders itself as visit times are added or changed. No routing or directions are shown.\", \"from\": \"Show them in time order, let me mark each visited\"}, {\"type\": \"figure\", \"id\": \"visitedCount\", \"label\": \"Visited\", \"means\": \"How many of the entered places have been marked visited\", \"format\": \"count\", \"formula\": \"entries.total\", \"example\": {\"given\": {\"entries.total\": 2}, \"result\": 2}}, {\"type\": \"figure\", \"id\": \"progress\", \"label\": \"Progress\", \"means\": \"The share of entered places marked visited, as a fraction from 0 to 1\", \"format\": \"fraction\", \"formula\": \"entries.total / entries.count\", \"example\": {\"given\": {\"entries.total\": 2, \"entries.count\": 5}, \"result\": 0.4}}], \"questions\": []}"
+      "key": "15071:6a61863b:-10281b99",
+      "value": "{\"title\": \"Day Out Plan\", \"eyebrow\": \"DAY OUT\", \"subtitle\": \"Places in time order, ticked off as you go\", \"inputs\": [], \"constants\": [], \"needs\": [{\"type\": \"entries\", \"id\": \"stops\", \"label\": \"Places to visit\", \"fields\": [{\"id\": \"place\", \"label\": \"Place\", \"kind\": \"text\", \"value\": \"\"}, {\"id\": \"visitTime\", \"label\": \"Visit time\", \"kind\": \"time\", \"value\": 540}, {\"id\": \"visited\", \"label\": \"Visited\", \"kind\": \"toggle\", \"value\": 0}]}, {\"type\": \"content\", \"id\": \"timeOrder\", \"what\": \"The stops are listed in time order by their visit time, earliest first, and each row shows its place, its visit time and its visited tick. Ticking a row marks that stop visited and unticking clears it; the order stays by visit time.\", \"from\": \"Show them in time order, let me mark each visited\"}, {\"type\": \"figure\", \"id\": \"visitedCount\", \"label\": \"Visited\", \"means\": \"How many stops have been marked visited\", \"format\": \"count\", \"formula\": \"entries.total\", \"example\": {\"given\": {\"entries.total\": 3}, \"result\": 3}}, {\"type\": \"figure\", \"id\": \"progress\", \"label\": \"Progress\", \"means\": \"Share of stops marked visited\", \"format\": \"fraction\", \"formula\": \"entries.total / entries.count\", \"example\": {\"given\": {\"entries.total\": 3, \"entries.count\": 5}, \"result\": 0.6}}], \"questions\": []}"
     },
     {
       "role": "selector",
-      "key": "8744:62236dd2:-1d39bb98",
-      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"list.part\":{\"type\":\"choice\",\"choice\":\"part\",\"confidence\":0.85,\"probabilities\":{\"part\":0.87,\"record_log\":0,\"quick_log\":0,\"dose_schedule\":0.13,\"due_items\":0,\"points_ledger\":0,\"reading_status\":0}},\"ready.0\":{\"type\":\"choice\",\"choice\":\"itinerary\",\"confidence\":0.78,\"probabilities\":{\"checklist\":0.01,\"key_facts\":0,\"trend_chart\":0,\"spotlight\":0,\"search_list\":0,\"data_table\":0.01,\"timeline\":0.01,\"bar_chart\":0,\"itinerary\":0.8,\"idea_deck\":0,\"none\":0.17}},\"whose.0\":{\"type\":\"choice\",\"choice\":\"own\",\"confidence\":0.9,\"probabilities\":{\"own\":0.95,\"written\":0.05}},\"real_data\":{\"type\":\"choice\",\"choice\":\"false\",\"confidence\":0.88,\"probabilities\":{\"true\":0.06,\"false\":0.94}}},\"usage\":{\"input_tokens\":2412,\"output_tokens\":241}}"
+      "key": "7800:28b423e7:769ff9ad",
+      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"theme\":{\"type\":\"choice\",\"choice\":\"clean\",\"confidence\":0.65,\"probabilities\":{\"clean\":0.72,\"soft\":0.11,\"expressive\":0,\"technical\":0.14,\"playful\":0.03}},\"asked.value.visitedCount\":{\"type\":\"choice\",\"choice\":\"asked\",\"confidence\":0.76,\"probabilities\":{\"asked\":0.88,\"added\":0.12}},\"expr.visitedCount\":{\"type\":\"choice\",\"choice\":\"unavailable\",\"confidence\":0.97,\"probabilities\":{\"copy:entryCount:\":0.02,\"multiply:entryCount:entryCount\":0,\"round_up:entryCount:\":0,\"unavailable\":0.98}},\"steps.visitedCount\":{\"type\":\"choice\",\"choice\":\"more\",\"confidence\":0.14,\"probabilities\":{\"one\":0.43,\"more\":0.57}},\"show.visitedCount\":{\"type\":\"choice\",\"choice\":\"stat\",\"confidence\":0.82,\"probabilities\":{\"stat\":0.88,\"hero\":0.11,\"progress\":0.01}},\"asked.value.progress\":{\"type\":\"choice\",\"choice\":\"asked\",\"confidence\":1,\"probabilities\":{\"asked\":1,\"added\":0}},\"expr.progress\":{\"type\":\"choice\",\"choice\":\"divide:visitedCount:entryCount\",\"confidence\":0.98,\"probabilities\":{\"divide:visitedCount:entryCount\":0.99,\"divide:entryCount:visitedCount\":0,\"unavailable\":0.01}},\"steps.progress\":{\"type\":\"choice\",\"choice\":\"one\",\"confidence\":0.9,\"probabilities\":{\"one\":0.95,\"more\":0.05}},\"show.progress\":{\"type\":\"choice\",\"choice\":\"progress\",\"confidence\":0.98,\"probabilities\":{\"stat\":0.01,\"hero\":0,\"progress\":0.99}},\"record.layout\":{\"type\":\"choice\",\"choice\":\"none\",\"confidence\":0.21,\"probabilities\":{\"editable\":0.24,\"earliest\":0.34,\"latest\":0.01,\"none\":0.41}},\"record.need.0\":{\"type\":\"choice\",\"choice\":\"status\",\"confidence\":0.51,\"probabilities\":{\"edit\":0,\"result\":0.05,\"total\":0.35,\"order\":0,\"writer\":0.01,\"details\":0,\"search\":0,\"group\":0.03,\"status\":0.56}},\"record.need.1\":{\"type\":\"choice\",\"choice\":\"result\",\"confidence\":0.31,\"probabilities\":{\"edit\":0,\"result\":0.39,\"total\":0.37,\"order\":0,\"writer\":0.07,\"details\":0,\"search\":0,\"group\":0.04,\"status\":0.13}},\"record.need.2\":{\"type\":\"choice\",\"choice\":\"order\",\"confidence\":0.79,\"probabilities\":{\"edit\":0,\"result\":0.11,\"total\":0.04,\"order\":0.81,\"writer\":0.02,\"details\":0,\"search\":0,\"group\":0,\"status\":0.02}},\"record.group\":{\"type\":\"choice\",\"choice\":\"none\",\"confidence\":0.98,\"probabilities\":{\"count_f0\":0.01,\"none\":0.99}},\"record.search\":{\"type\":\"choice\",\"choice\":\"none\",\"confidence\":0.88,\"probabilities\":{\"f0\":0.06,\"none\":0.94}},\"record.status\":{\"type\":\"choice\",\"choice\":\"f2\",\"confidence\":1,\"probabilities\":{\"f2\":1,\"none\":0}},\"record.details\":{\"type\":\"choice\",\"choice\":\"none\",\"confidence\":0.96,\"probabilities\":{\"open\":0.02,\"none\":0.98}}},\"usage\":{\"input_tokens\":2581,\"output_tokens\":816}}"
     },
     {
       "role": "selector",
-      "key": "7131:-5ed5169:-46532b5",
-      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"theme\":{\"type\":\"choice\",\"choice\":\"clean\",\"confidence\":0.66,\"probabilities\":{\"clean\":0.73,\"soft\":0.13,\"expressive\":0,\"technical\":0.11,\"playful\":0.03}},\"asked.value.visitedCount\":{\"type\":\"choice\",\"choice\":\"asked\",\"confidence\":0.02,\"probabilities\":{\"asked\":0.51,\"added\":0.49}},\"expr.visitedCount\":{\"type\":\"choice\",\"choice\":\"unavailable\",\"confidence\":0.96,\"probabilities\":{\"copy:entryCount:\":0.03,\"multiply:entryCount:entryCount\":0,\"round_up:entryCount:\":0,\"unavailable\":0.97}},\"steps.visitedCount\":{\"type\":\"choice\",\"choice\":\"one\",\"confidence\":0.02,\"probabilities\":{\"one\":0.51,\"more\":0.49}},\"show.visitedCount\":{\"type\":\"choice\",\"choice\":\"stat\",\"confidence\":0.86,\"probabilities\":{\"stat\":0.91,\"hero\":0.07,\"progress\":0.02}},\"asked.value.progress\":{\"type\":\"choice\",\"choice\":\"asked\",\"confidence\":1,\"probabilities\":{\"asked\":1,\"added\":0}},\"expr.progress\":{\"type\":\"choice\",\"choice\":\"divide:visitedCount:entryCount\",\"confidence\":1,\"probabilities\":{\"divide:visitedCount:entryCount\":1,\"divide:entryCount:visitedCount\":0,\"unavailable\":0}},\"steps.progress\":{\"type\":\"choice\",\"choice\":\"one\",\"confidence\":0.96,\"probabilities\":{\"one\":0.98,\"more\":0.02}},\"show.progress\":{\"type\":\"choice\",\"choice\":\"progress\",\"confidence\":0.98,\"probabilities\":{\"stat\":0.01,\"hero\":0,\"progress\":0.99}},\"asked.field.place\":{\"type\":\"choice\",\"choice\":\"asked\",\"confidence\":0.96,\"probabilities\":{\"asked\":0.98,\"added\":0.02}},\"asked.field.visitTime\":{\"type\":\"choice\",\"choice\":\"asked\",\"confidence\":0.98,\"probabilities\":{\"asked\":0.99,\"added\":0.01}},\"asked.field.visited\":{\"type\":\"choice\",\"choice\":\"asked\",\"confidence\":0.66,\"probabilities\":{\"asked\":0.83,\"added\":0.17}},\"within.value.visitedCount\":{\"type\":\"choice\",\"choice\":\"none\",\"confidence\":0.74,\"probabilities\":{\"ready.0\":0.13,\"none\":0.87}},\"within.value.progress\":{\"type\":\"choice\",\"choice\":\"none\",\"confidence\":0.74,\"probabilities\":{\"ready.0\":0.13,\"none\":0.87}}},\"usage\":{\"input_tokens\":2219,\"output_tokens\":580}}"
-    },
-    {
-      "role": "selector",
-      "key": "6448:485d537c:-73bd78c",
-      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"does.0\":{\"type\":\"choice\",\"choice\":\"no\",\"confidence\":1,\"probabilities\":{\"yes\":0,\"no\":1}}},\"usage\":{\"input_tokens\":2087,\"output_tokens\":33}}"
+      "key": "10988:63aed44:-6991935a",
+      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"does.0\":{\"type\":\"choice\",\"choice\":\"no\",\"confidence\":1,\"probabilities\":{\"yes\":0,\"no\":1}}},\"usage\":{\"input_tokens\":3491,\"output_tokens\":33}}"
     },
     {
       "role": "lookup",
-      "key": "442:-df5dbba:2540d4d2",
+      "key": "243:12167289:11000407",
       "value": ""
     },
     {
       "role": "lookup",
-      "key": "158:-648eaeaa:32267bd4",
+      "key": "142:3b431228:3802884e",
       "value": ""
     },
     {
       "role": "lookup",
-      "key": "204:-2f65aa19:-2b4b88bd",
+      "key": "164:47c1123c:-5195ebb6",
       "value": ""
     }
   ]

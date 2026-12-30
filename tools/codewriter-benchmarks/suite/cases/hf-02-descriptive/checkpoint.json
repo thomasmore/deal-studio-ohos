@@ -1,7 +1,7 @@
 {
   "schema": "codewriter-benchmarks-planning-checkpoint",
   "id": "hf-02-descriptive",
-  "controls": "true,true,true,true,true,true,true,true",
+  "controls": "true,true,true,true,true,true",
   "input": {
     "entry": "buildScreen",
     "prompt": "I want to enter each workout's date, activity, and minutes, then compare activity totals in a chart and see total exercise time.",
@@ -9,35 +9,27 @@
     "change": "",
     "saved": "",
     "widget": false,
-    "composition": null,
-    "generation": null,
-    "program": null,
-    "thinking": false
+    "composition": null
   },
   "responses": [
     {
       "role": "plan",
-      "key": "14943:-321d81e9:3ca9b01b",
-      "value": "{\"title\":\"Workout Log\",\"eyebrow\":\"EXERCISE\",\"subtitle\":\"Log workouts and compare time by activity\",\"inputs\":[],\"constants\":[],\"needs\":[{\"type\":\"entries\",\"label\":\"Workouts\",\"fields\":[{\"id\":\"workoutDate\",\"label\":\"Date\",\"kind\":\"date\",\"value\":0},{\"id\":\"activity\",\"label\":\"Activity\",\"kind\":\"text\",\"value\":\"\"},{\"id\":\"minutes\",\"label\":\"Minutes\",\"kind\":\"number\",\"measure\":\"minutes\",\"unit\":\"minutes\",\"value\":30}]},{\"type\":\"figure\",\"id\":\"totalExerciseMinutes\",\"label\":\"Total exercise time\",\"means\":\"All logged workout minutes added together\",\"format\":\"minutes\",\"unit\":\"minutes\",\"formula\":\"entries.total\",\"example\":{\"given\":{\"entries.total\":150},\"result\":150}},{\"type\":\"figure\",\"id\":\"totalExerciseHours\",\"label\":\"Total exercise hours\",\"means\":\"Total exercise time shown in hours\",\"format\":\"plain\",\"unit\":\"hours\",\"decimals\":1,\"formula\":\"entries.total / 60\",\"example\":{\"given\":{\"entries.total\":150},\"result\":2.5}},{\"type\":\"content\",\"what\":\"A bar chart comparing total minutes for each activity, with one bar per activity and its total shown, updated as workouts are added or removed.\",\"from\":\"compare activity totals in a chart\"}],\"questions\":[]}"
+      "key": "15061:-c5ca635:-2e0d599b",
+      "value": "{\"title\": \"Workout Log\", \"eyebrow\": \"WORKOUT LOG\", \"subtitle\": \"Log each workout and compare your activity totals.\", \"inputs\": [], \"constants\": [], \"needs\": [{\"type\": \"entries\", \"id\": \"workouts\", \"label\": \"Workouts\", \"fields\": [{\"id\": \"workoutDate\", \"label\": \"Date\", \"kind\": \"date\"}, {\"id\": \"activity\", \"label\": \"Activity\", \"kind\": \"text\", \"value\": \"\"}, {\"id\": \"minutes\", \"label\": \"Minutes\", \"kind\": \"number\", \"measure\": \"minutes\", \"unit\": \"minutes\", \"value\": 30}]}, {\"type\": \"figure\", \"id\": \"totalExerciseMinutes\", \"label\": \"Total exercise time\", \"means\": \"All logged workout minutes added up.\", \"format\": \"minutes\", \"unit\": \"minutes\", \"formula\": \"entries.total\", \"example\": {\"given\": {\"entries.total\": 150}, \"result\": 150}}, {\"type\": \"content\", \"id\": \"activityChart\", \"what\": \"A bar chart of total minutes for each activity, worked out from the logged workouts: each activity is a bar whose length is the sum of its minutes, sorted from most to least, with the activity name and its total shown. It updates as workouts are added or removed.\", \"from\": \"compare activity totals in a chart\"}], \"questions\": []}"
     },
     {
       "role": "selector",
-      "key": "7963:-2429253c:-35c782c",
-      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"list.part\":{\"type\":\"choice\",\"choice\":\"record_log\",\"confidence\":0.45,\"probabilities\":{\"part\":0.47,\"record_log\":0.53,\"quick_log\":0,\"dose_schedule\":0,\"due_items\":0,\"points_ledger\":0,\"reading_status\":0}},\"ready.0\":{\"type\":\"choice\",\"choice\":\"bar_chart\",\"confidence\":0.99,\"probabilities\":{\"checklist\":0,\"key_facts\":0,\"trend_chart\":0,\"spotlight\":0,\"search_list\":0,\"data_table\":0,\"timeline\":0,\"bar_chart\":0.99,\"itinerary\":0,\"idea_deck\":0,\"none\":0.01}},\"whose.0\":{\"type\":\"choice\",\"choice\":\"own\",\"confidence\":0.94,\"probabilities\":{\"own\":0.97,\"written\":0.03}},\"real_data\":{\"type\":\"choice\",\"choice\":\"false\",\"confidence\":0.96,\"probabilities\":{\"true\":0.02,\"false\":0.98}}},\"usage\":{\"input_tokens\":2221,\"output_tokens\":241}}"
+      "key": "6729:-739cc11a:776bfe0c",
+      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"theme\":{\"type\":\"choice\",\"choice\":\"technical\",\"confidence\":0.52,\"probabilities\":{\"clean\":0.31,\"soft\":0.06,\"expressive\":0,\"technical\":0.62,\"playful\":0.01}},\"asked.value.totalExerciseMinutes\":{\"type\":\"choice\",\"choice\":\"asked\",\"confidence\":1,\"probabilities\":{\"asked\":1,\"added\":0}},\"written.totalExerciseMinutes\":{\"type\":\"choice\",\"choice\":\"right\",\"confidence\":1,\"probabilities\":{\"right\":1,\"wrong\":0}},\"expr.totalExerciseMinutes\":{\"type\":\"choice\",\"choice\":\"copy:entryTotal:\",\"confidence\":1,\"probabilities\":{\"copy:entryTotal:\":1,\"divide:entryTotal:entryCount\":0,\"divide_up:entryTotal:entryCount\":0,\"round_up:entryTotal:\":0,\"unavailable\":0}},\"steps.totalExerciseMinutes\":{\"type\":\"choice\",\"choice\":\"one\",\"confidence\":0.96,\"probabilities\":{\"one\":0.98,\"more\":0.02}},\"show.totalExerciseMinutes\":{\"type\":\"choice\",\"choice\":\"stat\",\"confidence\":0.48,\"probabilities\":{\"stat\":0.65,\"hero\":0.34,\"progress\":0.01}},\"record.layout\":{\"type\":\"choice\",\"choice\":\"none\",\"confidence\":0.95,\"probabilities\":{\"editable\":0.03,\"earliest\":0,\"latest\":0.01,\"none\":0.96}},\"record.need.0\":{\"type\":\"choice\",\"choice\":\"total\",\"confidence\":0.82,\"probabilities\":{\"edit\":0,\"result\":0.07,\"total\":0.84,\"order\":0,\"writer\":0.06,\"details\":0,\"search\":0,\"group\":0.03,\"split\":0,\"adjust\":0}},\"record.need.1\":{\"type\":\"choice\",\"choice\":\"group\",\"confidence\":0.97,\"probabilities\":{\"edit\":0,\"result\":0,\"total\":0,\"order\":0,\"writer\":0.03,\"details\":0,\"search\":0,\"group\":0.97,\"split\":0,\"adjust\":0}},\"record.group\":{\"type\":\"choice\",\"choice\":\"sum_f1_f2\",\"confidence\":1,\"probabilities\":{\"count_f1\":0,\"sum_f1_f2\":1,\"split_f1_f2\":0,\"none\":0}},\"record.search\":{\"type\":\"choice\",\"choice\":\"none\",\"confidence\":0.86,\"probabilities\":{\"f1\":0.07,\"none\":0.93}},\"record.adjust\":{\"type\":\"choice\",\"choice\":\"none\",\"confidence\":0.58,\"probabilities\":{\"f2\":0.21,\"none\":0.79}},\"record.details\":{\"type\":\"choice\",\"choice\":\"none\",\"confidence\":0.98,\"probabilities\":{\"open\":0.01,\"none\":0.99}}},\"usage\":{\"input_tokens\":2212,\"output_tokens\":671}}"
     },
     {
       "role": "selector",
-      "key": "7997:72a726f6:-449b1c78",
-      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"theme\":{\"type\":\"choice\",\"choice\":\"technical\",\"confidence\":0.64,\"probabilities\":{\"clean\":0.24,\"soft\":0.04,\"expressive\":0,\"technical\":0.71,\"playful\":0.01}},\"asked.value.totalExerciseMinutes\":{\"type\":\"choice\",\"choice\":\"asked\",\"confidence\":1,\"probabilities\":{\"asked\":1,\"added\":0}},\"written.totalExerciseMinutes\":{\"type\":\"choice\",\"choice\":\"right\",\"confidence\":1,\"probabilities\":{\"right\":1,\"wrong\":0}},\"expr.totalExerciseMinutes\":{\"type\":\"choice\",\"choice\":\"copy:entryTotal:\",\"confidence\":1,\"probabilities\":{\"copy:entryTotal:\":1,\"divide:entryTotal:entryCount\":0,\"divide_up:entryTotal:entryCount\":0,\"round_up:entryTotal:\":0,\"unavailable\":0}},\"steps.totalExerciseMinutes\":{\"type\":\"choice\",\"choice\":\"one\",\"confidence\":0.96,\"probabilities\":{\"one\":0.98,\"more\":0.02}},\"show.totalExerciseMinutes\":{\"type\":\"choice\",\"choice\":\"stat\",\"confidence\":0.86,\"probabilities\":{\"stat\":0.91,\"hero\":0.09,\"progress\":0}},\"asked.value.totalExerciseHours\":{\"type\":\"choice\",\"choice\":\"added\",\"confidence\":0.58,\"probabilities\":{\"asked\":0.21,\"added\":0.79}},\"written.totalExerciseHours\":{\"type\":\"choice\",\"choice\":\"right\",\"confidence\":1,\"probabilities\":{\"right\":1,\"wrong\":0}},\"expr.totalExerciseHours\":{\"type\":\"choice\",\"choice\":\"unavailable\",\"confidence\":0.95,\"probabilities\":{\"copy:entryCount:\":0,\"multiply:entryCount:entryCount\":0,\"divide:totalExerciseMinutes:entryTotal\":0.04,\"divide:entryTotal:totalExerciseMinutes\":0,\"unavailable\":0.96}},\"steps.totalExerciseHours\":{\"type\":\"choice\",\"choice\":\"one\",\"confidence\":0.98,\"probabilities\":{\"one\":0.99,\"more\":0.01}},\"show.totalExerciseHours\":{\"type\":\"choice\",\"choice\":\"stat\",\"confidence\":0.98,\"probabilities\":{\"stat\":0.99,\"hero\":0.01,\"progress\":0}},\"asked.field.workoutDate\":{\"type\":\"choice\",\"choice\":\"asked\",\"confidence\":0.98,\"probabilities\":{\"asked\":0.99,\"added\":0.01}},\"asked.field.activity\":{\"type\":\"choice\",\"choice\":\"asked\",\"confidence\":1,\"probabilities\":{\"asked\":1,\"added\":0}},\"asked.field.minutes\":{\"type\":\"choice\",\"choice\":\"asked\",\"confidence\":1,\"probabilities\":{\"asked\":1,\"added\":0}},\"itinerary.value.totalExerciseMinutes\":{\"type\":\"choice\",\"choice\":\"no\",\"confidence\":0.06,\"probabilities\":{\"yes\":0.47,\"no\":0.53}},\"within.value.totalExerciseMinutes\":{\"type\":\"choice\",\"choice\":\"none\",\"confidence\":0.92,\"probabilities\":{\"ready.0\":0.04,\"none\":0.96}},\"within.value.totalExerciseHours\":{\"type\":\"choice\",\"choice\":\"none\",\"confidence\":0.94,\"probabilities\":{\"ready.0\":0.03,\"none\":0.97}}},\"usage\":{\"input_tokens\":2470,\"output_tokens\":773}}"
-    },
-    {
-      "role": "selector",
-      "key": "6933:-230490d0:-16561990",
-      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"does.0\":{\"type\":\"choice\",\"choice\":\"no\",\"confidence\":1,\"probabilities\":{\"yes\":0,\"no\":1}}},\"usage\":{\"input_tokens\":2215,\"output_tokens\":33}}"
+      "key": "15267:6d71fa2c:-7793b36a",
+      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"does.0\":{\"type\":\"choice\",\"choice\":\"no\",\"confidence\":0.98,\"probabilities\":{\"yes\":0.01,\"no\":0.99}}},\"usage\":{\"input_tokens\":4701,\"output_tokens\":33}}"
     },
     {
       "role": "lookup",
-      "key": "272:655d7dd2:-690d13fe",
+      "key": "274:-17e03b9c:-243d2fea",
       "value": ""
     }
   ]

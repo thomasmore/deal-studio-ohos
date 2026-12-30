@@ -1,7 +1,7 @@
 {
   "schema": "codewriter-benchmarks-planning-checkpoint",
   "id": "sc-01-terse",
-  "controls": "true,true,true,true,true,true,true,true",
+  "controls": "true,true,true,true,true,true",
   "input": {
     "entry": "buildScreen",
     "prompt": "Keep a searchable directory of my club members.",
@@ -9,35 +9,27 @@
     "change": "",
     "saved": "",
     "widget": false,
-    "composition": null,
-    "generation": null,
-    "program": null,
-    "thinking": false
+    "composition": null
   },
   "responses": [
     {
       "role": "plan",
-      "key": "14862:3e3f50fa:-1c77828c",
-      "value": "{\"title\": \"Club Directory\", \"eyebrow\": \"MEMBER DIRECTORY\", \"subtitle\": \"Keep your club's members in one searchable list\", \"inputs\": [], \"constants\": [], \"needs\": [{\"type\": \"entries\", \"id\": \"members\", \"label\": \"Members\", \"fields\": [{\"id\": \"name\", \"label\": \"Name\", \"kind\": \"text\", \"value\": \"\"}, {\"id\": \"phone\", \"label\": \"Phone\", \"kind\": \"text\", \"value\": \"\"}, {\"id\": \"email\", \"label\": \"Email\", \"kind\": \"text\", \"value\": \"\"}, {\"id\": \"notes\", \"label\": \"Notes\", \"kind\": \"text\", \"value\": \"\"}]}, {\"type\": \"content\", \"id\": \"searchDirectory\", \"what\": \"A search box above the member list that filters the members as the person types, matching against name, phone, email and notes, and shows how many members match the current search.\", \"from\": \"searchable directory\"}], \"questions\": []}"
+      "key": "14980:-428a2642:-7f137e36",
+      "value": "{\"title\": \"Club Member Directory\", \"eyebrow\": \"MEMBER DIRECTORY\", \"subtitle\": \"Add members and search them by name, phone or email.\", \"inputs\": [], \"constants\": [], \"needs\": [{\"type\": \"entries\", \"id\": \"members\", \"label\": \"Members\", \"fields\": [{\"id\": \"name\", \"label\": \"Name\", \"kind\": \"text\", \"value\": \"\"}, {\"id\": \"phone\", \"label\": \"Phone\", \"kind\": \"text\", \"value\": \"\"}, {\"id\": \"email\", \"label\": \"Email\", \"kind\": \"text\", \"value\": \"\"}, {\"id\": \"notes\", \"label\": \"Notes\", \"kind\": \"text\", \"value\": \"\"}]}, {\"type\": \"content\", \"id\": \"searchDirectory\", \"what\": \"A search box above the member list. As the person types, the list filters to members whose name, phone, email or notes contain the typed text, ignoring case. Clearing the box shows all members again. Tapping a member opens their details for viewing or editing, with Save and Cancel.\", \"from\": \"searchable directory of my club members\"}], \"questions\": []}"
     },
     {
-      "role": "selector",
-      "key": "8151:-6b8ea7e8:4a73a76",
-      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"list.part\":{\"type\":\"choice\",\"choice\":\"part\",\"confidence\":1,\"probabilities\":{\"part\":1,\"record_log\":0,\"reminders\":0,\"quick_log\":0,\"dose_schedule\":0,\"due_items\":0,\"points_ledger\":0,\"reading_status\":0}},\"ready.0\":{\"type\":\"choice\",\"choice\":\"search_list\",\"confidence\":0.92,\"probabilities\":{\"checklist\":0,\"key_facts\":0,\"trend_chart\":0,\"spotlight\":0,\"search_list\":0.93,\"data_table\":0,\"timeline\":0,\"bar_chart\":0,\"itinerary\":0,\"idea_deck\":0,\"none\":0.07}},\"whose.0\":{\"type\":\"choice\",\"choice\":\"own\",\"confidence\":0.92,\"probabilities\":{\"own\":0.96,\"written\":0.04}},\"real_data\":{\"type\":\"choice\",\"choice\":\"false\",\"confidence\":0.34,\"probabilities\":{\"true\":0.33,\"false\":0.67}}},\"usage\":{\"input_tokens\":2277,\"output_tokens\":248}}"
-    },
-    {
-      "role": "selector",
-      "key": "1908:-7fe13ce:-368f203a",
-      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"theme\":{\"type\":\"choice\",\"choice\":\"clean\",\"confidence\":0.91,\"probabilities\":{\"clean\":0.93,\"soft\":0.03,\"expressive\":0,\"technical\":0.04,\"playful\":0}},\"asked.field.name\":{\"type\":\"choice\",\"choice\":\"asked\",\"confidence\":0.46,\"probabilities\":{\"asked\":0.73,\"added\":0.27}},\"asked.field.phone\":{\"type\":\"choice\",\"choice\":\"added\",\"confidence\":0.02,\"probabilities\":{\"asked\":0.49,\"added\":0.51}},\"asked.field.email\":{\"type\":\"choice\",\"choice\":\"asked\",\"confidence\":0.18,\"probabilities\":{\"asked\":0.59,\"added\":0.41}},\"asked.field.notes\":{\"type\":\"choice\",\"choice\":\"added\",\"confidence\":0.54,\"probabilities\":{\"asked\":0.23,\"added\":0.77}}},\"usage\":{\"input_tokens\":798,\"output_tokens\":185}}"
-    },
-    {
-      "role": "selector",
-      "key": "6038:35e570b7:53ba9365",
-      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"does.0\":{\"type\":\"choice\",\"choice\":\"no\",\"confidence\":1,\"probabilities\":{\"yes\":0,\"no\":1}}},\"usage\":{\"input_tokens\":1946,\"output_tokens\":33}}"
+      "role": "plan",
+      "key": "15429:-4de9ac11:-1fea02a7",
+      "value": "{\n  \"title\": \"Club Member Directory\",\n  \"eyebrow\": \"DIRECTORY\",\n  \"subtitle\": \"Searchable list of your club members\",\n  \"inputs\": [],\n  \"constants\": [],\n  \"needs\": [\n    {\n      \"type\": \"entries\",\n      \"id\": \"members\",\n      \"label\": \"Members\",\n      \"fields\": [\n        {\"id\": \"name\", \"label\": \"Name\", \"kind\": \"text\", \"value\": \"\"},\n        {\"id\": \"phone\", \"label\": \"Phone\", \"kind\": \"text\", \"value\": \"\"},\n        {\"id\": \"email\", \"label\": \"Email\", \"kind\": \"text\", \"value\": \"\"},\n        {\"id\": \"notes\", \"label\": \"Notes\", \"kind\": \"text\", \"value\": \"\"}\n      ]\n    },\n    {\n      \"type\": \"content\",\n      \"id\": \"searchDirectory\",\n      \"what\": \"A search box above the member list filters members by name, phone, email or notes as the person types. Tapping a member opens their detail page; from there the person can edit or delete the member. The list and detail pages share the same members collection with stable record IDs.\",\n      \"from\": \"searchable directory of my club members\"\n    }\n  ],\n  \"screens\": [\n    {\n      \"id\": \"memberList\",\n      \"needs\": [\"members\", \"searchDirectory\"]\n    },\n    {\n      \"id\": \"memberDetail\",\n      \"needs\": [\"members\"]\n    },\n    {\n      \"id\": \"memberEditor\",\n      \"needs\": [\"members\"]\n    }\n  ],\n  \"startScreen\": \"memberList\",\n  \"transitions\": [\n    {\"from\": \"memberList\", \"to\": \"memberDetail\", \"on\": \"tap a member row\", \"record\": \"members.id\"},\n    {\"from\": \"memberDetail\", \"to\": \"memberEditor\", \"on\": \"tap Edit\", \"record\": \"members.id\"},\n    {\"from\": \"memberEditor\", \"to\": \"memberDetail\", \"on\": \"tap Save\", \"record\": \"members.id\"},\n    {\"from\": \"memberEditor\", \"to\": \"memberDetail\", \"on\": \"tap Cancel\", \"record\": \"members.id\"},\n    {\"from\": \"memberDetail\", \"to\": \"memberList\", \"on\": \"tap Back\"},\n    {\"from\": \"memberList\", \"to\": \"memberEditor\", \"on\": \"tap Add member\"}\n  ],\n  \"presentation\": \"pages\",\n  \"questions\": []\n}"
     },
     {
       "role": "lookup",
-      "key": "309:1c150a89:642d01d1",
+      "key": "18:-4a6272ac:-2d4b5ef0",
+      "value": ""
+    },
+    {
+      "role": "lookup",
+      "key": "292:69b8a9bb:5313133",
       "value": ""
     }
   ]

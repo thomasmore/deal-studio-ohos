@@ -1,7 +1,7 @@
 {
   "schema": "codewriter-benchmarks-planning-checkpoint",
   "id": "tp-01-terse",
-  "controls": "true,true,true,true,true,true,true,true",
+  "controls": "true,true,true,true,true,true",
   "input": {
     "entry": "buildScreen",
     "prompt": "Save places I want to visit and search my notes about them.",
@@ -9,36 +9,23 @@
     "change": "",
     "saved": "",
     "widget": false,
-    "composition": null,
-    "generation": null,
-    "program": null,
-    "thinking": false
+    "composition": null
   },
   "responses": [
     {
       "role": "plan",
-      "key": "14874:5158932a:118f1f48",
-      "value": "{\"title\": \"Places to Visit\", \"eyebrow\": \"PLACE NOTES\", \"subtitle\": \"Save places you want to visit and search your notes about them.\", \"inputs\": [], \"constants\": [], \"needs\": [{\"type\": \"entries\", \"id\": \"places\", \"label\": \"Places to visit\", \"fields\": [{\"id\": \"placeName\", \"label\": \"Place\", \"kind\": \"text\", \"value\": \"\"}, {\"id\": \"notes\", \"label\": \"Notes\", \"kind\": \"text\", \"value\": \"\"}]}, {\"type\": \"content\", \"id\": \"searchNotes\", \"what\": \"A search box above the saved places list. As the person types, the list filters to places whose name or notes contain the typed text, ignoring case. Clearing the box shows all saved places again. The search text is kept while the app is open and does not change the saved records.\", \"from\": \"search my notes about them\"}], \"questions\": []}"
+      "key": "14992:12c7d116:41007e76",
+      "value": "{\"title\": \"Places to Visit\", \"eyebrow\": \"PLACE NOTES\", \"subtitle\": \"Save places you want to visit and search your notes about them.\", \"inputs\": [], \"constants\": [], \"needs\": [{\"type\": \"entries\", \"id\": \"places\", \"label\": \"Places to visit\", \"fields\": [{\"id\": \"placeName\", \"label\": \"Place\", \"kind\": \"text\", \"value\": \"\"}, {\"id\": \"notes\", \"label\": \"Notes\", \"kind\": \"text\", \"value\": \"\"}]}, {\"type\": \"content\", \"id\": \"searchNotes\", \"what\": \"A search box above the saved places list. As the person types, the list filters to places whose name or notes contain the typed words, ignoring case, and shows how many places match. Clearing the box shows all saved places again.\", \"from\": \"search my notes about them\"}], \"questions\": []}"
     },
     {
       "role": "selector",
-      "key": "8513:-7147113d:4d49cd8b",
-      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"list.part\":{\"type\":\"choice\",\"choice\":\"part\",\"confidence\":1,\"probabilities\":{\"part\":1,\"record_log\":0,\"reminders\":0,\"quick_log\":0,\"dose_schedule\":0,\"due_items\":0,\"points_ledger\":0,\"reading_status\":0}},\"ready.0\":{\"type\":\"choice\",\"choice\":\"search_list\",\"confidence\":0.98,\"probabilities\":{\"checklist\":0,\"key_facts\":0,\"trend_chart\":0,\"spotlight\":0,\"search_list\":0.98,\"data_table\":0,\"timeline\":0,\"bar_chart\":0,\"itinerary\":0,\"idea_deck\":0,\"none\":0.02}},\"whose.0\":{\"type\":\"choice\",\"choice\":\"own\",\"confidence\":0.84,\"probabilities\":{\"own\":0.92,\"written\":0.08}},\"real_data\":{\"type\":\"choice\",\"choice\":\"false\",\"confidence\":0.92,\"probabilities\":{\"true\":0.04,\"false\":0.96}}},\"usage\":{\"input_tokens\":2355,\"output_tokens\":248}}"
+      "key": "2710:2d611f74:-62d971d6",
+      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"theme\":{\"type\":\"choice\",\"choice\":\"clean\",\"confidence\":0.84,\"probabilities\":{\"clean\":0.87,\"soft\":0.1,\"expressive\":0,\"technical\":0,\"playful\":0.03}},\"record.layout\":{\"type\":\"choice\",\"choice\":\"none\",\"confidence\":0.68,\"probabilities\":{\"editable\":0.16,\"none\":0.84}},\"record.need.0\":{\"type\":\"choice\",\"choice\":\"search\",\"confidence\":0.99,\"probabilities\":{\"edit\":0,\"result\":0,\"total\":0,\"order\":0,\"writer\":0.01,\"details\":0,\"search\":0.99,\"group\":0}},\"record.group\":{\"type\":\"choice\",\"choice\":\"none\",\"confidence\":1,\"probabilities\":{\"count_f0\":0,\"count_f1\":0,\"none\":1}},\"record.search\":{\"type\":\"choice\",\"choice\":\"all\",\"confidence\":0.96,\"probabilities\":{\"f0\":0.03,\"f1\":0,\"all\":0.97,\"none\":0}},\"record.details\":{\"type\":\"choice\",\"choice\":\"none\",\"confidence\":0.94,\"probabilities\":{\"open\":0.03,\"none\":0.97}}},\"usage\":{\"input_tokens\":1049,\"output_tokens\":272}}"
     },
     {
       "role": "selector",
-      "key": "1499:-233895fc:113d1e6e",
-      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"theme\":{\"type\":\"choice\",\"choice\":\"clean\",\"confidence\":0.87,\"probabilities\":{\"clean\":0.9,\"soft\":0.08,\"expressive\":0,\"technical\":0,\"playful\":0.02}},\"asked.field.placeName\":{\"type\":\"choice\",\"choice\":\"asked\",\"confidence\":0.48,\"probabilities\":{\"asked\":0.74,\"added\":0.26}},\"asked.field.notes\":{\"type\":\"choice\",\"choice\":\"asked\",\"confidence\":0.26,\"probabilities\":{\"asked\":0.63,\"added\":0.37}}},\"usage\":{\"input_tokens\":667,\"output_tokens\":123}}"
-    },
-    {
-      "role": "selector",
-      "key": "5639:-17f57147:-3e46513b",
-      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"does.0\":{\"type\":\"choice\",\"choice\":\"no\",\"confidence\":1,\"probabilities\":{\"yes\":0,\"no\":1}}},\"usage\":{\"input_tokens\":1855,\"output_tokens\":33}}"
-    },
-    {
-      "role": "lookup",
-      "key": "409:-1e1011f1:31bf53af",
-      "value": ""
+      "key": "10563:53048ee8:1bc958c8",
+      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"does.0\":{\"type\":\"choice\",\"choice\":\"yes\",\"confidence\":0.66,\"probabilities\":{\"yes\":0.83,\"no\":0.17}}},\"usage\":{\"input_tokens\":3340,\"output_tokens\":33}}"
     }
   ]
 }

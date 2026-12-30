@@ -1,7 +1,7 @@
 {
   "schema": "codewriter-benchmarks-planning-checkpoint",
   "id": "ts-06-descriptive",
-  "controls": "true,true,true,true,true,true,true,true",
+  "controls": "true,true,true,true,true,true",
   "input": {
     "entry": "buildScreen",
     "prompt": "Let me enter appointment start and end times for one day. List conflicting pairs and overlapping minutes; appointments that merely touch at an endpoint aren't conflicts.",
@@ -9,35 +9,27 @@
     "change": "",
     "saved": "",
     "widget": false,
-    "composition": null,
-    "generation": null,
-    "program": null,
-    "thinking": false
+    "composition": null
   },
   "responses": [
     {
       "role": "plan",
-      "key": "14984:4444cb8:3c06c456",
-      "value": "{\"title\": \"Appointment Conflicts\", \"eyebrow\": \"SCHEDULE CHECK\", \"subtitle\": \"Enter one day's appointments and see which pairs overlap.\", \"inputs\": [], \"constants\": [], \"needs\": [{\"type\": \"entries\", \"id\": \"appointments\", \"label\": \"Appointments\", \"fields\": [{\"id\": \"title\", \"label\": \"Title\", \"kind\": \"text\", \"value\": \"\"}, {\"id\": \"startTime\", \"label\": \"Start\", \"kind\": \"time\", \"value\": 540}, {\"id\": \"endTime\", \"label\": \"End\", \"kind\": \"time\", \"value\": 600}]}, {\"type\": \"content\", \"id\": \"conflictPairs\", \"what\": \"Lists every pair of appointments whose time ranges overlap, with each pair's title and the number of overlapping minutes. Appointments that only touch at an endpoint are not listed. The list updates as appointments are added or removed.\", \"from\": \"List conflicting pairs and overlapping minutes; appointments that merely touch at an endpoint aren't conflicts.\"}], \"questions\": []}"
+      "key": "15102:4345140c:-5371fe18",
+      "value": "{\"title\": \"Appointment Conflicts\", \"eyebrow\": \"DAY PLANNER\", \"subtitle\": \"Enter one day's appointments and see which pairs overlap.\", \"inputs\": [], \"constants\": [], \"needs\": [{\"type\": \"entries\", \"id\": \"appointments\", \"label\": \"Appointments\", \"fields\": [{\"id\": \"title\", \"label\": \"Title\", \"kind\": \"text\", \"value\": \"\"}, {\"id\": \"startTime\", \"label\": \"Start\", \"kind\": \"time\", \"value\": 540}, {\"id\": \"endTime\", \"label\": \"End\", \"kind\": \"time\", \"value\": 600}]}, {\"type\": \"figure\", \"id\": \"conflictCount\", \"label\": \"Conflicting pairs\", \"means\": \"How many pairs of appointments overlap by more than zero minutes; appointments that only touch at an endpoint are not counted.\", \"format\": \"count\", \"formula\": \"0\", \"example\": {\"given\": {}, \"result\": 0}}, {\"type\": \"figure\", \"id\": \"overlapMinutes\", \"label\": \"Overlapping minutes\", \"means\": \"The total number of minutes by which all conflicting pairs overlap, added together.\", \"format\": \"minutes\", \"formula\": \"0\", \"example\": {\"given\": {}, \"result\": 0}}, {\"type\": \"content\", \"id\": \"conflictList\", \"what\": \"Lists each conflicting pair of appointments by title and time range, with the number of minutes they overlap; pairs that merely touch at an endpoint are left out. The list updates as appointments are added or removed.\", \"from\": \"List conflicting pairs and overlapping minutes; appointments that merely touch at an endpoint aren't conflicts.\"}], \"questions\": []}"
     },
     {
       "role": "selector",
-      "key": "8504:6f0f872d:-5c1d0f75",
-      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"list.part\":{\"type\":\"choice\",\"choice\":\"part\",\"confidence\":0.89,\"probabilities\":{\"part\":0.9,\"record_log\":0,\"reminders\":0.1,\"quick_log\":0,\"dose_schedule\":0,\"due_items\":0,\"points_ledger\":0,\"reading_status\":0}},\"ready.0\":{\"type\":\"choice\",\"choice\":\"none\",\"confidence\":0.44,\"probabilities\":{\"checklist\":0.01,\"key_facts\":0.01,\"trend_chart\":0,\"spotlight\":0,\"search_list\":0,\"data_table\":0.48,\"timeline\":0.01,\"bar_chart\":0,\"itinerary\":0,\"idea_deck\":0,\"none\":0.49}},\"whose.0\":{\"type\":\"choice\",\"choice\":\"own\",\"confidence\":0.74,\"probabilities\":{\"own\":0.87,\"written\":0.13}},\"real_data\":{\"type\":\"choice\",\"choice\":\"false\",\"confidence\":0.96,\"probabilities\":{\"true\":0.02,\"false\":0.98}}},\"usage\":{\"input_tokens\":2340,\"output_tokens\":247}}"
+      "key": "7617:-44d3a29b:-5cf3ebd5",
+      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"theme\":{\"type\":\"choice\",\"choice\":\"technical\",\"confidence\":0.86,\"probabilities\":{\"clean\":0.11,\"soft\":0,\"expressive\":0,\"technical\":0.89,\"playful\":0}},\"asked.value.conflictCount\":{\"type\":\"choice\",\"choice\":\"asked\",\"confidence\":0.94,\"probabilities\":{\"asked\":0.97,\"added\":0.03}},\"written.conflictCount\":{\"type\":\"choice\",\"choice\":\"right\",\"confidence\":0.3,\"probabilities\":{\"right\":0.65,\"wrong\":0.35}},\"expr.conflictCount\":{\"type\":\"choice\",\"choice\":\"unavailable\",\"confidence\":1,\"probabilities\":{\"copy:entryCount:\":0,\"multiply:entryCount:entryCount\":0,\"round_up:entryCount:\":0,\"unavailable\":1}},\"steps.conflictCount\":{\"type\":\"choice\",\"choice\":\"more\",\"confidence\":0.92,\"probabilities\":{\"one\":0.04,\"more\":0.96}},\"show.conflictCount\":{\"type\":\"choice\",\"choice\":\"stat\",\"confidence\":0.7,\"probabilities\":{\"stat\":0.8,\"hero\":0.2,\"progress\":0}},\"asked.value.overlapMinutes\":{\"type\":\"choice\",\"choice\":\"asked\",\"confidence\":0.94,\"probabilities\":{\"asked\":0.97,\"added\":0.03}},\"written.overlapMinutes\":{\"type\":\"choice\",\"choice\":\"right\",\"confidence\":0.6,\"probabilities\":{\"right\":0.8,\"wrong\":0.2}},\"record.layout\":{\"type\":\"choice\",\"choice\":\"none\",\"confidence\":0.54,\"probabilities\":{\"editable\":0.23,\"none\":0.77}},\"record.need.0\":{\"type\":\"choice\",\"choice\":\"total\",\"confidence\":0.54,\"probabilities\":{\"edit\":0,\"result\":0.25,\"total\":0.6,\"order\":0,\"writer\":0.03,\"details\":0.01,\"search\":0.06,\"group\":0.05}},\"record.need.1\":{\"type\":\"choice\",\"choice\":\"total\",\"confidence\":0.79,\"probabilities\":{\"edit\":0,\"result\":0.08,\"total\":0.82,\"order\":0,\"writer\":0.06,\"details\":0,\"search\":0,\"group\":0.04}},\"record.need.2\":{\"type\":\"choice\",\"choice\":\"result\",\"confidence\":0.6,\"probabilities\":{\"edit\":0,\"result\":0.65,\"total\":0.17,\"order\":0,\"writer\":0.14,\"details\":0.04,\"search\":0,\"group\":0}},\"record.group\":{\"type\":\"choice\",\"choice\":\"none\",\"confidence\":0.98,\"probabilities\":{\"count_f0\":0.01,\"none\":0.99}},\"record.search\":{\"type\":\"choice\",\"choice\":\"none\",\"confidence\":0.68,\"probabilities\":{\"f0\":0.16,\"none\":0.84}},\"record.details\":{\"type\":\"choice\",\"choice\":\"none\",\"confidence\":0.96,\"probabilities\":{\"open\":0.02,\"none\":0.98}}},\"usage\":{\"input_tokens\":2379,\"output_tokens\":680}}"
     },
     {
       "role": "selector",
-      "key": "1851:13e9132:-7c8feba0",
-      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"theme\":{\"type\":\"choice\",\"choice\":\"technical\",\"confidence\":0.73,\"probabilities\":{\"clean\":0.22,\"soft\":0,\"expressive\":0,\"technical\":0.78,\"playful\":0}},\"asked.field.title\":{\"type\":\"choice\",\"choice\":\"asked\",\"confidence\":0.08,\"probabilities\":{\"asked\":0.54,\"added\":0.46}},\"asked.field.startTime\":{\"type\":\"choice\",\"choice\":\"asked\",\"confidence\":1,\"probabilities\":{\"asked\":1,\"added\":0}},\"asked.field.endTime\":{\"type\":\"choice\",\"choice\":\"asked\",\"confidence\":1,\"probabilities\":{\"asked\":1,\"added\":0}}},\"usage\":{\"input_tokens\":760,\"output_tokens\":157}}"
-    },
-    {
-      "role": "selector",
-      "key": "6409:35cc6da0:-e8746be",
-      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"does.0\":{\"type\":\"choice\",\"choice\":\"no\",\"confidence\":1,\"probabilities\":{\"yes\":0,\"no\":1}}},\"usage\":{\"input_tokens\":2046,\"output_tokens\":33}}"
+      "key": "6518:711c9cd1:-49de107b",
+      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"does.0\":{\"type\":\"choice\",\"choice\":\"no\",\"confidence\":1,\"probabilities\":{\"yes\":0,\"no\":1}}},\"usage\":{\"input_tokens\":2087,\"output_tokens\":33}}"
     },
     {
       "role": "lookup",
-      "key": "365:dd43a46:-77e5d686",
+      "key": "228:68669a01:-4d5083b3",
       "value": ""
     }
   ]
