@@ -664,10 +664,11 @@ export struct GeneratePage {
   }
 
   /** Ordinary edits do not own a migration. Refuse them before replacing the accepted source or history. */
-  private carryLayoutInto(program: string, source: string): boolean {
-    let snapshot = this.carriedState
+  private carryLayoutInto(program: string, source: string, replacement: RequestBase | null = null): boolean {
+    const base = replacement !== null ? replacement.compiledSource : this.compiledSource
+    const snapshot = replacement !== null ? replacement.layoutSnapshot : this.carriedState
     if (snapshot.length === 0) { return true }
-    let next = preservesStateTypes(this.compiledSource, source) ? validateLayoutCarry(program, snapshot) : null
+    let next = preservesStateTypes(base, source) ? validateLayoutCarry(program, snapshot) : null
     if (next === null || next.length === 0) {
       this.generatedSource = this.compiledSource
       this.compiled = this.compiledVbc2.length > 0
@@ -2160,7 +2161,7 @@ export struct GeneratePage {
     }
     this.generating = false
     this.totalMs = Date.now() - this.genStartTime
-    if (this.layoutStateActive && !this.carryLayoutInto(vbc2, source)) { return }
+    if (this.layoutStateActive && !this.carryLayoutInto(vbc2, source, replacement)) { return }
     this.startRun(ask)
     this.lastRequest = ask
     this.previousSource = base
@@ -3320,10 +3321,7 @@ export struct GeneratePage {
         .width(28)
         .height(28)
         .backgroundColor(Color.Transparent)
-        .onClick(() => {
-          this.rewriting = false
-          this.draft = ''
-        })
+        .onClick(() => { this.cancelRequestEdit() })
       }
       .width('100%')
     }
@@ -4041,6 +4039,16 @@ export struct GeneratePage {
     this.draft = this.acceptedRequest
     this.rewriting = true
     this.fullscreen = false
+  }
+
+  private cancelRequestEdit(): void {
+    if (this.snapshotting) {
+      this.snapshotRequestId++
+      this.snapshotting = false
+      this.refinePrompt = ''
+    }
+    this.rewriting = false
+    this.draft = ''
   }
 
   /** A request that built nothing, into the box: sending it is a new try on the screen as it is. */

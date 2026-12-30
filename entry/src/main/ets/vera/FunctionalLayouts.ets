@@ -197,8 +197,11 @@ function claim(comp: Composition, need: string): void {
 function covered(comp: Composition, answers: Record<string, Object>, clock: boolean): boolean {
   let s = comp.sketch
   let needs: string[] = []
-  for (let item of s.other) {
-    if (item.startsWith(SCENE_MARK)) { return false }
+  for (let i = 0; i < s.other.length; i++) {
+    let item = s.other[i]
+    // These adapters replace the original controls. A confident rejection cannot be
+    // repaired by adding a section next to the controls the adapter already installed.
+    if (item.startsWith(SCENE_MARK) || vote(answers, 'functional.other.' + i.toString()) === 'no') { return false }
     needs.push(item)
   }
   if (clock) {

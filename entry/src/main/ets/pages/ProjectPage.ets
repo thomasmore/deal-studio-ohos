@@ -610,7 +610,8 @@ export struct ProjectPage {
       if (latest === null || latest.vbc2.length === 0) { return }
       let removal = removeWidget(latest.source, latest.prompt)
       if (removal.error.length > 0) { this.showProjectMessage(removal.error); return }
-      let saved = await store.loadState(projectId, latest.id, veraStateStamp(latest.vbc2))
+      const protectState = latest.preserveLayoutState || latest.composition.length > 0
+      let saved = await store.loadState(projectId, latest.id, veraStateStamp(latest.vbc2), 0, protectState)
       let current = store.getLatestVersion(projectId)
       if (!this.pageVisible || projectId !== this.projectId) { return }
       if (current === null || current.id !== latest.id || current.vbc2 !== latest.vbc2) {
@@ -618,7 +619,7 @@ export struct ProjectPage {
         return
       }
       await store.createVersion(projectId, removal.source, removal.vbc2, WIDGET_REMOVED_NOTE, removal.prompt, latest.origin,
-        latest.composition, '', latest.id, null, saved, veraStateStamp(removal.vbc2))
+        latest.composition, '', latest.id, null, saved, veraStateStamp(removal.vbc2), protectState)
       refreshProjectListForms()
       if (this.pageVisible && projectId === this.projectId) { this.showProjectMessage('Widget removed') }
     } catch (e) {

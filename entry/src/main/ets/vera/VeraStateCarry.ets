@@ -26,7 +26,8 @@ export function carryState(fresh: RuntimeValue, old: RuntimeValue, shapes: Map<s
     return freshObjectValue(fresh.classIdentity, fields)
   }
   if (fresh instanceof VeraArrayValue && old instanceof VeraArrayValue) {
-    if (old.elements.length === 0) { return fresh }
+    // A saved empty array is data too, including a list whose seed rows were deleted.
+    if (old.elements.length === 0) { return fresh.elements.length === 0 ? fresh : old }
     if (!old.elements.every((e: RuntimeValue): boolean => fitsShape(e, shapes))) { return fresh }
     // With nothing fresh to compare with, the elements are kept (objects only when their class fits, above).
     if (fresh.elements.length === 0) { return old }

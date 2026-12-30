@@ -20,11 +20,13 @@ const {encodeRuntimeValue} = loadVera('VeraInterpreter')
 const {hasWidgetFunction} = loadVera('WidgetStatus')
 const {veraStateStamp} = loadVera('VeraStateStamp')
 const {validateLayoutCarry} = loadVera('LayoutState')
+const {removeWidget, WIDGET_REMOVED_NOTE} = loadVera('WidgetRemove')
 const {editLayout} = loadVera('LayoutEdit')
 const {compositionFromPlan, compositionFromJson, compositionToJson, composeFrom, rebuilds} = loadVera('VeraComposition')
 
 // Same extraction pattern as widget-refine-check: transpile the methods, not the ArkUI builders.
 const pageSource = fs.readFileSync(path.join(sourceRoot, 'pages/GeneratePage.ets'), 'utf8')
+const projectSource = fs.readFileSync(path.join(sourceRoot, 'pages/ProjectPage.ets'), 'utf8')
 const previewSource = fs.readFileSync(path.join(sourceRoot, 'components/VeraPreview.ets'), 'utf8')
 function extract(source, pattern) {
   const match = source.match(pattern)
@@ -35,12 +37,14 @@ const methods = ['aboutToAppear', 'protectsLayoutState', 'loadVersionState', 'lo
   'checkWidgetSave', 'layoutPreviewKeys', 'previewSnapshot', 'doRefine',
   'modelRequestHistory', 'prepareRequest', 'tryStructuralEdit', 'acceptRequest', 'refineWithModel',
   'refineByEdits', 'appElapsed', 'carryLayoutInto', 'hasResult', 'isSaved', 'keepWidget', 'commitSave', 'versionCount',
-  'originLabel', 'copyMetrics', 'currentBase', 'restoreBase', 'editRequest', 'send']
+  'originLabel', 'copyMetrics', 'currentBase', 'restoreBase', 'editRequest', 'cancelRequestEdit', 'send']
 const {outputText, diagnostics} = ts.transpileModule([
   extract(previewSource, /^export class VeraPreviewController\b[\s\S]*?^\}/m).replace(/^export /, ''),
   extract(pageSource, /^class RequestBase\b[\s\S]*?^\}/m),
   'class GeneratePage {',
   ...methods.map(name => extract(pageSource, new RegExp(`^  (?:private )?(?:async )?${name}\\([^\\{]*\\{[\\s\\S]*?^  \\}`, 'm'))),
+  '}', 'class ProjectPage {',
+  extract(projectSource, /^  private async doRemoveWidget\([^\{]*\{[\s\S]*?^  \}/m),
   '}'
 ].join('\n'), {compilerOptions: {target: ts.ScriptTarget.ES2020}, reportDiagnostics: true})
 assert.equal(diagnostics.filter(d => d.category === ts.DiagnosticCategory.Error).length, 0,
@@ -120,7 +124,7 @@ function fixture(store = memoryStore(), id = initial.id) {
   const dependencies = {
     store, VersionMetrics, ModelGateway, ModelSettings, ModelPricing,
     compositionFromJson, compositionToJson, rebuilds, editLayout, validateLayoutCarry, preservesStateTypes, veraStateStamp,
-    hasWidgetFunction, appUsesWidgetError, widgetRefinementError,
+    hasWidgetFunction, appUsesWidgetError, widgetRefinementError, removeWidget, WIDGET_REMOVED_NOTE,
     WIDGET_ASK: 'The home-screen widget should show: ',
     validateWidgetOffMain: async () => { throw new Error('unexpected widget validation') },
     TAB_WIDGET: 'widget',
@@ -142,8 +146,8 @@ function fixture(store = memoryStore(), id = initial.id) {
     recordBenchArm: () => '', initTrace() {}, trace() {}, refreshProjectListForms() {},
     KeyboardAvoidMode: {RESIZE: 'resize'}, window: {getLastWindow: async () => ({on() {}})}
   }
-  const {GeneratePage, VeraPreviewController} = new Function(...Object.keys(dependencies),
-    outputText + '\nreturn {GeneratePage, VeraPreviewController}')(...Object.values(dependencies))
+  const {GeneratePage, VeraPreviewController, ProjectPage} = new Function(...Object.keys(dependencies),
+    outputText + '\nreturn {GeneratePage, VeraPreviewController, ProjectPage}')(...Object.values(dependencies))
   const controller = new VeraPreviewController()
   const page = Object.assign(new GeneratePage(), {
     params: {projectId: 'project', baseVersionId: id}, projectId: '', baseError: '', makeWidget: false,
@@ -166,6 +170,11 @@ function fixture(store = memoryStore(), id = initial.id) {
   const callPageMethod = (name, args) => GeneratePage.prototype[name].apply(page, args)
   return {
     page, store, selections, modelCalls, newController: () => new VeraPreviewController(),
+    projectPage() {
+      const messages = []
+      return Object.assign(new ProjectPage(), {projectId: 'project', pageVisible: true, messages,
+        showProjectMessage: message => messages.push(message), reload() {}})
+    },
     setFallback(value) { selection = 'decline'; candidate = value },
     async open() { page.aboutToAppear(); await turn() },
     async edit(ask = addEditing, send = false) {
@@ -215,6 +224,37 @@ test('loads a stamped saved record before allowing the preview to mount', async 
   assert.equal(page.liveState, initialState)
   assert.equal(page.widgetSeed, '')
   assert.deepEqual(activities(restoredUI(page.compiledSource, page.carriedState)), ['Cycling'])
+})
+
+test('a seeded list stays empty after its last row is deleted, saved and reopened', async () => {
+  const sketch = parseSketch(JSON.stringify({title: 'Readings', list: {label: 'Readings', fields: [
+    {id: 'temperature', label: 'Temperature', kind: 'number', unit: '°C'}
+  ]}}))
+  sketch.list.fields[0].seed = 37.5
+  const comp = new Composition(sketch)
+  const record = compositionFromPlan(screenPlan(comp), 'Log readings', [], [])
+  const source = composeFrom(record)
+  const code = compileVeraSource(source).vbc2
+  const store = memoryStore()
+  const version = await store.createVersion('project', source, code, '', 'Log readings', '', compositionToJson(record), '',
+    initial.id, null, '', '', true)
+  const f = fixture(store, version.id), {page} = f
+  await f.open()
+  const ui = new UI(source)
+  assert.equal(ui.state.fields.get('entries').elements.length, 1)
+  ui.tap(control(ui, 'removeEntry'))
+  assert.equal(ui.state.fields.get('entries').elements.length, 0)
+  const empty = snapshot(ui)
+  page.previewController.attach(async () => empty)
+  // Refine changes the compiled version before Save is offered.
+  const renamed = source.replaceAll('Readings', 'Temperature log')
+  page.compiledSource = renamed
+  page.compiledVbc2 = compileVeraSource(renamed).vbc2
+  assert.equal(await page.commitSave(), true, page.status)
+  const reopened = fixture(store, page.baseVersionId)
+  await reopened.open()
+  assert.equal(reopened.page.baseError, '')
+  assert.equal(JSON.parse(reopened.page.carriedState)[2].find(([name]) => name === 'entries')[1][1].length, 0)
 })
 
 test('rejects invalid saved state instead of mounting with defaults', async () => {
@@ -269,6 +309,34 @@ test('creating a widget cannot turn incompatible protected state into an empty s
   assert.equal(await ready.page.commitSave(), true, ready.page.status)
   assert.equal(store.saves[0][10], initialState)
   assert.equal(store.saves[0][12], true)
+})
+
+test('removing a widget keeps the record protection flag and refuses incompatible saved state', async () => {
+  const store = memoryStore()
+  const source = initial.source + '\nfunction widget(state: AppState): ui.View { return ui.Text("body", "Workouts"); }'
+  const code = compileVeraSource(source).vbc2
+  const widget = await store.createVersion('project', source, code, '', initial.prompt, '', '', '', initial.id, null,
+    initialState, veraStateStamp(code), true)
+  const f = fixture(store, widget.id), project = f.projectPage()
+  const read = store.loadState
+  store.loadState = async (...args) => {
+    await read(...args)
+    if (args[4]) throw new Error('PROJECT_STATE_INCOMPATIBLE')
+    return ''
+  }
+  await project.doRemoveWidget()
+  assert.match(project.messages.at(-1), /PROJECT_STATE_INCOMPATIBLE/)
+  assert.equal(store.getLatestVersion().id, widget.id)
+
+  store.loadState = read
+  await project.doRemoveWidget()
+  assert.deepEqual(store.reads.at(-1), ['project', widget.id, veraStateStamp(code), 0, true])
+  const removed = store.getLatestVersion()
+  assert.equal(hasWidgetFunction(removed.source), false)
+  assert.equal(removed.preserveLayoutState, true)
+  const reopened = fixture(store, removed.id)
+  await reopened.open()
+  assert.deepEqual(activities(restoredUI(reopened.page.compiledSource, reopened.page.carriedState)), ['Cycling'])
 })
 
 test('accepts a structural edit, remounts with migrated rows, and ignores the old preview callback', async () => {
@@ -470,12 +538,28 @@ test('failed replacement leaves the accepted source, preview controller and stat
   assert.equal(page.liveState, snapshot)
 })
 
-test('a compatible replacement uses the earlier program without appending the discarded request', async () => {
-  const f = fixture(), {page} = f
-  await f.open()
-  page.previewController.attach(async () => initialState)
-  f.setFallback(compatible)
-  await f.edit('Title one')
+test('closing Edit request cancels a replacement while its state is being captured', async () => {
+  const f = fixture(), page = await acceptStructural(f)
+  const before = accepted(page), flush = deferred()
+  page.previewController.attach(() => flush.promise)
+  page.editRequest()
+  page.draft = 'Use a different title'
+  const sending = page.send()
+  assert.equal(page.snapshotting, true)
+  page.cancelRequestEdit()
+  flush.resolve(page.carriedState)
+  await sending
+  assert.equal(page.rewriting, false)
+  assert.equal(page.snapshotting, false)
+  assert.equal(page.draft, '')
+  assert.equal(f.selections.length, 1, 'only the first edit reached the selector')
+  assert.equal(f.modelCalls.length, 0)
+  assert.deepEqual(accepted(page), before)
+})
+
+test('a source fallback replacing a structural edit uses the earlier schema and history', async () => {
+  const f = fixture(), page = await acceptStructural(f)
+  assert.equal(preservesStateTypes(page.compiledSource, initial.source), false, 'the structural edit added state')
   const acceptedController = page.previewController
   acceptedController.attach(async () => page.carriedState)
   const source = initial.source.replaceAll('Training','Revised title')
