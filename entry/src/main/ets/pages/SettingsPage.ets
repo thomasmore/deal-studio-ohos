@@ -9,8 +9,8 @@ import { app, TonalButton, QuietButton } from '../components/AppStyle'
 
 /**
  * Settings, from any screen's gear (SettingsEntry.ets), in the order a screen is made: 1 Plan (always the cloud model),
- * 2 Blocks (who answers Jev's picks), 3 Writer (the cloud, or the model on the phone); then the USB network. Everything here is kept in SettingsStore or asked of the system, so a screen under it reads it again when it
- * is shown; nothing is handed back.
+ * 2 Selector (which model makes structured choices), 3 Writer (the cloud or the model on the phone), then USB network.
+ * Settings come from SettingsStore or the system. The screen underneath reads them again when it is shown.
  */
 const SWITCH_USB: string = 'usb'
 const PLAN_CLOUD: string = 'plan-cloud'
@@ -85,7 +85,7 @@ export struct SettingsPage {
     this.localSelectorNote = settings.useLocalSelector() ? localJev.statusNote() : ''
   }
 
-  /** A Blocks option's title: the model that answers. The one on the phone says its name only once it has loaded. */
+  /** A selector option's title: the model that answers. The one on the phone shows its name once loaded. */
   private selectorTitle(mode: string): string {
     if (mode === SELECTOR_TYPESAFE) { return 'jev-latest' }
     if (mode === SELECTOR_LLM) { return settings.getCloudModel() }
@@ -167,7 +167,7 @@ export struct SettingsPage {
         Column({ space: 16 }) {
           if (!settings.hasCloudKey()) { this.noKeyBanner() }
 
-          // In the order a screen is made: the plan, the blocks for it, the code. Each step says who does it now.
+          // In build order: planning, selection, then code writing. Each step shows which model it uses.
           this.section('How an app is made', 'steps')
           Column() {
             // The rail joining the numbers, behind all three steps: as tall as steps 1 and 2, measured, so it runs from
@@ -249,7 +249,7 @@ export struct SettingsPage {
     .borderRadius(14)
   }
 
-  private stepTitle(n: number): string { return n === 1 ? 'Plan' : (n === 2 ? 'Blocks' : 'Writer') }
+  private stepTitle(n: number): string { return n === 1 ? 'Plan' : (n === 2 ? 'Selector' : 'Writer') }
 
   /** Step n cannot run: a key it needs is missing, or the phone's model it is given to is (local-model.json refused). */
   private stepBlocked(n: number): boolean {
@@ -266,7 +266,7 @@ export struct SettingsPage {
 
   /**
    * One numbered step: its number, and a card with what it does and who does it: a line for the plan, a choice for the
-   * blocks and the writer. It is given its number only and reads the rest here: a builder's arguments are copied when it
+   * selector and the writer. It is given its number only and reads the rest here: a builder's arguments are copied when it
    * is built (see switchRow).
    */
   @Builder
@@ -281,7 +281,7 @@ export struct SettingsPage {
       Column({ space: 2 }) {
         Text(this.stepTitle(n)).fontSize(17).fontWeight(FontWeight.Bold).fontColor(app.inkStrong)
         if (n === 1) { this.planBody() }
-        if (n === 2) { this.blocksBody() }
+        if (n === 2) { this.selectorBody() }
         if (n === 3) { this.writerBody() }
       }
       .layoutWeight(1)
@@ -361,7 +361,7 @@ export struct SettingsPage {
   }
 
   @Builder
-  blocksBody() {
+  selectorBody() {
     Column() {
       ForEach([SELECTOR_TYPESAFE, SELECTOR_LLM, SELECTOR_LOCAL], (mode: string, index: number) => {
         if (index > 0) { Divider().color(app.secondaryFill) }
@@ -413,7 +413,7 @@ export struct SettingsPage {
   stepsInfo() {
     Column({ space: 8 }) {
       this.infoLine('1 Plan: ', 'decides what a new app needs. Always the cloud; edits skip it.')
-      this.infoLine('2 Blocks: ', 'Jev picks ready-made parts. Local is experimental. If the chosen one fails, nothing else is tried.')
+      this.infoLine('2 Selector: ', 'Chooses reusable parts for new apps. TypeSafe can also check if an edit fits the existing layout.')
       this.infoLine('3 Writer: ', 'writes and edits the code, answers Chat. Local needs a one-time download.')
       Text('Choices are kept after a restart.').fontSize(13).fontColor(app.inkMuted).width('100%')
     }
@@ -435,7 +435,7 @@ export struct SettingsPage {
       })
   }
 
-  /** A choice is the plan's one (PLAN_CLOUD), a Blocks picker (a SELECTOR_* mode) or a writer (WRITER_*). */
+  /** A choice is the planner (PLAN_CLOUD), a selector mode (SELECTOR_*), or a writer (WRITER_*). */
   private chosen(id: string): boolean {
     if (id === PLAN_CLOUD) { return true }
     if (id === WRITER_CLOUD) { return !this.localOn }
@@ -472,7 +472,7 @@ export struct SettingsPage {
     this.pickSelector(id)
   }
 
-  /** One row of a choice (Blocks or Writer): a ring with a dot, its name, and what it is and how it is. */
+  /** One option: a selection ring, a model name, and its status. */
   @Builder
   choiceRow(id: string) {
     Row({ space: 12 }) {

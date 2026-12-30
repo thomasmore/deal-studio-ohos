@@ -40,6 +40,10 @@ import { ensureCapabilities, searchReady, searchSucceeded } from '../vera/VeraCa
 import { loadCatalogFile } from '../vera/VeraCatalogFile'
 import { modelSupportNote } from '../vera/VeraEmbeddings'
 import { RunLogRecord, appendRunLog } from '../vera/VeraRunLog'
+import { AttemptMetrics, breakDown } from '../vera/RunBreakdown'
+import { generationOutcome, addWorkGroups } from '../vera/RunOutcome'
+import { runFeatures } from '../vera/RunFeatures'
+import { RunInsights } from '../components/RunInsights'
 import { benchmarkRequested, runSearchBenchmark } from '../vera/VeraSearchBenchmark'
 import { sdkSearchRequested, runSdkSearchProbe } from '../vera/VeraSdkProbe'
 import { selectUiForPrompt, UI_TOOL_NOTE } from '../vera/VeraUiSelect'
@@ -91,28 +95,6 @@ const TAB_CODE: string = 'code'
 const TAB_METRICS: string = 'metrics'
 /** The program's home-screen widget, drawn as the card draws it (WidgetPreview). */
 const TAB_WIDGET: string = 'widget'
-
-class AttemptMetrics {
-  attempt: number = 0
-  // Waiting for the first token and streaming the rest have different causes:
-  // a long wait is the prompt being read, a slow stream is the model writing.
-  ttftMs: number = 0
-  genMs: number = 0
-  compileMs: number = 0
-  inputTokens: number = 0
-  outputTokens: number = 0
-  cacheHitTokens: number = 0
-  thinking: boolean = false
-  thinkMs: number = 0
-  finishReason: string = ''
-  // Which layer rejected the program, taken from the leading digit of the
-  // first diagnostic: E1 is the parser, E2 is names and types. Dying in the
-  // parser means the model missed the syntax; dying later means it wrote
-  // readable VERA-L that means the wrong thing.
-  failLayer: string = ''
-  failCode: string = ''
-  success: boolean = false
-}
 
 /** One generation or refinement, kept after the next one starts. */
 class RunRecord {
@@ -277,17 +259,19 @@ export struct GeneratePage {
   @State attempt: number = 0
   @State compiled: boolean = false
   @State compileErrors: string = ''
-  /**
-   * Experiment only (experiment/jev-template-select branch): what
-   * the last structural edit decided (tryStructuralEdit), regardless of
-   * outcome -- mirrors ChatMessage.templatePick (ChatPage.ets), which this
-   * page lacked until it became clear hilog's ring buffer and the transient
-   * `status` line (overwritten by the next phase) left no way to check
-   * after the fact whether Jev was even asked. Cleared at the start of each
-   * doGenerate() so a stale answer from a previous attempt is never shown
-   * against the current one.
-   */
+  /** Completed requests in this editing session, including failures and replacements. */
+  @State metricHistory: RunLogRecord[] = []
+  @State metricSelection: number = -1
+  @State metricUsageOpen: boolean = false
+  /** Only a history entry added after the request started matches the live diagnostic cards. */
+  @State metricHistoryAtStart: number = 0
   @State lastTemplatePick: string = ''
+  private metricScroll: Scroller = new Scroller()
+  private metricRoute: string = ''
+  private metricReason: string = ''
+  private metricPreserved: boolean = false
+  private removalWaitStarted: number = 0
+  private metricFeatures: string[] = []
   /** The small model calls of this run (text for blocks, function bodies, second opinion, UI choice), for the Metrics tab. */
   @State sideCalls: ModelInvocation[] = []
   @State selectorMetrics: SelectorCall[] = []
@@ -297,7 +281,7 @@ export struct GeneratePage {
   @State services: ServiceNote[] = []
   /** What the composer left out of the last screen, and why (ComposeResult.dropped), for the Metrics tab. */
   @State leftOut: string[] = []
-  /** The lookups of this run (find_sdk_function, find_intent_function, find_ui_component, web_search), for the Metrics tab. */
+  /** Latest snapshot of the app-wide lookup log, for live diagnostics only. */
   @State tools: ToolCall[] = []
   /** Whether the tool calls card shows every call or only its total: closed until tapped. */
   @State toolsOpen: boolean = false
@@ -335,6 +319,8 @@ export struct GeneratePage {
   @State questionFallback: number = 0
   /** Answers the open question: an index, the person's own words, or null for its default. */
   private answerQuestion: ((answer: PersonAnswer) => void) | null = null
+  private questionWaitStarted: number | null = null
+  private questionWaitMs: number = 0
   @State compiledSource: string = ''
   @State refinePrompt: string = ''
   /** Set when changing the section and editing the program both failed: the next refineWithModel rewrites the whole program. */
@@ -507,6 +493,16 @@ export struct GeneratePage {
 
   private prepareRequest(ask: string, replacement: RequestBase | null = null): void {
     this.finishMetrics(this.runId)
+    this.metricRoute = ''
+    this.metricReason = ''
+    this.metricPreserved = false
+    this.metricFeatures = []
+    this.questionWaitMs = 0
+    this.removalWaitStarted = 0
+    this.metricSelection = -1
+    this.metricUsageOpen = false
+    this.metricHistoryAtStart = this.metricHistory.length
+    this.lastTemplatePick = ''
     this.pendingBase = replacement ?? this.currentBase()
     if (this.makeWidget && this.widgetFresh) { this.previousSource = withoutWidget(this.compiledSource) }
     this.screenRemovalAsked = false
@@ -545,6 +541,7 @@ export struct GeneratePage {
   /** Record one writer invocation as it completes, before a later round can fail or be cancelled. */
   private recordWriterInvocation(run: number, invocation: ModelInvocation): void {
     if (this.metricRunId !== run) { return }
+    if (this.attempt > 1) { invocation.repair = true }
     this.telemetry.recordWriter([invocation])
   }
 
@@ -557,6 +554,22 @@ export struct GeneratePage {
 
   private finishMetrics(run: number): void {
     if (this.metricRunId !== run) { return }
+    if (this.runGateway !== null) {
+      // A stopped stream may already have reported usage before its completion callback.
+      for (let call of this.runGateway.unfinishedInvocations()) {
+        if (call.purpose === 'gen') { this.recordWriterInvocation(run, call) }
+        else { this.recordSideInvocation(run, call) }
+      }
+    }
+    if (this.questionWaitStarted !== null) { this.settleQuestion(null) }
+    if (this.questionWaitMs > 0) {
+      this.stages.push(new Stage('Your answers', WHO_YOU, this.questionWaitMs))
+    }
+    if (this.removalWaitStarted > 0) {
+      this.stages.push(new Stage('Confirm screen removal', WHO_YOU, Date.now() - this.removalWaitStarted))
+      this.removalWaitStarted = 0
+    }
+    this.tools = toolCalls()
     this.selectorMetrics = selectorCalls(this.activeOperation)
     this.stages = selectorStages(this.stages, this.selectorMetrics)
     this.services = serviceNotes()
@@ -567,7 +580,7 @@ export struct GeneratePage {
       this.telemetry.recordSelectors(selectors.inputTokens, selectors.cacheHitTokens, selectors.outputTokens,
         selectors.estimatedUsd, selectors.partial)
     }
-    let elapsed = Math.max(0, Date.now() - this.genStartTime)
+    let elapsed = Math.max(0, Date.now() - this.genStartTime - yourMs(this.stages))
     this.telemetry.finishRun(elapsed)
     this.writeRunLog()
     this.metricRunId = -1
@@ -596,24 +609,38 @@ export struct GeneratePage {
       rec.mode = 'deepseek'
       rec.provider = run.provider
       rec.model = run.model
-      rec.path = !this.compiled ? 'not-built' :
+      // A refused refinement leaves the previous program compiled. It did not build a new one.
+      rec.compiled = this.metricRoute.length > 0
+      rec.path = !rec.compiled ? 'not-built' :
         (this.modelWrote ? 'generate' : (this.compositionJson.length > 0 ? 'compose' : 'generate'))
-      rec.compiled = this.compiled
       rec.verdict = this.status
       rec.elapsedMs = run.elapsedMs
       rec.attempts = run.attempts
       let selectors = selectorTotals(this.selectorMetrics)
-      rec.writerCalls = this.telemetry.writerCalls
+      let report = breakDown(this.telemetry.sideInvocations, this.selectorMetrics,
+        this.telemetry.writerInvocations, this.telemetry.pricing)
+      report.route = rec.compiled ? this.metricRoute : (this.cancelRequested ? 'Cancelled' : 'Failed')
+      report.reason = rec.compiled ? this.metricReason : this.status
+      report.preserved = rec.compiled && this.metricPreserved
+      if (rec.compiled && this.compositionJson.length > 0) {
+        report.features = this.metricFeatures.length > 0 ? this.metricFeatures :
+          runFeatures(this.compositionJson, this.pendingBase?.compositionJson ?? '')
+      }
+      // ToolLog is app-wide; it cannot tell which calls belong to this request.
+      addWorkGroups(report, [], this.stages, this.runCompileMs())
+      rec.breakdown = report
+      rec.writerCalls = report.writerCalls
       rec.selectorCalls = this.selectorMetrics
       rec.selectorMs = selectors.ms
       rec.selectorHttpRequests = selectors.requests
       rec.localSelectorCalls = selectors.localCalls
-      rec.modelCalls = rec.writerCalls + this.telemetry.sideInvocations.length + selectors.requests + selectors.localCalls
+      rec.modelCalls = this.telemetry.writerCalls + this.telemetry.sideInvocations.length + selectors.requests + selectors.localCalls
       rec.inputTokens = run.inputTokens
       rec.cacheHitTokens = run.cacheHitTokens
       rec.outputTokens = run.outputTokens
       rec.estimatedUsd = run.estimatedUsd
-      rec.partial = run.partial
+      rec.partial = run.partial || !report.costKnown
+      this.metricHistory = [...this.metricHistory, rec]
       appendRunLog(this.hostContext().filesDir, rec)
     } catch (e) {
       console.warn('VERA-RUNLOG write failed: ' + (e as Error).message)
@@ -650,10 +677,12 @@ export struct GeneratePage {
       return false
     }
     this.carriedState = next
+    this.metricPreserved = true
     return true
   }
 
-  private acceptRequest(): void {
+  private acceptRequest(route: string): void {
+    this.metricRoute = route
     if (!this.makeWidget && !this.recordBench && (this.layoutStateActive ||
         (this.compositionJson.length > 0 && compositionFromJson(this.compositionJson)?.layoutRecipe))) {
       this.layoutStateActive = true
@@ -712,6 +741,11 @@ export struct GeneratePage {
     this.acceptedOrigin = ''
     this.acceptedMetrics = null
     this.telemetry.resetTotals()
+    this.metricHistory = []
+    this.metricSelection = -1
+    this.metricUsageOpen = false
+    this.metricHistoryAtStart = 0
+    this.lastTemplatePick = ''
     this.metricRunId = -1
     this.runGateway = null
     this.compiledSource = ''
@@ -909,7 +943,7 @@ export struct GeneratePage {
       if (this.disposed) { return }
       // Normal cloud app generation uses the same compact needs instructions as the comparison arms.
       // Saving and refinement restrictions still depend only on a trusted benchmark launch.
-      this.recordNeedsPrompt = await loadRawfileText(mgr, RECORD_BENCH_PROMPT_FILE)
+      this.recordNeedsPrompt = (await loadRawfileText(mgr, RECORD_BENCH_PROMPT_FILE)).trimEnd()
       if (this.disposed) { return }
       // The UI catalogue is generated rather than written out in the rawfile,
       // so the prompt cannot describe a component the compiler rejects or the
@@ -1088,7 +1122,6 @@ export struct GeneratePage {
     this.settleQuestion(null)
     this.cancelRequested = false
     this.failedSource = ''
-    this.lastTemplatePick = ''
     if (this.previousSource.length === 0) {
       this.modelWrote = false
       this.templateKinds = []
@@ -1194,13 +1227,17 @@ export struct GeneratePage {
     }
     if (run !== this.runId || operation.isCancelled()) { return }
     if (outcome.kind === OUTCOME_CANCELLED) {
+      this.cancelRequested = true
+      this.status = 'Stopped'
+      this.generating = false
       this.markMetricsPartial()
       this.finishMetrics(run)
       return
     }
     if (outcome.agent !== null) {
       this.traceAgent(outcome.agent!, jevCalls)
-      this.stages = this.stages.concat(outcome.agent!.stages)
+      // The page measures prompt wait through Stop, even when the agent returns no stages.
+      this.stages = this.stages.concat(outcome.agent!.stages.filter((stage: Stage): boolean => stage.who !== WHO_YOU))
     }
     if (outcome.kind === OUTCOME_AGENT) {
       this.showAgent(outcome.agent!)
@@ -1251,7 +1288,7 @@ export struct GeneratePage {
     this.generating = false
     this.totalMs = Date.now() - this.genStartTime
     // The time the person took to answer a question of the plan is theirs: said apart, not counted as the app's.
-    let waited = result.waitedMs()
+    let waited: number = this.questionWaitMs
     // Where the time went (the plan, the choosing, the sketch) is on the Metrics tab, not in this line.
     this.status = 'Ready in ' + ((this.totalMs - waited) / 1000).toFixed(1) + ' s' +
       (waited > 0 ? ' (and ' + (waited / 1000).toFixed(1) + ' s waiting for your answer)' : '') +
@@ -1271,7 +1308,12 @@ export struct GeneratePage {
     // Accept now that compiled, status and compositionJson are final, so the
     // finishMetrics call inside acceptRequest writes the run log with the run's
     // true outcome instead of the mid-run 'Composing...' state.
-    this.acceptRequest()
+    const outcome = generationOutcome(result, this.compositionJson)
+    this.metricReason = outcome.reason
+    if (this.compositionJson.length > 0 && !result.record?.layoutRecipe && composed.composition) {
+      this.metricFeatures = runFeatures(this.compositionJson, '', composed.composition)
+    }
+    this.acceptRequest(outcome.route)
     this.closeRun(true, 0)
     if (!hadProgram) { this.openWhole(true) }
   }
@@ -1371,6 +1413,7 @@ export struct GeneratePage {
     if (removed.length === 0 || this.screenRemovalAsked) { return this.allowedScreenRemovals }
     this.screenRemovalAsked = true
     let run = this.runId
+    this.removalWaitStarted = Date.now()
     // The model cannot authorize losing unrelated views. Only the person may allow this structural change.
     try {
       let answer = await this.getUIContext().getPromptAction().showDialog({
@@ -1382,6 +1425,10 @@ export struct GeneratePage {
         this.allowedScreenRemovals = removed.slice()
       }
     } catch (_e) { /* Dismissing the dialog never permits a removal. */ }
+    if (run === this.runId && this.removalWaitStarted > 0) {
+      this.stages.push(new Stage('Confirm screen removal', WHO_YOU, Date.now() - this.removalWaitStarted))
+      this.removalWaitStarted = 0
+    }
     return this.allowedScreenRemovals
   }
 
@@ -1509,8 +1556,12 @@ export struct GeneratePage {
       // repaired here like a compile error rather than found on the screen.
       let smokeStart = Date.now()
       let removed = removedAppScreens(this.previousSource, result)
+      const pause = Date.now()
       let allowed = await this.confirmScreenRemovals(removed)
       if (this.disposed || run !== this.runId || operation.isCancelled()) { return }
+      const waited = Date.now() - pause
+      compileStart += waited
+      smokeStart += waited
       errors = smokeRefinement(result, this.previousSource, allowed)
       if (errors.length === 0 && this.makeWidget) {
         errors = await validateWidgetOffMain(this.widgetBase, this.generatedSource.trim(), result.vbc2)
@@ -1572,7 +1623,7 @@ export struct GeneratePage {
       // Accept now that compiled, status, modelWrote and compositionJson are
       // final, so finishMetrics writes the run log with the run's true outcome
       // instead of the mid-run 'Compiling (attempt N/3)...' state.
-      this.acceptRequest()
+      this.acceptRequest(this.previousSource.length > 0 ? 'Rewrite' : 'Written')
       this.closeRun(false, this.attempt)
       this.generating = false
       return
@@ -1615,19 +1666,15 @@ export struct GeneratePage {
   }
 
   /**
-   * Closes the run's figures for the Metrics tab: the model calls, the lookups and the services as they stand, and the time that
-   * no stage accounts for -- the page's own work when the agent built the screen, the model's own writing when it wrote the program.
+   * Collect the technical details without attributing unmeasured time to the phone or model.
    */
   private closeRun(byAgent: boolean, attempts: number): void {
     let ms = this.totalMs > 0 ? this.totalMs : Date.now() - this.genStartTime
     this.selectorMetrics = selectorCalls(this.activeOperation)
     this.stages = selectorStages(this.stages, this.selectorMetrics)
-    let rest = ms - appMs(this.stages) - yourMs(this.stages)
     let stages = this.stages.slice()
-    if (byAgent) {
-      addStage(stages, 'Showing the screen', WHO_PHONE, rest)
-    } else {
-      addStage(stages, 'Model writes the program', WHO_MODEL, rest, attempts.toString() + ' attempt(s)')
+    if (!byAgent) {
+      addStage(stages, 'Program requests', WHO_MODEL, this.runLlmMs(), attempts.toString() + ' attempt(s)')
     }
     this.stages = stages
     this.services = serviceNotes()
@@ -1684,7 +1731,9 @@ export struct GeneratePage {
   }
 
   private formatUsd(value: number): string {
-    if (value <= 0) { return '$0' }
+    if (value < 0) { return 'unknown' }
+    if (value === 0) { return '$0' }
+    if (value < 0.00001) { return '<$0.00001' }
     if (value < 0.0001) { return '$' + value.toFixed(5) }
     if (value < 0.01) { return '$' + value.toFixed(4) }
     return '$' + value.toFixed(3)
@@ -1702,7 +1751,7 @@ export struct GeneratePage {
 
   private runVerdict(): string {
     if (this.generating) { return 'running attempt ' + this.attempt }
-    if (this.compiled) { return 'compiled on attempt ' + this.attempt }
+    if (this.metricRoute.length > 0) { return 'compiled on attempt ' + this.attempt }
     return 'failed after ' + this.attempts.length + ' attempts'
   }
 
@@ -1869,11 +1918,12 @@ export struct GeneratePage {
     this.status = 'Checking whether this changes the structure...'
     let gateway = this.runGateway!
     let result: EditResult
+    const layoutStages: Stage[] = []
     try {
       const base = replacement !== null ? replacement.compiledSource : this.compiledSource
       const snapshot = replacement !== null ? replacement.layoutSnapshot : this.carriedState
       result = await this.metricWork(run, (): Promise<EditResult> => editLayout(ask, record!, base,
-        snapshot, (body: string): Promise<string> => askSelector(body, settings.getSelectorKey(), operation, gateway), operation))
+        snapshot, (body: string): Promise<string> => askSelector(body, settings.getSelectorKey(), operation, gateway), operation, layoutStages))
     } catch (e) {
       if (run !== this.runId || operation.isCancelled()) { return }
       this.status = 'Could not change the structure: ' + (e as Error).message
@@ -1884,6 +1934,8 @@ export struct GeneratePage {
     // Stop bumps runId too, and has already said Stopped.
     if (run !== this.runId || operation.isCancelled()) { return }
     this.lastTemplatePick = result.note
+    if (layoutStages.length > 0) { this.stages = this.stages.concat(layoutStages) }
+    if (!result.applied) { this.metricReason = result.note }
     if (result.unsafe) {
       this.status = result.note
       this.generating = false
@@ -1913,7 +1965,19 @@ export struct GeneratePage {
     this.status = 'Changed the structure: ' + result.note
     // Accept after compiled and status are final, so the run log records the
     // structural change's true outcome instead of the mid-run 'Checking...'.
-    this.acceptRequest()
+    this.metricPreserved = result.migratedState.length > 0 && (this.pendingBase?.layoutSnapshot ?? '').length > 0
+    this.acceptRequest('Structural edit')
+  }
+
+  /** Rejections from fire-and-forget refine routes must close their own request, not the next one. */
+  private failRefinement(run: number, error: Error): void {
+    if (this.disposed || run !== this.runId || this.metricRunId !== run) { return }
+    this.generating = false
+    this.totalMs = Date.now() - this.genStartTime
+    this.status = 'Could not apply this change. The app is unchanged.'
+    if (this.makeWidget) { this.widgetFailure = error.message || this.status }
+    this.markMetricsPartial()
+    this.finishMetrics(run)
   }
 
   private refineWithModel(ask: string, continuingOperation?: OperationController): void {
@@ -1984,6 +2048,7 @@ export struct GeneratePage {
     let vbc2 = ''
     let composition = ''
     let how = ''
+    let route = 'Rewrite'
     let failed = ''
     let cannot = ''
     try {
@@ -1999,6 +2064,7 @@ export struct GeneratePage {
           source = changed!.source
           vbc2 = changed!.vbc2
           composition = compositionToJson(changed!.composition!)
+          route = 'Section edit'
           how = 'by changing the section'
         } else if (changed !== null) {
           failed = changed!.written.failed
@@ -2015,6 +2081,7 @@ export struct GeneratePage {
         } else if (made.source.length > 0) {
           source = made.source
           vbc2 = made.vbc2
+          if (made.edits > 0) { route = 'Source edit' }
           how = made.edits > 0 ? 'by ' + made.edits.toString() + ' edit(s)' : 'written again'
         } else {
           failed = (failed.length > 0 ? failed + '; ' : '') + made.failed
@@ -2040,7 +2107,8 @@ export struct GeneratePage {
       }
     } catch (e) {
       if (run !== this.runId || operation.isCancelled()) { return }
-      throw (e as Error)
+      this.failRefinement(run, e as Error)
+      return
     }
     let fields: Record<string, Object> = {}
     fields['change'] = ask
@@ -2071,6 +2139,7 @@ export struct GeneratePage {
     }
     if (source.length === 0) {
       // Neither way passed: the whole rewrite, in this same operation.
+      this.metricReason = (this.metricReason + ' Targeted edits did not pass the checks.').trim()
       this.rewriteNext = true
       this.refineWithModel(ask, operation)
       return
@@ -2090,7 +2159,10 @@ export struct GeneratePage {
     this.compileErrors = ''
     this.refinePrompt = ''
     this.status = 'Changed in ' + (this.totalMs / 1000).toFixed(1) + ' s ' + how
-    this.acceptRequest()
+    if (!this.metricReason && !record?.layoutRecipe) {
+      this.metricReason = 'The previous program had no reusable layout recipe.'
+    }
+    this.acceptRequest(route)
   }
 
   /**
@@ -2110,7 +2182,7 @@ export struct GeneratePage {
     let host = appAgentHost((text: string): void => { if (run === this.runId) { this.status = text } },
       (_vbc2: string): void => {}, (): boolean => run !== this.runId || this.cancelRequested,
       this.promptTemplate, this.surfaceGuide, operation, this.runGateway!)
-host.worldGuide = this.worldGuide
+    host.worldGuide = this.worldGuide
     let base = this.compiledSource
     let made: SurfaceEdit
     try {
@@ -2118,7 +2190,8 @@ host.worldGuide = this.worldGuide
         (): Promise<SurfaceEdit> => editSurfaceProgram(base, ask, this.requestHistory, host))
     } catch (e) {
       if (run !== this.runId || operation.isCancelled()) { return }
-      throw (e as Error)
+      this.failRefinement(run, e as Error)
+      return
     }
     if (run !== this.runId || operation.isCancelled()) { return }
     let fields: Record<string, Object> = {}
@@ -2158,7 +2231,7 @@ host.worldGuide = this.worldGuide
       (made.rounds > 0 ? ', ' + made.rounds.toString() + ' repair round(s)' : '') + ', played before serving'
     // Accept after compiled and status are final: the run log records the
     // surface change's true outcome instead of the mid-run status.
-    this.acceptRequest()
+    this.acceptRequest(made.edits > 0 ? 'Source edit' : 'Rewrite')
   }
 
   /**
@@ -2183,8 +2256,14 @@ host.worldGuide = this.worldGuide
     console.info('VERA-WIDGET ' + (this.widgetFresh ? 'redo' : 'refine') + ' base widget=' + hasWidgetFunction(base).toString() +
       ' history widget asks=' + (madeFor.split(WIDGET_ASK).length - 1).toString())
     let shows = ask.startsWith(WIDGET_ASK) ? ask.substring(WIDGET_ASK.length) : ask
-    let made: WidgetWrite = await this.metricWork(run,
-      (): Promise<WidgetWrite> => writeWidget(base, shows, madeFor, this.carriedState, host))
+    let made: WidgetWrite
+    try {
+      made = await this.metricWork(run,
+        (): Promise<WidgetWrite> => writeWidget(base, shows, madeFor, this.carriedState, host))
+    } catch (e) {
+      this.failRefinement(run, e as Error)
+      return
+    }
     if (run !== this.runId) { return }
     let fields: Record<string, Object> = {}
     fields['shows'] = shows
@@ -2221,13 +2300,17 @@ host.worldGuide = this.worldGuide
       (made.attempts > 1 ? ', on answer ' + made.attempts.toString() : '')
     // Accept after compiled and status are final: the run log records the
     // widget run's true outcome instead of the mid-run status.
-    this.acceptRequest()
+    this.metricReason = 'Only the widget was written.'
+    this.acceptRequest('Section edit')
   }
 
   /** The open question goes with its default: stopping or starting again must not leave the agent waiting. */
   private settleQuestion(given: PersonAnswer): void {
     let answer = this.answerQuestion
     this.answerQuestion = null
+    let started: number | null = this.questionWaitStarted
+    this.questionWaitStarted = null
+    if (started !== null) { this.questionWaitMs += Math.max(0, Date.now() - started) }
     this.questionText = ''
     this.questionOptions = []
     if (answer !== null) { answer(given) }
@@ -2243,6 +2326,7 @@ host.worldGuide = this.worldGuide
       this.questionText = question.text
       this.questionOptions = question.options
       this.questionFallback = question.fallback
+      this.questionWaitStarted = Date.now()
       this.answerQuestion = resolve
     })
   }
@@ -2667,6 +2751,7 @@ host.worldGuide = this.worldGuide
   private callDetail(call: ModelInvocation): string {
     if (!call.isOk()) { return 'failed' }
     let usage = call.usage
+    if (usage.inputTokens < 0 || usage.outputTokens < 0) { return 'usage unknown' }
     let input = Math.max(0, usage.inputTokens)
     let cached = Math.max(0, usage.cachedTokens)
     let output = Math.max(0, usage.outputTokens)
@@ -2723,15 +2808,21 @@ host.worldGuide = this.worldGuide
     return some ? app.warningInk : app.successInk
   }
 
-  /**
-   * Where the time of the run went: the app's total, how it divides between the model, Jev, the search and the phone, and then
-   * every stage in the order it happened, each with its share drawn as a bar. The person's own waiting is listed, never counted.
-   */
+  private stageElapsedLabel(): string {
+    if (this.metricHistory.length <= this.metricHistoryAtStart) { return '' }
+    const elapsed = this.metricHistory[this.metricHistory.length - 1].elapsedMs
+    return Number.isFinite(elapsed) && elapsed >= 0 ? this.formatMs(elapsed) : ''
+  }
+
+  /** The header is measured wall time; the bars use the recorded stage sum, not the header. */
   @LocalBuilder
   stagesPanel() {
-    MetricCard({ title: 'Where the time went', value: this.formatMs(appMs(this.stages)) }) {
+    MetricCard({ title: 'Where the time went', value: this.stageElapsedLabel() }) {
+      Text((this.stageElapsedLabel().length > 0 ? 'Wall time excludes time waiting for your answers. ' : '') +
+        (this.stages.length > 0 ? 'Stages can overlap.' : 'No stages recorded.'))
+        .fontSize(11).fontColor(app.inkMuted).width('100%')
       if (yourMs(this.stages) > 0) {
-        Text('and ' + this.formatMs(yourMs(this.stages)) + ' waiting for your answers, not counted')
+        Text(this.formatMs(yourMs(this.stages)) + ' waiting for your answers, not counted')
           .fontSize(11).fontColor(app.inkMuted).width('100%')
       }
       // Who spent it: one chip each, in the order they first appear in the run.
@@ -2747,12 +2838,46 @@ host.worldGuide = this.worldGuide
     }
   }
 
-  /** What the check of whether a refine changes the structure decided, kept after the status line moves on. */
   @LocalBuilder
   editCheckPanel() {
     MetricCard({ title: 'Structure edit check', value: '' }) {
       Text(this.lastTemplatePick).fontSize(11).fontColor(app.warningInk).width('100%')
     }
+  }
+
+  private selectMetricRequest(index: number): void {
+    const selection = index === this.metricHistory.length - 1 ? -1 : index
+    if (selection === this.metricSelection) { return }
+    this.metricSelection = selection
+    this.metricUsageOpen = selection >= 0
+    if (this.hasResult()) {
+      this.metricScroll.scrollEdge(Edge.Top)
+    } else {
+      this.scroller.scrollEdge(Edge.Top)
+    }
+  }
+
+  @Builder
+  requestInsights(showWallTime: boolean) {
+    RunInsights({ history: this.metricHistory, selected: this.metricSelection, showWallTime: showWallTime,
+      sourceDelta: this.metricSelection < 0 && this.metricHistory.length > this.metricHistoryAtStart &&
+        this.attempts.length > 0 && this.delta.measured && this.metricHistory[this.metricHistory.length - 1].compiled ?
+        '+' + this.delta.added + ' −' + this.delta.removed + ' lines · ' + this.delta.keptPercent + '% kept' : '',
+      usageOpen: this.metricUsageOpen, onToggleUsage: (): void => { this.metricUsageOpen = !this.metricUsageOpen } })
+  }
+
+  @Builder
+  requestHistoryPanel() {
+    RunInsights({ history: this.metricHistory, selected: this.metricSelection, historyOnly: true,
+      onSelect: (index: number): void => { this.selectMetricRequest(index) } })
+  }
+
+  @Builder
+  latestRequestButton() {
+    Button('Show latest request')
+      .attributeModifier(new QuietButton())
+      .width('96%').constraintSize({ minHeight: 44 }).fontSize(13)
+      .onClick(() => { this.selectMetricRequest(this.metricHistory.length - 1) })
   }
 
   @LocalBuilder
@@ -2773,7 +2898,7 @@ host.worldGuide = this.worldGuide
           .borderRadius(2)
       }
       .width('100%')
-      Text((st.who === WHO_YOU ? 'not counted' : (total > 0 ? Math.round(st.ms * 100 / total).toString() + '% of the run' : '')) +
+      Text((st.who === WHO_YOU ? 'not counted' : (total > 0 ? Math.round(st.ms * 100 / total).toString() + '% of recorded stage time' : '')) +
         (st.note.length > 0 ? ' \u00B7 ' + st.note : ''))
         .fontSize(10).fontColor(app.inkMuted).width('100%').maxLines(2)
     }
@@ -2788,7 +2913,7 @@ host.worldGuide = this.worldGuide
    */
   @LocalBuilder
   tokensPanel() {
-    MetricCard({ title: 'Writer model calls', value: this.allPriced() ? '~' + this.formatUsd(this.allCost()) : '' }) {
+    MetricCard({ title: 'Planning, content and code', value: this.allPriced() ? '~' + this.formatUsd(this.allCost()) : '' }) {
       Row({ space: 8 }) {
         MetricTile({ label: 'Input', value: this.allInputTokens() + ' tokens', note: 'rules, request, old code' }).layoutWeight(1)
         MetricTile({ label: 'Cached', value: this.allCachedTokens() + ' tokens', note: this.allCachePercentNote() }).layoutWeight(1)
@@ -2801,7 +2926,7 @@ host.worldGuide = this.worldGuide
       .width('100%')
       Row({ space: 8 }) {
         MetricTile({ label: 'Speed', value: this.allSpeed(), note: 'output over the time of all calls' }).layoutWeight(1)
-        MetricTile({ label: 'Calls', value: (this.sideCalls.length + this.attempts.length).toString(), note: 'plan, text, functions, program' }).layoutWeight(1)
+        MetricTile({ label: 'Calls', value: (this.telemetry.writerCalls + this.sideCalls.length).toString(), note: 'excluding selectors' }).layoutWeight(1)
       }
       .width('100%')
       ForEach(this.sideCalls, (call: ModelInvocation, index: number) => {
@@ -2810,24 +2935,20 @@ host.worldGuide = this.worldGuide
     }
   }
 
-  /**
-   * The lookups of the run: how many and how long they took on the head line; a tap opens each with what it asked for and what
-   * came back. A run that made none says so, so an empty card is a fact and not a card that failed to load.
-   */
+  /** App-wide lookup diagnostics, not attributed to the selected request. */
   @LocalBuilder
   toolsPanel() {
     MetricCard({
-      title: 'Tool calls',
+      title: 'App-wide tool log',
       value: this.tools.length === 0 ? 'none' : this.tools.length + ' \u00B7 ' + this.formatMs(toolMs(this.tools)),
       chevron: this.tools.length === 0 ? '' : (this.toolsOpen ? '\u25B2' : '\u25BC'),
       onHead: (): void => {
         if (this.tools.length > 0) { this.getUIContext().animateTo({ duration: 200, curve: Curve.EaseInOut }, () => { this.toolsOpen = !this.toolsOpen }) }
       }
     }) {
-      if (this.tools.length === 0) {
-        Text('No lookups in this run: nothing asked for a phone function, an intent, a component or a search.')
-          .fontSize(11).fontColor(app.inkMuted).width('100%')
-      } else if (this.toolsOpen) {
+      Text(this.tools.length === 0 ? 'No entries in the shared tool log.' : 'Entries may include calls from other requests.')
+        .fontSize(11).fontColor(app.inkMuted).width('100%')
+      if (this.toolsOpen && this.tools.length > 0) {
         Flex({ wrap: FlexWrap.Wrap }) {
           ForEach(toolTotals(this.tools), (t: ToolTotal) => {
             MetricChip({ text: t.tool + ' \u00D7' + t.count + ' \u00B7 ' + this.formatMs(t.ms) + (t.failed > 0 ? ' \u00B7 ' + t.failed + ' failed' : ''),
@@ -2892,7 +3013,8 @@ host.worldGuide = this.worldGuide
       }
       .width('100%')
       Row({ space: 8 }) {
-        MetricTile({ label: 'Cost', value: '~' + this.formatUsd(this.runCost()), note: 'incl. failed attempts' }).layoutWeight(1)
+        MetricTile({ label: 'Cost', value: this.telemetry.writerCost().priced ? '~' + this.formatUsd(this.runCost()) : 'Unknown',
+          note: 'incl. failed attempts' }).layoutWeight(1)
         MetricTile({ label: 'Attempts', value: this.attempts.length.toString(), note: 'of ' + MAX_RETRIES }).layoutWeight(1)
       }
       .width('100%')
@@ -3133,23 +3255,27 @@ host.worldGuide = this.worldGuide
   @Builder
   failedCard() {
     Column({ space: 8 }) {
-      Text(this.status.length > 0 ? this.status : 'Nothing was built')
-        .fontSize(13).fontColor(app.warningInk).width('100%').copyOption(CopyOptions.LocalDevice)
-      if (this.pendingRequest.length > 0) {
-        Row({ space: 4 }) {
-          Text(this.pendingRequest).fontSize(13).fontColor(app.inkSoft).maxLines(3)
-            .textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1)
-          this.requestAction('sys.symbol.square_on_square_fill', true, () => { copyText(this.getUIContext(), this.pendingRequest) })
-          this.requestAction('sys.symbol.square_and_pencil', true, () => { this.editFailedRequest() })
+      if (this.metricSelection < 0) {
+        Text(this.status.length > 0 ? this.status : 'Nothing was built')
+          .fontSize(13).fontColor(app.warningInk).width('100%').copyOption(CopyOptions.LocalDevice)
+        if (this.pendingRequest.length > 0) {
+          Row({ space: 4 }) {
+            Text(this.pendingRequest).fontSize(13).fontColor(app.inkSoft).maxLines(3)
+              .textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1)
+            this.requestAction('sys.symbol.square_on_square_fill', true, () => { copyText(this.getUIContext(), this.pendingRequest) })
+            this.requestAction('sys.symbol.square_and_pencil', true, () => { this.editFailedRequest() })
+          }
+          .width('100%')
         }
-        .width('100%')
+        this.failureDetails()
       }
-      this.failureDetails()
+      if (this.metricHistory.length > 0) { this.requestInsights(true) }
       if (this.previewVbc2.length > 0 && !this.hasResult()) {
         Text(this.previewNote).fontSize(12).fontColor(app.warningInk).width('100%')
         VeraPreview({ previewOnly: true, vbc2: this.previewVbc2, embedded: true })
           .width('100%').borderRadius(12).clip(true).opacity(0.6)
       }
+      if (this.metricHistory.length > 0) { this.requestHistoryPanel() }
     }
     .width('100%')
     .alignItems(HorizontalAlign.Start)
@@ -3713,7 +3839,7 @@ host.worldGuide = this.worldGuide
         .onClick(() => { if (this.requestExpands()) { this.requestOpen = !this.requestOpen } })
       }
 
-      if (this.generatedSource.trim() !== this.compiledSource.trim()) {
+      if ((this.tab !== TAB_METRICS || this.metricSelection < 0) && this.generatedSource.trim() !== this.compiledSource.trim()) {
         Text('The last attempt was not applied. Save keeps the previous successful code and version request.')
           .fontSize(12).fontColor(app.warningInk).width('100%')
         // And why: the program that stays is the old one, and its errors are the only place to read them.
@@ -3746,14 +3872,19 @@ host.worldGuide = this.worldGuide
             .width('100%')
             .height('100%')
         } else if (this.tab !== TAB_PREVIEW) {
-          Scroll() {
-            this.detailsPanel()
+          Column({ space: 8 }) {
+            if (this.tab === TAB_METRICS && this.metricSelection >= 0) { this.latestRequestButton() }
+            Scroll(this.metricScroll) {
+              this.detailsPanel()
+            }
+            .width('100%')
+            .layoutWeight(1)
+            .align(Alignment.Top)
+            .scrollBar(BarState.Off)
+            .padding({ top: 8, bottom: 8, left: 4, right: 4 })
           }
           .width('100%')
           .height('100%')
-          .align(Alignment.Top)
-          .scrollBar(BarState.Off)
-          .padding({ top: 8, bottom: 8, left: 4, right: 4 })
         }
       }
       .width('100%')
@@ -3793,17 +3924,23 @@ host.worldGuide = this.worldGuide
     Column({ space: 8 }) {
       if (this.tab === TAB_METRICS) {
         Column({ space: 10 }) {
-          if (this.stages.length > 0) { this.stagesPanel() }
-          if (this.selectorMetrics.length > 0) { this.selectorPanel() }
-          if (this.lastTemplatePick.length > 0) { this.editCheckPanel() }
-          if (this.attempts.length > 0) { this.attemptsPanel() }
-          if (this.sideCalls.length > 0 || this.attempts.length > 0) { this.tokensPanel() }
-          if (this.stages.length > 0 || this.attempts.length > 0 || this.tools.length > 0) { this.toolsPanel() }
-          if (this.services.length > 0) { this.servicesPanel() }
-          if (this.leftOut.length > 0) { this.leftOutPanel() }
-          if (this.attempts.length === 0 && this.stages.length === 0) {
-            Text('No run yet').fontSize(13).fontColor(app.inkDisabled).width('100%').textAlign(TextAlign.Center).padding({ top: 12 })
+          if (this.metricSelection < 0) {
+            if (this.stages.length > 0 || this.metricHistory.length > 0) { this.stagesPanel() }
+            if (this.metricHistory.length > 0) { this.requestInsights(false) }
+            if (this.selectorMetrics.length > 0) { this.selectorPanel() }
+            if (this.lastTemplatePick.length > 0) { this.editCheckPanel() }
+            if (this.attempts.length > 0) { this.attemptsPanel() }
+            if (this.sideCalls.length > 0 || this.attempts.length > 0) { this.tokensPanel() }
+            if (this.stages.length > 0 || this.attempts.length > 0 || this.tools.length > 0) { this.toolsPanel() }
+            if (this.services.length > 0) { this.servicesPanel() }
+            if (this.leftOut.length > 0) { this.leftOutPanel() }
+            if (this.metricHistory.length === 0 && this.attempts.length === 0 && this.stages.length === 0) {
+              Text('No run yet').fontSize(13).fontColor(app.inkDisabled).width('100%').textAlign(TextAlign.Center).padding({ top: 12 })
+            }
+          } else {
+            this.requestInsights(true)
           }
+          if (this.metricHistory.length > 0) { this.requestHistoryPanel() }
         }
         // The measured width, so that the cards (92% of it) are centred in the pane drawn and not in the wider box a percentage
         // resolves against; before the first measure the percentage stands in.
@@ -4151,9 +4288,11 @@ host.worldGuide = this.worldGuide
           } else if (!this.generating && this.hasResult()) {
             this.resultPane()
           } else {
+            if (!this.generating && this.metricSelection >= 0) { this.latestRequestButton() }
             List({ space: 10, scroller: this.scroller }) {
               // Nothing asked for yet: ready-made requests to start from, as an empty chat has. A tap sends one.
-              if (this.runs.length === 0 && !this.generating && this.baseVersionId.length === 0 && !this.hasResult()) {
+              if (this.runs.length === 0 && this.metricHistory.length === 0 && !this.generating &&
+                  this.baseVersionId.length === 0 && !this.hasResult()) {
                 ListItem() {
                   ChatStarters({ en: APP_STARTERS, flat: true, onPick: (prompt: string): void => {
                     if (this.generating) { return }
@@ -4170,7 +4309,7 @@ host.worldGuide = this.worldGuide
               }
               if (this.generating) {
                 ListItem() { this.buildCard() }
-              } else if (this.runs.length > 0 && !this.compiled) {
+              } else if ((this.runs.length > 0 || this.metricHistory.length > 0) && !this.compiled) {
                 ListItem() { this.failedCard() }
               }
             }

@@ -36,6 +36,21 @@ export class InferenceResult {
 
 export class ModelGateway {
   private readonly settings: ModelSettings
+  private nextDispatch: number = 0
+  private readonly pending: Set<ModelInvocation> = new Set<ModelInvocation>()
+
+  /** Snapshots of dispatched calls that have no completion callback yet. Each gateway belongs to one run. */
+  unfinishedInvocations(): ModelInvocation[] {
+    let calls: ModelInvocation[] = []
+    this.pending.forEach((invocation: ModelInvocation): void => {
+      let call = invocation.clone()
+      call.outcome = 'cancelled'
+      if (call.timings.endAt === 0) { call.timings.endAt = Date.now() }
+      calls.push(call)
+    })
+    return calls
+  }
+
   private readonly onInvocation: ((source: string, invocation: ModelInvocation) => void) | undefined
 
   constructor(settings: ModelSettings, onInvocation?: (source: string, invocation: ModelInvocation) => void) {
@@ -66,26 +81,52 @@ export class ModelGateway {
     let startedAt = Date.now()
     let model = local ? this.settings.localModel : this.settings.cloud.model
     let attempts = 0
-    let onAttempt = (): void => { attempts++ }
+    // The transport fills usage as it reads the stream. Keep a reference until the
+    // result reaches the caller so even a stop between usage and [DONE] is measurable.
+    let active = new ModelInvocation()
+    let observe = this.onInvocation !== undefined &&
+      (options.traceSource === 'sketch' || options.traceSource === 'template' || options.traceSource === 'gen')
+    let onAttempt = (call: ModelInvocation): void => {
+      attempts++
+      // A transport retry of the same invocation replaces the rejected attempt.
+      this.pending.delete(active)
+      active = call
+      call.dispatch = ++this.nextDispatch
+      call.model = model
+      call.location = local ? 'local' : 'cloud'
+      call.purpose = options.label
+      call.repair = options.repair
+      if (call.timings.sentAt === 0) { call.timings.sentAt = Date.now() }
+      if (observe) { this.pending.add(call) }
+    }
     let result: InferenceResult
     try {
       throwIfCancelled(cancellation)
-      let server: InferenceServer = local ? new LocalInferenceServer(undefined, onAttempt) :
+      let server: InferenceServer = local ? new LocalInferenceServer(undefined, (): void => onAttempt(new ModelInvocation())) :
         new ChatCompletionsTransport(this.settings.cloud, onAttempt)
       let suffix = await server.complete(prompt, options, cancellation)
       throwIfCancelled(cancellation)
       result = this.completedResult(suffix, local, model, options, attempts, startedAt)
     } catch (e) {
       if (isCancelled(cancellation) || (e as Error).name === 'OperationCancelledError') {
+        if (this.pending.delete(active)) {
+          let stopped = active.clone()
+          stopped.timings.endAt = Date.now()
+          this.pending.add(stopped)
+        }
         throw cancellationError()
       }
-      if (e instanceof InferenceUnsupportedError) { throw e }
+      if (e instanceof InferenceUnsupportedError) { this.pending.delete(active); throw e }
       let message = (e as Error).message
       if (typeof message !== 'string' || message.length === 0) { message = 'Request failed' }
       let status = e instanceof ChatHttpError ? (e as ChatHttpError).status : 0
       noteService(SERVICE_DEEPSEEK, false, message)
       result = this.failedResult(message, status, local, model, options, attempts, startedAt)
+      result.suffix.invocation.usage.merge(active.usage)
     }
+    this.pending.delete(active)
+    result.suffix.invocation.repair = options.repair
+    result.suffix.invocation.dispatch = active.dispatch
     let onInvocation = this.onInvocation
     if (onInvocation !== undefined) {
       try {

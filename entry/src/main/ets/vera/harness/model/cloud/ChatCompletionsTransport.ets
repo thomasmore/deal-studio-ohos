@@ -6,7 +6,7 @@ import {
 import { ChatEndpoint } from './ChatEndpoint'
 import {
   InferenceExecutionError, InferenceOptions, InferencePrompt, InferenceServer, InferenceSuffix,
-  InferenceToolCall, InferenceUnsupportedError, TokenLogprob, TokenUsage
+  InferenceToolCall, InferenceUnsupportedError, ModelInvocation, TokenLogprob, TokenUsage
 } from '../Inference'
 
 /** HTTP status failure with a normalized error message. */
@@ -130,9 +130,9 @@ class StreamState {
 /** HTTP POST /chat/completions, always read as Server-Sent Events. */
 export class ChatCompletionsTransport implements InferenceServer {
   private readonly endpoint: ChatEndpoint
-  private readonly onAttempt: (() => void) | null
+  private readonly onAttempt: ((call: ModelInvocation) => void) | null
 
-  constructor(endpoint: ChatEndpoint, onAttempt: (() => void) | null = null) {
+  constructor(endpoint: ChatEndpoint, onAttempt: ((call: ModelInvocation) => void) | null = null) {
     this.endpoint = endpoint
     this.onAttempt = onAttempt
   }
@@ -195,7 +195,6 @@ export class ChatCompletionsTransport implements InferenceServer {
     let retries = 0
     while (true) {
       throwIfCancelled(cancellation)
-      if (this.onAttempt !== null) { this.onAttempt() }
       try {
         await this.send(body, state, options, cancellation)
         break
@@ -308,6 +307,7 @@ export class ChatCompletionsTransport implements InferenceServer {
       if (cancellation !== undefined) { unregister = cancellation.onCancel(close) }
       throwIfCancelled(cancellation)
       state.suffix.invocation.timings.sentAt = Date.now()
+      if (this.onAttempt !== null) { this.onAttempt(state.suffix.invocation) }
       let code = await client.requestInStream(this.endpoint.chatUrl(), controls)
       if (code !== 200) {
         throw new ChatHttpError(code, state.rawBody)

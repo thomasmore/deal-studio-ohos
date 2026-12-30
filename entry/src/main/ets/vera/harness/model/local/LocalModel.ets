@@ -122,7 +122,7 @@ export class LocalModelRuntime {
    * call; the result holds all of it. Throws when the model is missing or fails, and cancellationError() when cancelled.
    */
   chat(payload: Record<string, Object>, onShown: (piece: string) => void,
-      cancellation?: OperationCancellation): Promise<InferenceSuffix> {
+      cancellation?: OperationCancellation, onDispatch: (() => void) | null = null): Promise<InferenceSuffix> {
     let id = ++this.nextId
     return this.enqueue<InferenceSuffix>(async (): Promise<InferenceSuffix> => {
       throwIfCancelled(cancellation)
@@ -150,6 +150,8 @@ export class LocalModelRuntime {
       this.lastStatus = 'On-device model writing'
       let native: NativeChatReply
       try {
+        // Waiting in the queue or loading a model does not count as a model call.
+        if (onDispatch !== null) { onDispatch() }
         native = await nativeChatRun(JSON.stringify(params), (piece: string): void => {
           if (settled) { return }
           written += piece

@@ -9,7 +9,10 @@ For a plan with several screens, the route now branches **before the flat Sketch
 ## Current single screen route
 
 Normal generation uses the same layout selection as arm D of the [record benchmark](record-benchmark.md).
-The cloud Generate screen uses compact instructions for a new app. The planner still produces `NeedsPlan`.
+For a new app with a cloud writer and the cloud TypeSafe selector, Generate uses compact planner
+instructions (B). Widgets, local execution and the selector proxy keep the standard planner.
+The [A/B/D comparison](planner-rebase.md) varies the instructions independently of the layout.
+The planner still produces `NeedsPlan`.
 `VeraCompose.buildComposeRequest` asks about compatible capabilities together with fields, formulas and effects.
 `RecordLayout.ets` and `RecordSummary.ets` work on the original entries. `FunctionalLayouts.ets` adapts specialized
 renderers for time, independent content and phone actions. `VeraAgent` checks prose claims and open requirements
@@ -18,6 +21,29 @@ together against the assembled program. It sends work it cannot verify to the wr
 Version `d3b2b9f` contains the historical B and C comparison routes. Current builds use one route.
 Saved apps still run from source and bytecode. If their metadata names a retired kind, edits use source refinement.
 The [fixed plan results](../tools/vera-bench/records-paired/unified.md) distinguish selection from working behavior.
+
+## Reading the Metrics tab
+
+The Metrics tab keeps the timing chart and detailed cards for the latest request. The build summary shows
+what Vera reused, what it changed or wrote, and why it used another route when a reason is available.
+Each request has its own result, elapsed time, cost estimate and model counts. Request history covers this
+editing session, including failed, cancelled and replaced requests. Selecting an older request shows its
+summary without undoing the app. Starting a new app clears the list.
+
+The result describes the program Vera served. An assembled program uses existing parts. A hybrid program
+also contains code the model wrote or repaired. A written program came from a whole program request.
+A structural edit changes the saved layout. A section edit, source edit or rewrite uses the code writer.
+An edit that leaves the previous preview on screen can still be a failed request.
+
+In `vera/run-log.jsonl`, records with `metricsVersion: 2` include `breakdown.route`, `breakdown.groups`
+and the reason for a fallback when known. `modelCalls` counts model requests, including selector requests.
+`writerCalls` counts only requests for code, including repairs. In version 2, `elapsedMs` excludes
+recorded time waiting for a planner answer. Older records can use different definitions for both fields.
+Compare records within the same metrics version.
+
+Unknown prices are not zero. Amounts are model API estimates, not invoices. Some stages overlap and some
+work has no timer. Use elapsed time rather than adding the stage durations. Feature names come from the
+saved layout, not a second model call or a test of the program's behavior.
 
 ## Games, toys, simulations, drawings: the surface route
 
@@ -295,9 +321,9 @@ said, and each lookup is made once. A refusal of several needs together is not r
   what it does instead (`phoneRule`, `AgentCustom.ets`).
 - The time the person takes to answer a question of the plan is measured apart (`Asked.waitedMs`) and said apart ("Composed in
   5.6 s (and 6.6 s waiting for your answer)"): it is theirs, not the app's.
-- The Metrics tab shows this run only: where the time went stage by stage (`RunStages.ets`), the model calls with their tokens,
-  speed and cost, the lookups the app's own tools made (`ToolLog.ets`) and which of Jev, Exa and DeepSeek answered
-  (`ServiceHealth.ets`). Nothing is kept for the next session.
+- The detailed Metrics cards show the latest request: stage timings (`RunStages.ets`), model tokens, speed and cost,
+  tool lookups (`ToolLog.ets`) and which of Jev, Exa and DeepSeek answered (`ServiceHealth.ets`). The session history
+  is separate from the run log on disk.
 
 ## Results
 

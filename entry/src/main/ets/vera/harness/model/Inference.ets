@@ -75,6 +75,8 @@ export class InferenceOptions {
   observer: InferenceObserver | null = null
   /** Optional Metrics/trace display text; never used for execution or routing. */
   label: string = ''
+  /** Edits and repairs may use the same prompt label as an initial request. */
+  repair: boolean = false
   /** Stable trace/log source for this request (gen/chat/sketch/template); empty skips turn logging. */
   traceSource: string = ''
   constructor(maxOutputTokens: number, thinking: boolean) {
@@ -108,6 +110,7 @@ export class InferenceOptions {
     out.retryLimit = this.retryLimit
     out.observer = this.observer
     out.label = this.label
+    out.repair = this.repair
     out.traceSource = this.traceSource
     return out
   }
@@ -172,6 +175,9 @@ export type ModelOutcome = 'ok' | 'failed' | 'cancelled' | 'rejected'
 export class ModelInvocation {
   /** What the call was for, from InferenceOptions.label. */
   purpose: string = ''
+  repair: boolean = false
+  /** The gateway assigns a position only once a model call starts. */
+  dispatch: number = 0
   location: ExecutionLocation = 'cloud'
   model: string = ''
   usage: TokenUsage = new TokenUsage()
@@ -186,6 +192,8 @@ export class ModelInvocation {
   /** Copy all fields from another invocation, including wire-restored plain data. */
   copyFrom(other: ModelInvocation): void {
     this.purpose = other.purpose
+    this.repair = other.repair === true
+    this.dispatch = other.dispatch ?? 0
     this.location = other.location
     this.model = other.model
     this.usage.inputTokens = other.usage.inputTokens

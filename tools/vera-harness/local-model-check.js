@@ -107,6 +107,7 @@ function sideCall(invocation) {
   return out
 }
 function remember(result, label) {
+  if (result.attempts === 0) return
   let invocation = result.suffix.invocation
   if (label.length > 0) invocation.purpose = label
   sideEvents.push(invocation)
@@ -461,7 +462,9 @@ const run = async () => {
   // The plan is the cloud's even while the phone answers the rest: never trained on, it looped and did not parse there.
   {
     const sent = []
+    let clients = 0
     globalThis.__veraHttp = () => {
+      clients++
       const listeners = {}
       return {
         on(event, cb) { listeners[event] = cb },
@@ -480,6 +483,9 @@ const run = async () => {
     deepseek.clearSideCalls()
     settings.apiKey = ''
     assert.equal(await deepseek.extractSketch('PLAN SYSTEM', 'Tip calculator', () => {}), null, 'no cloud key: no plan')
+    assert.equal(clients, 0, 'no cloud key: no HTTP client')
+    assert.equal(native.prompts.length, before, 'no cloud key: the plan does not go to the local model either')
+    assert.deepEqual(deepseek.getSideCalls(), [], 'no cloud key: no dispatched side call')
     settings.apiKey = 'sk-test'
     const plan = await deepseek.extractSketch('PLAN SYSTEM', 'Tip calculator', () => {})
     assert.equal(plan, '{"title": "Tips"}')
@@ -494,9 +500,17 @@ const run = async () => {
     await deepseek.extractTemplateAnswer('SYS', 'USER', 100, 'Holes')
     assert.equal(native.prompts.length, before + 1)
     assert.equal(sent.length, 1)
-    // Each call is put down to whoever answered it, so the run is priced and named per call, not by the switch (PR #70 review).
+    native.replies.push({text: '', finish: 'error', error: 'local request refused'})
+    assert.equal(await deepseek.extractTemplateContent('SYS', 'USER', 100, 'Failed holes'), null)
+    assert.equal(native.prompts.length, before + 2, 'the failed request reached the local stub')
+    assert.equal(sent.length, 1, 'a local failure does not retry in the cloud')
+    // Record the model each call went to, even if it did not answer.
     const calls = deepseek.getSideCalls().map(c => [c.purpose, c.model, c.onPhone, c.ok])
-    assert.deepEqual(calls, [['Plan of needs', 'deepseek-flash', false, false], ['Plan of needs', 'deepseek-flash', false, true], ['Holes', 'vera-v4-e2-qwen3.5-2b-base', true, true]])
+    assert.deepEqual(calls, [
+      ['Plan of needs', 'deepseek-flash', false, true],
+      ['Holes', 'vera-v4-e2-qwen3.5-2b-base', true, true],
+      ['Failed holes', 'vera-v4-e2-qwen3.5-2b-base', true, false]
+    ])
     settings.apiKey = ''
     delete globalThis.__veraHttp
   }

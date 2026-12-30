@@ -1,5 +1,6 @@
 import { fileIo as fs } from '@kit.CoreFileKit'
 import { SelectorCall } from './SelectorMetrics'
+import { RunBreakdown } from './RunBreakdown'
 
 /**
  * An append-only record of one completed generation run, kept so that
@@ -13,6 +14,10 @@ import { SelectorCall } from './SelectorMetrics'
  * hilog and swallowed, because metrics must never break a generation.
  */
 export class RunLogRecord {
+  /** v2 separates executable writer requests from planning and other auxiliary calls.
+   * Older log lines have no breakdown and counted all non-selector calls as writerCalls. */
+  metricsVersion: number = 2
+  breakdown: RunBreakdown = new RunBreakdown()
   /** Epoch milliseconds at the end of the run. */
   ts: number = 0
   /** The request text that produced the run (empty for some refinements). */
@@ -26,7 +31,7 @@ export class RunLogRecord {
   /** compose | generate | not-built: compose = a template screen the model did not rewrite;
    *  generate = the model wrote or rewrote the program; not-built = nothing compiled. */
   path: string = ''
-  /** True if the run ended with a compiled program on screen. */
+  /** True if this request produced an accepted program, not merely a previous preview. */
   compiled: boolean = false
   /** The status line the run ended on, verbatim ('Ready in 12.3 s', 'Not built ...', ...). */
   verdict: string = ''

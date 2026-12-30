@@ -138,7 +138,14 @@ const near = (actual, expected) => assert(Math.abs(actual-expected)<1e-12,`${act
   assert.deepEqual(settled.map(c=>[c.finished,c.cancelled]),[[true,false],[true,true]])
   assert.deepEqual(M.selectorCalls(new OperationController()),[])
   const page=fs.readFileSync(path.join(sourceRoot,'pages/GeneratePage.ets'),'utf8')
-  assert(!page.includes('let askJevForRun'),'no double counting wrappers')
+  // The trace counts agent requests. A request can cause several HTTP calls. Keep the two
+  // counters separate, with exactly one delegation and no model accounting in the wrapper.
+  assert.match(page,/let askJevForRun = host\.askJev\s+let jevCalls = 0/)
+  const wrapper=page.match(/host\.askJev = async [^{]+\{([^}]*)\}/)
+  assert.deepEqual(wrapper?.[1].trim().split(/\n\s*/),['jevCalls++','return askJevForRun(body)'])
+  assert.match(page,/this\.traceAgent\(outcome\.agent!, jevCalls\)/)
+  assert.match(page,/fields\['agentJevCalls'\] = jevCalls/)
+  assert.equal(page.match(/\bjevCalls\b/g)?.length,5,'counter only declared, incremented, passed, received and traced')
   assert.match(page,/fields\['initialJevMs'\] = composed.jevMs/)
   assert.match(page,/rec.selectorHttpRequests = selectors.requests/)
   assert.match(page,/this.selectorMetrics.length > 0\) \{ this.selectorPanel\(\)/)

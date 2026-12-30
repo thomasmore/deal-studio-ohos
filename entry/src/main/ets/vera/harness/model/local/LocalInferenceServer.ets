@@ -48,7 +48,6 @@ export class LocalInferenceServer implements InferenceServer {
     let onShown = (piece: string): void => {
       if (observer !== null && !isCancelled(cancellation)) { observer.onText(piece) }
     }
-    if (this.onAttempt !== null) { this.onAttempt() }
     try {
       let suffix = await this.run(payload, onShown, options, cancellation)
       throwIfCancelled(cancellation)
@@ -66,7 +65,7 @@ export class LocalInferenceServer implements InferenceServer {
     let deadlineMs = options.deadlineMs
     let noDeadline = deadlineMs <= 0
     if (noDeadline && cancellation === undefined) {
-      return this.runtime.chat(payload, onShown)
+      return this.runtime.chat(payload, onShown, undefined, this.onAttempt)
     }
     let controller = new OperationController()
     // Keep the caller's predicate checks as well as the cancel signal used to stop native work.
@@ -78,7 +77,7 @@ export class LocalInferenceServer implements InferenceServer {
       // Race only the caller's wait. The runtime keeps its queue tied to the native job until it settles.
       let answer = this.runtime.chat(payload, (piece: string): void => {
         if (!nativeCancellation.isCancelled()) { onShown(piece) }
-      }, nativeCancellation)
+      }, nativeCancellation, this.onAttempt)
       let interrupted = new Promise<InferenceSuffix>((_resolve, reject): void => {
         if (cancellation !== undefined) {
           unsubscribe = cancellation.onCancel((): void => {

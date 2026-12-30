@@ -52,7 +52,7 @@ const Generate = load('GeneratePage', ['doRefine', 'refineWithModel', 'commitSav
   'hasResult', 'stopGeneration', 'aboutToDisappear'], {
   WIDGET_ASK: 'Widget: ', MAX_RETRIES: 3, TAB_PREVIEW: 'preview',
   templateSelectEnabled: () => false, surfaceRouteEnabled: () => false, refineEditEnabled: () => false, drawsSurface: () => false,
-  settings: {useLocalSelector: () => false}, SourceDelta: Data, READY_NOTE_MS: 3000, trace() {}, setTimeout: () => 1, clearTimeout() {}
+  generationOutcome: () => ({route:'Written',reason:''}), settings: {useLocalSelector: () => false}, SourceDelta: Data, READY_NOTE_MS: 3000, trace() {}, setTimeout: () => 1, clearTimeout() {}
 })
 
 function generate() {

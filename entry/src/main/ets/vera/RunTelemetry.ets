@@ -10,9 +10,9 @@ export class RunTelemetry {
   current: VersionMetrics = new VersionMetrics()
   /** Writer invocations (including failed attempted calls) in this run. */
   writerCalls: number = 0
-  /** Side invocations in this run, in completion order. */
+  /** Side invocations in this run, in dispatch order. */
   sideInvocations: ModelInvocation[] = []
-  private writerInvocations: ModelInvocation[] = []
+  writerInvocations: ModelInvocation[] = []
   private allInvocations: ModelInvocation[] = []
   private runModel: string = ''
   private local: boolean = false
@@ -97,14 +97,17 @@ export class RunTelemetry {
   }
 
   private record(invocation: ModelInvocation, writer: boolean): void {
-    // Rejected pre-flight requests and cancellations are not model spend.
-    if (invocation.outcome === 'rejected' || invocation.outcome === 'cancelled') { return }
+    // A stopped stream can already have returned usage. A preflight refusal cannot.
+    if (invocation.outcome === 'rejected' || (invocation.outcome === 'cancelled' && !invocation.dispatch)) { return }
     let copy = invocation.clone()
     if (writer) {
       this.writerCalls++
       this.writerInvocations.push(copy)
     } else {
       this.sideInvocations.push(copy)
+      if (copy.dispatch > 0) {
+        this.sideInvocations.sort((a: ModelInvocation, b: ModelInvocation): number => a.dispatch - b.dispatch)
+      }
     }
     this.allInvocations.push(copy)
     let usage = invocation.usage

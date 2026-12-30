@@ -14,8 +14,12 @@ export class ModelRates {
 
   /** Cost in USD, or -1 when any token count is unknown. */
   cost(usage: TokenUsage): number {
-    if (usage.inputTokens < 0 || usage.cachedTokens < 0 || usage.outputTokens < 0) { return -1 }
-    let fresh = Math.max(0, usage.inputTokens - usage.cachedTokens)
+    for (let value of [usage.inputTokens, usage.cachedTokens, usage.outputTokens,
+      this.cachePerMillion, this.freshPerMillion, this.outputPerMillion]) {
+      if (!Number.isFinite(value) || value < 0) { return -1 }
+    }
+    if (usage.cachedTokens > usage.inputTokens) { return -1 }
+    let fresh = usage.inputTokens - usage.cachedTokens
     return (usage.cachedTokens * this.cachePerMillion + fresh * this.freshPerMillion +
       usage.outputTokens * this.outputPerMillion) / 1000000
   }
@@ -59,9 +63,11 @@ export class ModelCostEstimate {
 export class ModelPricing {
   /** Tariff snapshot taken when the run starts, so one run's calls are priced on one schedule. */
   private readonly rates: ModelRates | null
+  private readonly model: string
 
   constructor(baseUrl: string, cloudModel: string, clock: () => number = (): number => Date.now(),
       lookup: CloudRatesLookup = configuredCloudRates) {
+    this.model = cloudModel
     this.rates = lookup(baseUrl, cloudModel, clock())
   }
 
@@ -86,6 +92,8 @@ export class ModelPricing {
       out.priced = true
       return out
     }
+    if (invocation.model !== this.model ||
+      (invocation.usage.inputTokens === 0 && invocation.usage.outputTokens === 0)) { return out }
     let rates = this.rates
     let usd = rates === null ? -1 : rates.cost(invocation.usage)
     if (usd < 0) {

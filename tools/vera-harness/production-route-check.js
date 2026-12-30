@@ -39,10 +39,32 @@ async function exercise(scenario, paired) {
     if (scenario === 'cancel') throw Object.assign(new Error('cancelled'), {name: 'OperationCancelledError'})
     if (agent.widget) return 'unusable'
     const sketch = JSON.parse(fixture('sketch.json'))
+    // The checklist owns its count and progress. The old recording also asked for two separate
+    // zero-valued figures and used retired within.value votes to eliminate them.
+    sketch.values = []
     sketch.other = scenario === 'done' ? [] : ['Calculate the weight of the packed items']
     return asPlan(JSON.stringify(sketch))
   }
-  host.askJev = async body => { trace.push(['jev', body]); return fixture('jev-answer.json') }
+  host.askJev = async body => {
+    trace.push(['jev', body])
+    const {questions} = JSON.parse(body)
+    if (questions['does.0']) {
+      assert.match(questions['does.0'].instructions, /checklist/)
+      const answers = {'does.0': {probabilities: {yes: 1, no: 0}}}
+      if (scenario !== 'done') {
+        assert.match(questions['does.1'].instructions, /weight/)
+        answers['does.1'] = {probabilities: {yes: 0, no: 1}}
+      }
+      return JSON.stringify({answers})
+    }
+    const recorded = JSON.parse(fixture('jev-answer.json')).answers
+    assert.ok(questions['functional.need.0']?.criteria.checklist)
+    assert.ok(questions['functional.data.0']?.criteria.written)
+    return JSON.stringify({answers: {
+      theme: recorded.theme, real_data: recorded.real_data,
+      'functional.need.0': recorded['ready.0'], 'functional.data.0': recorded['whose.0']
+    }})
+  }
   let result
   if (paired && route.prepareScreen && ['hole', 'blocks', 'widget', 'done'].includes(scenario)) {
     const prepared = await route.prepareScreen(request, host)
