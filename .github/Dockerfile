@@ -2,10 +2,10 @@ FROM node:22-bookworm-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
-ARG SDK_VERSION=7.1.0.31
-ARG SDK_BUILD=20261228_180249
-ARG SDK_PLATFORM_VERSION=26.1.0
-ARG SDK_SHA256=ff4eb1aab9257e9cfb81beb5bfb12c0a4aa713c42f8c69e4cd5ce5d9aa6630f8
+ARG SDK_VERSION=7.0.0.39
+ARG SDK_BUILD=20261230_003557
+ARG SDK_PLATFORM_VERSION=26.0.0
+ARG SDK_SHA256=d5f34182fef45a359834f964bb0758e48f22e17ae999b799d823389cdbe1b140
 ARG LLAMA_PIN=6184e92c57dcd34de8a3e381d7641a5e75250d5f
 ARG JOLT_PIN=e77f175595e64cb44218cc9d9d56fc365ad0e36a
 
@@ -27,11 +27,12 @@ RUN apt-get update \
         unzip \
     && rm -rf /var/lib/apt/lists/*
 
-# Full OpenHarmony daily SDK. API 26+ hvigor expects components under the
-# platformVersion directory (26.1.0), matching oh-uni-package.json.
+# Full OpenHarmony 7.0 Release SDK from the OpenHarmony-7.0-Release branch
+# (Master_Version). API 26+ hvigor expects components under the platformVersion
+# directory (26.0.0), matching oh-uni-package.json.
 RUN set -eux; \
     sdk_dir="/opt/ohos-sdk/${SDK_PLATFORM_VERSION}"; \
-    sdk_url="https://cidownload.openharmony.cn/version/Daily_Version/OpenHarmony_${SDK_VERSION}/${SDK_BUILD}/version-Daily_Version-OpenHarmony_${SDK_VERSION}-${SDK_BUILD}-ohos-sdk-full.tar.gz"; \
+    sdk_url="https://cidownload.openharmony.cn/version/Master_Version/OpenHarmony_${SDK_VERSION}/${SDK_BUILD}/version-Master_Version-OpenHarmony_${SDK_VERSION}-${SDK_BUILD}-ohos-sdk-full_7.0-Release.tar.gz"; \
     curl --retry 8 --retry-all-errors --retry-delay 3 -fL "$sdk_url" -o /tmp/sdk.tar.gz; \
     echo "${SDK_SHA256}  /tmp/sdk.tar.gz" | sha256sum -c -; \
     mkdir -p /tmp/sdk "$sdk_dir"; \

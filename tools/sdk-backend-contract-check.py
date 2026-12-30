@@ -14,7 +14,7 @@ PermissionDefinitions.json are available. It does not build or install a HAP:
 
 Usage:
     python3 tools/sdk-backend-contract-check.py \\
-        --sdk-dir /opt/ohos-sdk/26.1.0/ets/api
+        --sdk-dir /opt/ohos-sdk/26.0.0/ets/api
 """
 import argparse
 import json

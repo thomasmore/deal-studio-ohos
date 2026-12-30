@@ -224,7 +224,6 @@ export class PreparedBlockRequest {
 }
 
 export class PreparedAgent {
-  schema: string = 'vera-prepared-agent-v1'
   request: AgentRequest = new AgentRequest()
   result: AgentResult = new AgentResult()
   phase: string = 'start'
