@@ -877,7 +877,7 @@ now=end
       }
        function generateFieldHost(controller,structural=false) {
         const source=fs.readFileSync(path.join(sourceRoot,'pages/GeneratePage.ets'),'utf8')
-        const methods=['doRefine','setFullscreen','previewSnapshot','startNew','restoreBase'].map(name=>declaration(source,'  private '+(['doRefine','setFullscreen'].includes(name)?'async ':'')+name+'(').replace('  private ','')).join('\n')
+        const methods=['doRefine','setFullscreen','updateLiveState','previewSnapshot','startNew','restoreBase'].map(name=>declaration(source,'  private '+(['doRefine','setFullscreen'].includes(name)?'async ':'')+name+'(').replace('  private ','')).join('\n')
         const code=ts.transpileModule('class Probe { '+methods+' }',{compilerOptions:{target:ts.ScriptTarget.ES2020},reportDiagnostics:true})
         assert.equal((code.diagnostics||[]).filter(d=>d.category===ts.DiagnosticCategory.Error).length,0,'Generate field host syntax')
         const events=[], mocks={WIDGET_ASK:'widget: ',TAB_PREVIEW:'preview',templateSelectEnabled:()=>true,settings:{hasSelectorKey:()=>true,useLocalSelector:()=>false,useJevProxy:()=>false},VeraPreviewController:controller.constructor,VersionMetrics:loadVera('VersionMetrics').VersionMetrics}

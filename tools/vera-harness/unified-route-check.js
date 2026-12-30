@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict')
 const {loadVera} = require('./codeask-test-loader')
 const {UI} = require('./record-ui')
-const {AgentHost} = loadVera('agent/AgentHost')
+const {AgentHost,defaultBlockFill} = loadVera('agent/AgentHost')
 const {AgentRequest,runAgent} = loadVera('agent/VeraAgent')
 const {compositionToJson,compositionFromJson,rebuilds} = loadVera('VeraComposition')
 const entries = {type:'entries',label:'Workouts',fields:[{id:'date',label:'Date',kind:'date'},
@@ -41,6 +41,69 @@ async function probe(check, extra, capability = 'edit') {
   assert.ok(!calls.flat().some(k=>/^(list\.part|clock\.part|ready\.|need\.|asked\.field\.|section\d+\.)/.test(k)))
   return {result,writes}
 }
+async function probeCalendar(verdict) {
+  const host = new AgentHost(), lookups = [], writes = []
+  const what = 'Add a calendar event at noon', when = 'Button', need = `${what} (${when})`
+  const target = 'CalendarKit.Calendar.addEvent'
+  const lookup = `find_sdk_function:\nsdk.call("${target}", "{}")`
+  let verified = 0
+  host.askPlan = async () => JSON.stringify({title:'Noon event', needs:[
+    {type:'action',id:'send',what,when,on:'button',asked:true,from:what}
+  ]})
+  host.askJev = async body => {
+    const {questions, state} = JSON.parse(body)
+    if (questions['does.0']) {
+      verified++
+      assert.deepEqual(Object.keys(questions), ['does.0'])
+      assert.ok(questions['does.0'].instructions.includes(need))
+      assert.ok(state.includes(target), 'verify the assembled calendar layout')
+      return JSON.stringify({answers:verdict === 'missing' ? {} : {'does.0':choice(verdict)}})
+    }
+    const votes = {'effect.send':'calendar_add', 'functional.action.send':'calendar_event',
+      'functional.calendar_event.__EVENT_HOUR_IDX__':'12'}
+    for (const [k,v] of Object.entries(votes)) assert.ok(questions[k]?.criteria[v], k + '=' + v)
+    return JSON.stringify({answers:Object.fromEntries(Object.entries(votes).map(([k,v])=>[k,choice(v)]))})
+  }
+  host.fillBlocks = async request => {
+    const fill = await defaultBlockFill(request)
+    assert.deepEqual(request.kinds, ['calendar_event'])
+    for (const [key, value] of request.slotValues[0]) fill.values[0].set(key, value)
+    return fill
+  }
+  host.lookup = async (text, again) => {
+    lookups.push([text, again])
+    return again ? lookup : ''
+  }
+  host.language = 'VERA-L'
+  host.askCode = async (_system,user) => {
+    writes.push(user)
+    return '<cannot>The test writer did not supply this action.</cannot>'
+  }
+  const result = await runAgent(Object.assign(new AgentRequest(), {prompt:what}), host)
+  assert.equal(verified, 1)
+  assert.equal(result.errors, '', result.note)
+  assert.ok(result.vbc2, result.note)
+  assert.equal(result.screen.open().length, 0)
+  const slots = result.screen.slots
+  assert.equal(new Set(slots.map(s => s.id)).size, slots.length)
+  const restored = slots.filter(s => s.id.startsWith('claimed.'))
+  if (verdict === 'yes') {
+    assert.deepEqual(lookups, [])
+    assert.deepEqual(writes, [])
+    assert.deepEqual(restored, [])
+  } else {
+    assert.deepEqual(lookups, [[need, true]], `${verdict}: the explicit action needs the second lookup`)
+    assert.equal(writes.length, 1)
+    assert.ok(writes[0].includes(lookup), 'the writer receives the phone functions found by the lookup')
+    assert.equal(restored.length, 1)
+    assert.equal(restored[0].need, need)
+    assert.equal(restored[0].phone, true)
+    assert.equal(restored[0].fill, 'reported')
+    const comp = result.composed.composition
+    assert.ok(comp.phoneNeeds.includes(need))
+    assert.equal(comp.customEffects.get(need), 'calendar_add')
+  }
+}
 function persisted(result) {
   assert.ok(result.record, result.note)
   const snapshot=compositionToJson(result.record)
@@ -76,6 +139,7 @@ async function main(){
     assert.equal(slot.fill, 'reported')
     assert.ok(new UI(fallback.result.source).texts().includes('The test writer did not supply this feature.'))
   }
-  console.log('unified-route-check: one selection batch, schema and persistence, verified claims and writer fallback')
+  for (const verdict of ['no', 'missing', 'yes']) await probeCalendar(verdict)
+  console.log('unified-route-check: one selection batch, schema and persistence, verified claims and phone-action fallback')
 }
 main().catch(e=>{console.error(e);process.exitCode=1})

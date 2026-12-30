@@ -126,7 +126,7 @@ function recordFeatures(comp: Composition, list: SketchList, out: Features): voi
     let formula = leftLabel && rightLabel ? leftLabel + rowOperator(layout.operation) + rightLabel : ''
     let label = cleanLabel(layout.rowLabel)
     let detail = label && formula ? label + ' (' + formula + ')' : label || formula
-    let signature = [layout.operation, left.id, right.id, layout.decimals.toString(), layout.suffix ? comp.inputs[0].id : '']
+    let signature = [layout.operation, left.id, right.id, layout.decimals.toString(), layout.suffixInput]
     out.add('calculation', withLabel('Row calculation', detail), signature)
     if (layout.total) { out.add('total', 'Sum of row results', signature) }
   }

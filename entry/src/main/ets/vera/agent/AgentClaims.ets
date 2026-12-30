@@ -2,10 +2,19 @@
 import { OperationCancellation, throwIfCancelled } from '../OperationCancellation'
 import { CustomRequest, DOES_ABOVE, verifyRequest } from './AgentCustom'
 import { ScreenPlan } from '../ScreenPlan'
+import { Composition } from '../VeraCompose'
 
 /** Puts the needs back in the plan as slots to write; the section hole that follows writes them, or reports them. */
-export function putBack(plan: ScreenPlan, needs: string[]): void {
-  for (let i = 0; i < needs.length; i++) { plan.addToWrite('claimed.' + i.toString(), needs[i]) }
+export function putBack(plan: ScreenPlan, needs: string[], comp: Composition): void {
+  for (let i = 0; i < needs.length; i++) {
+    const need = needs[i]
+    const effect = comp.claimedPhoneEffects.get(need)
+    if (effect !== undefined) {
+      if (comp.phoneNeeds.indexOf(need) < 0) { comp.phoneNeeds.push(need) }
+      if (effect.length > 0) { comp.customEffects.set(need, effect) }
+    }
+    plan.addToWrite('claimed.' + i.toString(), need, effect !== undefined)
+  }
 }
 
 /**

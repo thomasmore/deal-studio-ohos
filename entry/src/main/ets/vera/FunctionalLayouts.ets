@@ -185,6 +185,7 @@ function add(comp: Composition, kind: string, need: string, values: Map<string, 
 
 function claim(comp: Composition, need: string): void {
   comp.claimed.push(need)
+  if (comp.phoneNeeds.indexOf(need) >= 0) { comp.claimedPhoneEffects.set(need, comp.customEffects.get(need) ?? '') }
   comp.custom = comp.custom.filter((item: string): boolean => item !== need)
   comp.phoneNeeds = comp.phoneNeeds.filter((item: string): boolean => item !== need)
   comp.unboundNeeds = comp.unboundNeeds.filter((item: string): boolean => item !== need)

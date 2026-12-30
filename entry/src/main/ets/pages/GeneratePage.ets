@@ -75,7 +75,7 @@ import { Stage, addStage, appMs, yourMs, byWho, WHO_MODEL, WHO_JEV, WHO_SEARCH, 
 import { SelectorCall, selectorCalls, selectorTotals, selectorStages, selectorLabel } from '../vera/SelectorMetrics'
 import { compositionFromJson, compositionToJson, rebuilds, Composition, EditResult } from '../vera/VeraComposition'
 import { editLayout } from '../vera/LayoutEdit'
-import { validateLayoutCarry } from '../vera/LayoutState'
+import { initialLayoutSnapshot, validateLayoutCarry } from '../vera/LayoutState'
 import { askSelector } from '../vera/harness/model/DecisionModel'
 
 const MAX_RETRIES: number = 3
@@ -347,8 +347,10 @@ export struct GeneratePage {
   @State historyOpen: boolean = false
   /** How to set up what is missing (a key); shown where the preview would be, not in the status line. */
   @State setupHint: string = ''
-  /** The bytecode last saved as a version: Save is off while the program on screen is the one already saved. */
+  /** Save compares both the program and the layout data with the last saved version. */
   @State savedVbc2: string = ''
+  private savedLayoutSnapshot: string = ''
+  @State layoutStateDirty: boolean = false
   @State saving: boolean = false
   /** The window that asks for a new app's name, open from the first Save; the name is what it offers or what was typed. */
   @State naming: boolean = false
@@ -688,7 +690,7 @@ export struct GeneratePage {
     if (!this.makeWidget && !this.recordBench && (this.layoutStateActive ||
         (this.compositionJson.length > 0 && compositionFromJson(this.compositionJson)?.layoutRecipe))) {
       this.layoutStateActive = true
-      this.liveState = this.carriedState
+      this.updateLiveState(this.carriedState)
       this.previewController = new VeraPreviewController()
       this.layoutPreviewId++
     }
@@ -713,9 +715,15 @@ export struct GeneratePage {
     this.scrollDown()
   }
 
+  private updateLiveState(encoded: string): void {
+    this.liveState = encoded
+    this.layoutStateDirty = this.layoutStateActive && encoded.length > 0 && encoded !== this.savedLayoutSnapshot
+  }
+
   private previewSnapshot(controller: VeraPreviewController): (encoded: string) => void {
     return (encoded: string): void => {
-      if (!this.disposed && this.previewController === controller) { this.liveState = encoded }
+      if (this.disposed || this.previewController !== controller) { return }
+      this.updateLiveState(encoded)
     }
   }
 
@@ -724,6 +732,8 @@ export struct GeneratePage {
     this.snapshotting = false
     this.previewController = new VeraPreviewController()
     this.savedVbc2 = ''
+    this.savedLayoutSnapshot = ''
+    this.layoutStateDirty = false
     this.layoutStateActive = false
     this.historyOpen = false
     this.liveState = ''
@@ -803,7 +813,12 @@ export struct GeneratePage {
       const saved = await this.loadVersionState(project, version, !widget || this.protectsLayoutState(version))
       if (!current()) { return }
       this.carriedState = saved
-      if (widget) { this.widgetSeed = saved } else { this.liveState = saved }
+      if (widget) {
+        this.widgetSeed = saved
+      } else {
+        this.savedLayoutSnapshot = saved.length > 0 ? saved : initialLayoutSnapshot(version.vbc2)
+        this.updateLiveState(saved)
+      }
     } catch (e) {
       if (current()) { this.baseError = 'Could not load app state: ' + (e as Error).message }
     } finally {
@@ -1882,6 +1897,7 @@ export struct GeneratePage {
         if (!current()) { return }
         if (this.layoutStateActive && !snapshot) { throw new Error('No current snapshot') }
         this.carriedState = snapshot.length > 0 ? snapshot : this.liveState
+        if (this.layoutStateActive) { this.updateLiveState(this.carriedState) }
       } catch (e) {
         if (current()) { this.status = 'Could not capture app state: ' + (e as Error).message }
         return
@@ -1966,7 +1982,6 @@ export struct GeneratePage {
     this.lastRequest = ask
     this.previousSource = this.compiledSource
     this.carriedState = result.migratedState
-    this.liveState = result.migratedState
     this.generatedSource = result.source
     this.compiledSource = result.source
     this.compiledVbc2 = result.vbc2
@@ -2618,7 +2633,7 @@ export struct GeneratePage {
         if (checked === null || checked.length === 0) { throw new Error('The current data does not fit this version.') }
         preserved = checked
         this.carriedState = preserved
-        this.liveState = preserved
+        this.updateLiveState(preserved)
       }
       const number = this.nextVersionNumber
       const protectState = layout || (this.makeWidget && base !== null && this.protectsLayoutState(base))
@@ -2632,6 +2647,10 @@ export struct GeneratePage {
       this.baseVersionNumber = number
       this.nextVersionNumber = this.versionCount() + 1
       this.savedVbc2 = program
+      if (layout) {
+        this.savedLayoutSnapshot = preserved
+        this.layoutStateDirty = this.liveState !== preserved
+      }
       this.status = 'Saved as version ' + this.baseVersionNumber.toString()
       if (widgetLost) {
         this.status += cards === null ? '. Existing home-screen cards may show "Open app"' :
@@ -2675,7 +2694,7 @@ export struct GeneratePage {
   }
 
   private isSaved(): boolean {
-    return this.hasResult() && this.compiledVbc2 === this.savedVbc2
+    return this.hasResult() && this.compiledVbc2 === this.savedVbc2 && !this.layoutStateDirty
   }
 
   /** The saved version's origin: the kinds of the composed screen it began as, "+model" when the model finished or rewrote it. */
@@ -3499,7 +3518,7 @@ export struct GeneratePage {
       this.cornerHidden = false
       this.carriedState = snapshot.length > 0 ? snapshot : this.liveState
       if (this.layoutStateActive) {
-        this.liveState = this.carriedState
+        this.updateLiveState(this.carriedState)
         this.previewController = new VeraPreviewController()
         this.layoutPreviewId++
       }

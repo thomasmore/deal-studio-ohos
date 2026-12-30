@@ -3,7 +3,7 @@ import { Composition, ListField, SketchList } from './VeraCompose'
 import { RecordLayout } from './RecordLayout'
 import { SUMMARY_ROWS } from './RecordSummary'
 import { STATE_MAX_BYTES } from './ProjectStore'
-import { statePayloadBytes, validateEncodedState } from '../runtime/StateFileFormat'
+import { canonicalPayload, statePayloadBytes, validateEncodedState } from '../runtime/StateFileFormat'
 import { carryState } from './VeraStateCarry'
 import { decodeVeraUi, UiHostEnvironment } from './VeraUi'
 import { RuntimeValue, VeraNumberValue, VirtualMachine, deserializeVbc2, decodeRuntimeValue, encodeRuntimeValue,
@@ -42,14 +42,14 @@ function stringAt(row: Map<string, Object>, key: string): string { return tagged
 
 function rowsAt(state: Map<string, Object>, key: string): Object[] { return taggedAt(state, key, 'a')[1] as Object[] }
 
-function checkField(row: Map<string, Object>, f: ListField, prefix: string): void {
+function checkField(row: Map<string, Object>, f: ListField, prefix: string, editable: boolean = false): void {
   let key = prefix + f.id
   if (f.kind === 'text' || (f.kind === 'number' && prefix !== '')) { stringAt(row, key); return }
   if (f.kind === 'toggle') { taggedAt(row, key, 'b'); return }
   let n = numberAt(row, key)
   if (f.kind === 'time') { requireValid(Number.isInteger(n) && n >= 0 && n < 1440) }
   else if (f.kind === 'date') { requireValid(Number.isInteger(n) && Math.abs(n) <= 100000000) }
-  else { requireValid(f.kind === 'number' && Math.abs(n) <= Number.MAX_SAFE_INTEGER) }
+  else { requireValid(f.kind === 'number' && (!editable || Math.abs(n) <= Number.MAX_SAFE_INTEGER)) }
 }
 
 // std/strings.toNumber accepts plain decimal text only. Expand the small exponents
@@ -77,14 +77,15 @@ function upgradeRow(record: Object[], oldList: SketchList, list: SketchList, was
   if (row.has('status') && !oldList.fields.some((f: ListField): boolean => f.id === 'status')) {
     stringAt(row, 'status')
   }
+  const editable = fresh.has('editingRow')
   for (let f of list.fields) {
     let added = !oldList.fields.some((old: ListField): boolean => old.id === f.id)
     if (added) {
       requireValid(!row.has(f.id))
       row.set(f.id, f.kind === 'number' ? ['n', 0] as Object : fresh.get('draft_' + f.id)!)
     }
-    checkField(row, f, '')
-    if (f.kind !== 'number' || !fresh.has('editingRow')) { continue }
+    checkField(row, f, '', editable)
+    if (f.kind !== 'number' || !editable) { continue }
     let key = 'typed_' + f.id
     let n = numberAt(row, f.id)
     if (!wasEditable || added) {
@@ -232,6 +233,19 @@ function pure(vm: VirtualMachine, entry: string, args: RuntimeValue[]): RuntimeV
     turn.rollback()
     throw error as Error
   }
+}
+
+/** A layout with no saved state starts from init. Never use a later preview notification as the baseline. */
+export function initialLayoutSnapshot(vbc2: string): string {
+  try {
+    let host = new UiHostEnvironment()
+    let vm = new VirtualMachine(deserializeVbc2(vbc2), host, 5000000,
+      { now: (): number => Date.now(), deadlineMs: 1000 }, { journalMode: 'JOURNAL' })
+    let payload = canonicalPayload(encodeRuntimeValue(pure(vm, 'init', [])))
+    if (statePayloadBytes(payload).byteLength > STATE_MAX_BYTES || host.pendingEffects.length > 0) { return '' }
+    validateEncodedState(payload)
+    return payload
+  } catch (_error) { return '' }
 }
 
 export function migrateLayoutState(before: Composition, after: Composition, vbc2: string, snapshot: string): string | null {

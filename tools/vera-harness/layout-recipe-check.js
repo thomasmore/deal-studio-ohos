@@ -89,6 +89,18 @@ assert.equal(reloaded.bindings.get('totalValue').show, 'hero')
 assert.equal(reloaded.bindings.get('stockValue').expr, editable.bindings.get('stockValue').expr)
 roundTrip(reloaded)
 
+const currency = compose({...stock, inputs: [{id: 'currency', label: 'Currency', kind: 'text'}],
+  other: ['Set a currency for row results', 'Show an unrelated feature']})
+assert.deepEqual(currency.customReads, ['currency'], 'the input is initially kept for a written section')
+v.bindRecordLayout(currency, reply({'record.layout': 'computed', 'row.operation': 'multiply', 'row.suffix': 'use'}),
+  currency.custom, fields.map(f => f.id + ':' + f.kind), 'Currency')
+assert.equal(currency.recordLayout.suffixInput, 'currency')
+assert.deepEqual(v.inputsOnlyForCustom(currency), [], 'do not prune a currency input when writing fails')
+assert.match(source(currency), /state.currency/)
+const restoredCurrency = roundTrip(currency)
+assert.equal(restoredCurrency.recordLayout.suffixInput, 'currency')
+assert.ok(!saveLayoutRecipe(currency).includes('suffixInput'), 'saved recipes derive the ID without a format change')
+
 const mixed = compose({...stock, other: ['Show a personal reminder']})
 assert.deepEqual(mixed.custom, ['Show a personal reminder'])
 const custom = new FragmentSpec('custom', '', '', [], '', '', '',

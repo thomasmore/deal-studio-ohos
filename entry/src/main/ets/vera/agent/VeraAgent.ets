@@ -537,7 +537,7 @@ async function planRemaining(saved: PreparedAgent, host: AgentHost, started: num
     let verified = owner === undefined ? [] : await claimsDone(needs, request.prompt, assemblePlan(plan, true), host.askJev, cancellation)
     checkAgent(host)
     let missing = comp.claimed.filter((need: string): boolean => verified.indexOf(need) < 0)
-    if (missing.length > 0) { putBack(plan, missing) }
+    if (missing.length > 0) { putBack(plan, missing, comp) }
     if (owner !== undefined) {
       for (let slot of open) {
         if (verified.indexOf(slot.need) >= 0) { plan.fillWith(slot, owner.fill, owner.by, 'verified on the screen') }

@@ -46,8 +46,35 @@ async function optionalText() {
   u.reload()
   assert.deepEqual(u.state.fields.get('entries').elements.map(r=>r.fields.get('minutes').value),[28,33])
 }
+async function renameWithLargeNumber() {
+  const {Composition, parseSketch, screenPlan} = loadVera('VeraCompose')
+  const {compositionFromPlan} = loadVera('VeraComposition')
+  const {saveLayoutRecipe} = loadVera('LayoutRecipe')
+  const comp = new Composition(parseSketch(JSON.stringify({title: 'Training', list: {label: 'Minutes',
+    fields: [{id: 'minutes', kind: 'number', label: 'Minutes'}]}})))
+  const record = compositionFromPlan(screenPlan(comp), 'Log minutes', [], [])
+  record.layoutRecipe = saveLayoutRecipe(comp)
+  const source = composeFrom(record), ui = new UI(source)
+  const minutes = Number.MAX_SAFE_INTEGER + 1
+  ui.send(node(ui, 'set_draft_minutes'), String(minutes))
+  ui.tap(node(ui, 'addEntry'))
+  const saved = snapshot(ui)
+  const renamed = await editLayout('Rename the list heading to "Training log"', record, source, saved, async () => {
+    const reply = JSON.parse(answer('rename_list'))
+    reply.answers['layout.type'] = choice('none')
+    return JSON.stringify(reply)
+  })
+  assert.ok(renamed.applied, renamed.note)
+  const restored = new UI(renamed.source)
+  restored.start(renamed.migratedState)
+  assert.equal(restored.state.fields.get('entries').elements[0].fields.get('minutes').value, minutes)
+  const editable = await editLayout('Enable editing', record, source, saved, async () => answer('edit'))
+  assert.ok(editable.unsafe && !editable.applied, 'the editable target still enforces its numeric bound')
+}
+
 async function main() {
   await optionalText()
+  await renameWithLargeNumber()
   const host = new AgentHost(), request = new AgentRequest()
   request.prompt = 'Log workouts by activity, minutes and date.'
   const fields = [{id:'activity',label:'Activity',kind:'text'},{id:'minutes',label:'Minutes',kind:'number'},

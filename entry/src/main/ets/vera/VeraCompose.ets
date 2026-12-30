@@ -1979,6 +1979,8 @@ export class Composition {
    * decide whether it does, so the finished screen is read against these (agent/AgentClaims.ets).
    */
   claimed: string[] = []
+  /** Phone claims keep their effect selection (possibly empty) until the assembled section is verified. */
+  claimedPhoneEffects: Map<string, string> = new Map<string, string>()
   /** Sections that took the place of a part the plan called for (a countdown, a list), with the need they were chosen for. */
   replaced: Replaced[] = []
   constructor(sketch: Sketch) { this.sketch = sketch }
@@ -3994,7 +3996,7 @@ function listPart(comp: Composition, list: SketchList, fields: Field[]): Fragmen
   }
   let suffix = ''
   if (layout !== null && layout.operation.length > 0) {
-    if (layout.suffix) { suffix = ' + " " + state.' + comp.inputs[0].id }
+    if (layout.suffixInput.length > 0) { suffix = ' + " " + state.' + layout.suffixInput }
     if (trailingField !== null) { pieces.push(shown(trailingField)) }
     let label = layout.rowLabel
     if (label.length === 0 && layout.operation === 'divide') {
@@ -4283,7 +4285,7 @@ export function partsContract(comp: Composition): PartsContract {
  * could not be written they have nothing to do, and are left off.
  */
 export function inputsOnlyForCustom(comp: Composition): string[] {
-  let read: string[] = [comp.countdownFrom]
+  let read: string[] = [comp.countdownFrom, comp.recordLayout?.suffixInput ?? '', comp.recordLayout?.roster ?? '']
   comp.bindings.forEach((b: Binding) => {
     read.push(b.a)
     read.push(b.b)
@@ -4737,6 +4739,7 @@ export function bindRecordLayout(comp: Composition, reply: string, offered: stri
   // A text input may have been the query supplied by the layout itself. It is not a unit
   // unless the verified arithmetic actually uses it. Never rebind a selected suffix.
   if (suffix !== recordSuffix(comp.inputs) && (layout.suffix || layout.search.length === 0)) { return }
+  if (layout.suffix) { layout.suffixInput = comp.inputs[0].id }
   // All extra handlers use private state. Never overwrite an input with a coincidentally similar name.
   let reserved = (id: string): boolean => /^rec[A-Z]/.test(id) || id === 'recordOffset' || id.startsWith('prior_')
   if (comp.inputs.some((input: SketchInput): boolean => reserved(input.id)) ||

@@ -13,6 +13,8 @@ export class RecordLayout {
   reverse: boolean = false
   total: boolean = false
   suffix: boolean = false
+  /** Resolved input ID, derived from the sole text input when loading a saved recipe. */
+  suffixInput: string = ''
   // A selector vote is not proof. Only the assembled program can confirm a prose claim.
   covered: string[] = []
   claims: string[] = []

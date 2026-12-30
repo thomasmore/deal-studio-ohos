@@ -213,6 +213,7 @@ function records(raw: Data, list: SketchList | null, inputs: SketchInput[]): Rec
     (!out.suffix || (inputs.length === 1 && inputs[0].kind === 'text')) &&
     ((out.order !== 'high' && out.order !== 'low') || out.operation.length > 0) &&
     ((out.order !== 'earliest' && out.order !== 'latest') || times === 1))
+  if (out.suffix) { out.suffixInput = inputs[0].id }
   return out
 }
 
@@ -314,9 +315,11 @@ function omit(raw: Data, keys: string[]): Record<string, Data> {
 }
 
 function packed(comp: Composition): Record<string, Data> {
-  let data = omit(encodeDataValue(comp), ['answers', 'dropped', 'defaulted', 'unusedInputCount', 'claimed', 'unbound', 'widget', 'provisional'])
+  let data = omit(encodeDataValue(comp), ['answers', 'dropped', 'defaulted', 'unusedInputCount', 'claimed',
+    'claimedPhoneEffects', 'unbound', 'widget', 'provisional'])
   data['sketch'] = omit(data['sketch'], ['questions', 'liveCut'])
-  if (data['recordLayout'] !== null) { data['recordLayout'] = omit(data['recordLayout'], ['covered', 'claims']) }
+  // Keep the existing recipe format: the resolved suffix ID is derived after validation.
+  if (data['recordLayout'] !== null) { data['recordLayout'] = omit(data['recordLayout'], ['covered', 'claims', 'suffixInput']) }
   return data
 }
 

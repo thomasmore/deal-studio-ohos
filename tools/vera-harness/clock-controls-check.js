@@ -114,8 +114,24 @@ test('clock evidence follows actual tap arguments, enabled states and subsequent
   ])
 })
 
-test('a surface with a separate frame loop responds to real touches independently of Start', () => {
-  const scene = `<classes></classes>
+test('an effectful tap is not observed and does not affect the other taps', () => {
+  const effectful = working.replace('<functions>', `<functions>
+function c_external(state: AppState, value: number): AppState {
+  state.c_side = 1 - state.c_side;
+  sdk.call("fixture/phone/Ability/action", [], "c_answer", "foreground");
+  return state;
+}
+function c_answer(state: AppState, result: string): AppState { return state; }
+`).replace('  ui.Button("primary", "North"', `  ui.Button("primary", "External", "c_external", 0, true),
+  ui.Button("primary", "North"`)
+  const bytecode = compileVeraSource('import * as sdk from "std/sdk"\n' + source(effectful)).vbc2
+  assert.deepEqual(clockControlObservations(bytecode), [
+    'onStart: c_external(0) not observed, c_move(0) changed state, c_move(1) disabled',
+    'onStart -> c_move(0): c_external(0) not observed, c_move(0) disabled, c_move(1) changed state'
+  ])
+})
+
+const surfaceScene = `<classes></classes>
 <fields>
 c_armed: boolean = false
 c_moving: boolean = false
@@ -140,12 +156,48 @@ function c_draw(state: AppState): gfx.Shape[] {
 <view>
 sections.push(ui.Surface("default", 320, 120, "c_draw", "c_frame", "c_touch"));
 </view>`
-  const bytecode = compileVeraSource(source(scene)).vbc2
+
+test('a surface with a separate frame loop responds to real touches independently of Start', () => {
+  const bytecode = compileVeraSource(source(surfaceScene)).vbc2
   const stopped = 'c_frame(16) left state unchanged, c_touch(80,30) changed state, c_touch(240,90) left state unchanged'
   assert.deepEqual(clockControlObservations(bytecode), [
     'idle: ' + stopped,
     'onStart: ' + stopped,
     'onStart -> c_touch(80,30): c_frame(16) changed state, c_touch(80,30) left state unchanged, c_touch(240,90) changed state'
+  ])
+})
+
+test('a failed frame probe leaves taps on the last successfully rendered state', () => {
+  const failingFrame = surfaceScene.replace('  if (!state.c_moving) { return state; }', '  state.c_moving = true;')
+  const scenes = [
+    failingFrame.replace('state.c_distance + elapsedMs', '1 / (elapsedMs - 16)'),
+    failingFrame.replace('<view>', `<view>
+if (state.c_distance === 16) { sections.push(ui.Text("body", ui.numberToString(1 / (state.c_distance - 16)))); }
+`)
+  ]
+  const taps = 'c_frame(16) not observed, c_touch(80,30) changed state, c_touch(240,90) left state unchanged'
+  for (const scene of scenes) {
+    const bytecode = compileVeraSource(source(scene)).vbc2
+    assert.deepEqual(clockControlObservations(bytecode), [
+      'idle: ' + taps,
+      'onStart: ' + taps,
+      'onStart -> c_touch(80,30): c_frame(16) not observed, c_touch(80,30) left state unchanged, c_touch(240,90) changed state'
+    ])
+  }
+})
+
+test('a failed follow-up render preserves the tap and leaves the sibling branch observable', () => {
+  const scene = surfaceScene.replace('c_moving: p.y < 60', 'c_moving: p.y < 60, c_distance: p.y')
+    .replace('<view>', `<view>
+if (state.running && state.c_moving) { sections.push(ui.Text("body", ui.numberToString(1 / (state.c_distance - 30)))); }
+`)
+  const bytecode = compileVeraSource(source(scene)).vbc2
+  const taps = 'c_frame(16) left state unchanged, c_touch(80,30) changed state, c_touch(240,90) changed state'
+  assert.deepEqual(clockControlObservations(bytecode), [
+    'idle: ' + taps,
+    'onStart: ' + taps,
+    'onStart -> c_touch(80,30): not observed',
+    'onStart -> c_touch(240,90): c_frame(16) left state unchanged, c_touch(80,30) changed state, c_touch(240,90) left state unchanged'
   ])
 })
 

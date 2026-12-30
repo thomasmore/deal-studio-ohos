@@ -19,7 +19,7 @@ const {OperationController} = loadVera('OperationCancellation')
 const {encodeRuntimeValue} = loadVera('VeraInterpreter')
 const {hasWidgetFunction} = loadVera('WidgetStatus')
 const {veraStateStamp} = loadVera('VeraStateStamp')
-const {validateLayoutCarry} = loadVera('LayoutState')
+const {initialLayoutSnapshot, validateLayoutCarry} = loadVera('LayoutState')
 const {removeWidget, WIDGET_REMOVED_NOTE} = loadVera('WidgetRemove')
 const {editLayout} = loadVera('LayoutEdit')
 const {compositionFromPlan, compositionFromJson, compositionToJson, composeFrom, rebuilds} = loadVera('VeraComposition')
@@ -34,7 +34,7 @@ function extract(source, pattern) {
   return match[0]
 }
 const methods = ['aboutToAppear', 'protectsLayoutState', 'loadVersionState', 'loadWidgetState', 'widgetSaveState',
-  'checkWidgetSave', 'layoutPreviewKeys', 'previewSnapshot', 'doRefine',
+  'checkWidgetSave', 'layoutPreviewKeys', 'updateLiveState', 'previewSnapshot', 'doRefine',
   'modelRequestHistory', 'prepareRequest', 'tryStructuralEdit', 'acceptRequest', 'refineWithModel',
   'refineByEdits', 'appElapsed', 'carryLayoutInto', 'hasResult', 'isSaved', 'keepWidget', 'commitSave', 'versionCount',
   'originLabel', 'copyMetrics', 'currentBase', 'restoreBase', 'editRequest', 'cancelRequestEdit', 'send']
@@ -123,7 +123,8 @@ function fixture(store = memoryStore(), id = initial.id) {
   let selection = 'edit', candidate, structural, fallback
   const dependencies = {
     store, VersionMetrics, ModelGateway, ModelSettings, ModelPricing,
-    compositionFromJson, compositionToJson, rebuilds, editLayout, validateLayoutCarry, preservesStateTypes, veraStateStamp,
+    compositionFromJson, compositionToJson, rebuilds, editLayout, initialLayoutSnapshot, validateLayoutCarry,
+    preservesStateTypes, veraStateStamp,
     hasWidgetFunction, appUsesWidgetError, widgetRefinementError, removeWidget, WIDGET_REMOVED_NOTE,
     WIDGET_ASK: 'The home-screen widget should show: ',
     validateWidgetOffMain: async () => { throw new Error('unexpected widget validation') },
@@ -154,6 +155,7 @@ function fixture(store = memoryStore(), id = initial.id) {
     refreshWidgetCards() {}, widgetBase: '', widgetPassed: '', requestLabel: '',
     compiledSource: '', compiledVbc2: '', savedVbc2: '', compositionJson: '', templateKinds: [],
     carriedState: '', liveState: '', widgetSeed: '', layoutStateActive: false, layoutPreviewId: 0,
+    savedLayoutSnapshot: '', layoutStateDirty: false,
     previewController: controller, requestHistory: '', acceptedBase: null, acceptedMetrics: null,
     stages: [], questionWaitMs: 0, removalWaitMs: 0, metricHistory: [], telemetry: new RunTelemetry(), runId: 0, snapshotRequestId: 0, status: '',
     disposed: false, generating: false, saving: false, snapshotting: false, widgetStateLoading: false,
@@ -175,6 +177,7 @@ function fixture(store = memoryStore(), id = initial.id) {
       return Object.assign(new ProjectPage(), {projectId: 'project', pageVisible: true, messages,
         showProjectMessage: message => messages.push(message), reload() {}})
     },
+    setSelection(value) { selection = value },
     setFallback(value) { selection = 'decline'; candidate = value },
     async open() { page.aboutToAppear(); await turn() },
     async edit(ask = addEditing, send = false) {
@@ -364,6 +367,63 @@ test('accepts a structural edit, remounts with migrated rows, and ignores the ol
   addRow(ui, 'Swimming', '30')
   page.previewSnapshot(page.previewController)(snapshot(ui))
   assert.equal(page.liveState, snapshot(ui))
+})
+
+test('a saved layout stays dirty when reverting its bytecode with new records', async () => {
+  const f = fixture(), {page, store} = f
+  const editable = await acceptStructural(f)
+  editable.previewController.attach(async () => editable.carriedState)
+  assert.equal(await page.commitSave(), true)
+  const original = page.savedVbc2
+  assert.equal(page.isSaved(), true)
+  f.setSelection('details')
+  page.previewController.attach(async () => page.carriedState)
+  await f.edit('Show row details')
+  assert.notEqual(page.compiledVbc2, original)
+  const ui = restoredUI(page.compiledSource, page.carriedState)
+  addRow(ui, 'Swimming', '30')
+  page.previewController.attach(async () => snapshot(ui))
+  f.setSelection('remove_details')
+  await f.edit('Hide row details')
+  assert.equal(page.compiledVbc2, original)
+  assert.equal(page.isSaved(), false, 'matching bytecode does not mean the records are saved')
+  page.previewController.attach(async () => page.carriedState)
+  assert.equal(await page.commitSave(), true)
+  assert.equal(page.isSaved(), true)
+  const reopened = fixture(store, page.baseVersionId)
+  await reopened.open()
+  assert.deepEqual(activities(restoredUI(reopened.page.compiledSource, reopened.page.carriedState)), ['Cycling', 'Swimming'])
+})
+
+test('a state change alone makes Save available on a reopened layout', async () => {
+  const f = fixture(), {page} = f
+  await f.open()
+  const ui = restoredUI(page.compiledSource, page.carriedState)
+  assert.equal(page.isSaved(), true)
+  addRow(ui, 'Swimming', '30')
+  page.previewSnapshot(page.previewController)(snapshot(ui))
+  assert.equal(page.isSaved(), false)
+  page.previewController.attach(async () => snapshot(ui))
+  assert.equal(await page.commitSave(), true)
+  assert.equal(page.isSaved(), true)
+})
+
+test('an absent state file compares preview snapshots to init even if the first one contains an edit', async () => {
+  for (const publishInit of [true, false]) {
+    const f = fixture(), {page, store} = f
+    store.loadState = async () => ''
+    await f.open()
+    assert.equal(page.isSaved(), true)
+    const ui = new UI(page.compiledSource)
+    const notify = page.previewSnapshot(page.previewController)
+    if (publishInit) {
+      notify(snapshot(ui))
+      assert.equal(page.isSaved(), true)
+    }
+    addRow(ui, 'Swimming', '30')
+    notify(snapshot(ui))
+    assert.equal(page.isSaved(), false)
+  }
 })
 
 test('save requires a valid flush and reloads the newer rows, not a stale notification', async () => {

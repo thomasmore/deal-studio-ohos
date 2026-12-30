@@ -152,6 +152,7 @@ function clockTaps(nodes: VeraUiNode[]): ClockTap[] {
  * Follow the built-in Start, its ticker and up to two taps on the rendered controls. Probe two points
  * on a touch surface and distinguish a frame's effect from a tap's. A disabled or unchanged control
  * may legitimately need more time or an input first, so these are observations for the semantic check.
+ * Effects stay disabled. A probe that traps or runs out of budget is not evidence of broken controls.
  */
 export function clockControlObservations(vbc2: string): string[] {
   let host = new ReachHost()
@@ -180,46 +181,77 @@ export function clockControlObservations(vbc2: string): string[] {
     return run(node.value, [down, pointerValue('up', 0, tap.x, tap.y)])
   }
   let observations: string[] = []
-  let inspect = (state: RuntimeValue, path: string, branch: boolean): void => {
-    let nodes = draw(state)
+  let inspect = (prepare: () => RuntimeValue, path: string, branch: boolean): void => {
+    let state: RuntimeValue
+    let nodes: VeraUiNode[]
+    let before: string
+    try {
+      state = prepare()
+      nodes = draw(state)
+      before = stateKey(state)
+    } catch (_e) {
+      observations.push(path + ': not observed')
+      return
+    }
     let statuses: string[] = []
     let surface = nodes.find((n: VeraUiNode): boolean => touchableSurface(n) && n.action.startsWith('c_'))
     if (surface !== undefined) {
-      let next = run(surface.action, [clone(state), new VeraNumberValue(16)])
-      statuses.push(surface.action + '(16)' + (stateKey(next) !== stateKey(state) ? ' changed state' : ' left state unchanged'))
-      state = next
-      nodes = draw(state)
+      let label = surface.action + '(16)'
+      try {
+        let next = run(surface.action, [clone(state), new VeraNumberValue(16)])
+        let nextKey = stateKey(next)
+        let nextNodes = draw(next)
+        statuses.push(label + (nextKey !== before ? ' changed state' : ' left state unchanged'))
+        state = next
+        nodes = nextNodes
+        before = nextKey
+      } catch (_e) {
+        // If the frame or its redraw fails, use the last successfully rendered state for the taps.
+        statuses.push(label + ' not observed')
+      }
     }
     let taps = clockTaps(nodes)
     if (taps.length === 0 && statuses.length === 0) { return }
-    let before = stateKey(state)
-    if (before.length > MAX_STATE_SIZE) { return }
+    if (before.length > MAX_STATE_SIZE) {
+      observations.push(path + ': not observed')
+      return
+    }
     let remaining = branch ? 2 : 0
     let index = observations.length
     observations.push('')
     for (let tap of taps) {
       if (!tap.node.enabled) { statuses.push(tap.name + ' disabled'); continue }
-      let after = press(state, tap)
-      let changed = stateKey(after) !== before
+      let after: RuntimeValue
+      let changed: boolean
+      try {
+        after = press(state, tap)
+        changed = stateKey(after) !== before
+      } catch (_e) {
+        statuses.push(tap.name + ' not observed')
+        continue
+      }
       statuses.push(tap.name + (changed ? ' changed state' : ' left state unchanged'))
       if (changed && remaining > 0) {
         remaining--
-        inspect(tick(after), path + ' -> ' + tap.name, false)
+        inspect((): RuntimeValue => tick(after), path + ' -> ' + tap.name, false)
       }
     }
     observations[index] = path + ': ' + statuses.join(', ')
   }
+  let initial: RuntimeValue
+  let nodes: VeraUiNode[]
   try {
-    let initial = run('init', [])
-    let nodes = draw(initial)
-    let start = nodes.find((n: VeraUiNode): boolean => n.kind === 'button' && n.action === 'onStart' && n.enabled)
-    if (start === undefined) { return [] }
-    if (nodes.some(touchableSurface)) { inspect(initial, 'idle', false) }
-    inspect(tick(run(start.action, [initial, new VeraNumberValue(start.eventValue)])), 'onStart', true)
+    initial = run('init', [])
+    nodes = draw(initial)
   } catch (_e) {
-    // Effects remain disallowed. Neither an unsupported operation nor a budget limit proves a control is broken.
-    return []
+    return ['init: not observed']
   }
+  let start = nodes.find((n: VeraUiNode): boolean => n.kind === 'button' && n.action === 'onStart' && n.enabled)
+  if (start === undefined) { return [] }
+  if (nodes.some(touchableSurface)) { inspect((): RuntimeValue => initial, 'idle', false) }
+  const action = start.action
+  const eventValue = start.eventValue
+  inspect((): RuntimeValue => tick(run(action, [initial, new VeraNumberValue(eventValue)])), 'onStart', true)
   return observations
 }
 
