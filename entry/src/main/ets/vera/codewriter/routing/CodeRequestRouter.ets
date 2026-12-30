@@ -41,7 +41,6 @@ export class CodeResponse {
 
 /** Section-specific input carried by CodeRequest.section, not a separate provider boundary. */
 export class SectionWriterRequest {
-  schema: string = 'vera-section-writer-v1'
   appPlan: NeedsPlan | null = null
   previous: string = ''
   prompt: string = ''

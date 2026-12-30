@@ -109,7 +109,6 @@ function withSection(plan: ScreenPlan, section: FragmentSpec | null): string {
  * screen (inputs nothing else reads, and where they are in the state).
  */
 export class PreparedHole {
-  schema: string = 'vera-prepared-hole-v1'
   plan: ScreenPlan = new ScreenPlan()
   prompt: string = ''
   hints: string[] = []

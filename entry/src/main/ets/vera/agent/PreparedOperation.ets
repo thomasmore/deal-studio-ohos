@@ -28,7 +28,6 @@ export class OperationInput {
   composition: Composition | null = null
 }
 export class PreparedOperation {
-  schema: string = 'vera-prepared-operation-v1'
   input: OperationInput = new OperationInput()
   controls: string = ''
   screen: PreparedScreen | null = null
@@ -69,7 +68,6 @@ export async function prepareOperation(input: OperationInput, host: AgentHost): 
   return out
 }
 export async function resumeOperation(prepared: PreparedOperation, host: AgentHost): Promise<Object> {
-  if (prepared.schema !== 'vera-prepared-operation-v1') { throw new Error('Unsupported prepared operation schema') }
   if (prepared.controls !== operationControls()) { throw new Error('Prepared operation controls differ from this session') }
   let state = copyPrepared(prepared)
   host.language = state.language

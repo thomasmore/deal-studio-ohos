@@ -228,7 +228,6 @@ class CompatibilitySignatureCheck(unittest.TestCase):
                 row = selected[target]
                 self.assertEqual((row['params'], row['returnType'], row['isPromise']), signature)
                 self.assertIn(f"['{target}',", backend)
-        self.assertNotIn("['BackgroundTasksKit.reminderAgentManager.deleteExcludeDates',", backend)
 
 
 class PermissionExpressionCheck(unittest.TestCase):

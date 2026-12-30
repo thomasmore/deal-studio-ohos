@@ -32,9 +32,10 @@ UNSIGNED="$HAP_OUT_DIR/vera-probe-dyn-unsigned.hap"
 SIGNED="$HAP_OUT_DIR/vera-probe-dyn-system-signed.hap"
 PROFILE_IN="$SCRIPT_DIR/signing/UnsgnedReleasedProfileTemplate.json"
 PROFILE_OUT="$HAP_OUT_DIR/vera-probe-dyn-system.p7b"
+APP_CERT="$SCRIPT_DIR/signing/OpenHarmonyApplication.pem"
 
 for f in "$DIST/hap-sign-tool.jar" "$DIST/OpenHarmony.p12" \
-         "$DIST/OpenHarmonyProfileRelease.pem" "$DIST/OpenHarmonyApplication.pem" \
+         "$DIST/OpenHarmonyProfileRelease.pem" "$APP_CERT" \
          "$PROFILE_IN" "$UNSIGNED"; do
   [[ -f "$f" ]] || { echo "ERROR: missing $f" >&2; exit 1; }
 done
@@ -58,7 +59,7 @@ java -jar "$DIST/hap-sign-tool.jar" sign-app \
   -mode localSign \
   -keyAlias "OpenHarmony Application Release" \
   -signAlg SHA256withECDSA \
-  -appCertFile "$DIST/OpenHarmonyApplication.pem" \
+  -appCertFile "$APP_CERT" \
   -profileFile "$PROFILE_OUT" \
   -inFile "$UNSIGNED" \
   -keystoreFile "$DIST/OpenHarmony.p12" \

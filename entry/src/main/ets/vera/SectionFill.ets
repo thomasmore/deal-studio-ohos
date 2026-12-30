@@ -121,7 +121,6 @@ function searchFound(text: string): boolean {
  * asked for. Never throws on its own account; the calls given are expected not to.
  */
 export class PreparedSections {
-  schema: string = 'vera-prepared-sections-v1'
   fill: BlockFill = new BlockFill()
   values: Map<string, string>[] = []
   kinds: string[] = []

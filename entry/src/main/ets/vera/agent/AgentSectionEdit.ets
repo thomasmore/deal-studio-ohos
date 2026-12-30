@@ -73,7 +73,6 @@ export class SectionEdit {
  * refinements so far). Null when the screen has no written section.
  */
 export class PreparedSectionEdit {
-  schema: string = 'vera-prepared-section-edit-v1'
   composition: Composition = new Composition()
   change: string = ''
   prompt: string = ''
