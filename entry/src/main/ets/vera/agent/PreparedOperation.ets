@@ -12,8 +12,6 @@ import { composeEnabled, composePlanEnabled, customSectionsEnabled } from '../Ve
 import { surfaceRouteEnabled } from './AgentSurface'
 import { templateSelectEnabled } from '../VeraTemplateSelectFlag'
 
-const PREPARED_OPERATION_SCHEMA: string = 'vera-prepared-operation-v2'
-
 export function operationControls(): string {
   return [composeEnabled(), composePlanEnabled(), customSectionsEnabled(), wholeScreenEnabled(),
     surfaceRouteEnabled(), templateSelectEnabled()].join(',')
@@ -29,7 +27,6 @@ export class OperationInput {
   composition: Composition | null = null
 }
 export class PreparedOperation {
-  schema: string = PREPARED_OPERATION_SCHEMA
   input: OperationInput = new OperationInput()
   controls: string = ''
   screen: PreparedScreen | null = null
@@ -70,7 +67,6 @@ export async function prepareOperation(input: OperationInput, host: AgentHost): 
   return out
 }
 export async function resumeOperation(prepared: PreparedOperation, host: AgentHost): Promise<Object> {
-  if (prepared.schema !== PREPARED_OPERATION_SCHEMA) { throw new Error('Unsupported prepared operation schema') }
   if (prepared.controls !== operationControls()) { throw new Error('Prepared operation controls differ from this session') }
   let state = copyPrepared(prepared)
   host.language = state.language

@@ -2496,6 +2496,14 @@ const ADAPTERS: Map<string, SdkAdapter> = new Map<string, SdkAdapter>([
     }
     throw new Error('unsupported capability: SystemCapability.Notification.ReminderAgent')
   }],
+  ['BackgroundTasksKit.reminderAgentManager.deleteExcludeDates', async (params: Map<string, string>): Promise<string> => {
+    if (canIUse('SystemCapability.Notification.ReminderAgent')) {
+      let reminderId = paramInt(params, 'reminderId', 0)
+      await reminderAgentManager.deleteExcludeDates(reminderId)
+      return 'ok'
+    }
+    throw new Error('unsupported capability: SystemCapability.Notification.ReminderAgent')
+  }],
   ['BackgroundTasksKit.workScheduler.isLastWorkTimeOut', async (params: Map<string, string>): Promise<string> => {
     if (canIUse('SystemCapability.ResourceSchedule.WorkScheduler')) {
       let workId = paramInt(params, 'workId', 0)

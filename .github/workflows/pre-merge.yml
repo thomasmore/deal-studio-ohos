@@ -150,6 +150,8 @@ jobs:
               - 'oh-package.json5'
               - 'entry/oh-package*.json5'
               - 'build-hap.sh'
+              - 'sign-system.sh'
+              - 'signing/**'
               - 'tool-paths.sh'
               - 'tools/vera-harness/calendar-sdk-check.js'
               - 'tools/build-sdk-index.py'
@@ -458,66 +460,108 @@ jobs:
           cmake --build "$RUNNER_TEMP/llama-chat-test-build" -j "$(nproc)"
           "$RUNNER_TEMP/llama-chat-test-build/llama_chat_test"
 
-  ohos-image:
-    name: OHOS image build
-    needs: [selection]
-    if: needs.selection.outputs.ohos_image == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Build OHOS build image
-        shell: bash
-        run: |
-          docker build --progress=plain \
-            --file .github/Dockerfile \
-            --tag vera-ohos-compile:pr \
-            .github
-      - name: Read OHOS image metadata
-        shell: bash
-        run: ./.github/scripts/check-ohos-image.sh vera-ohos-compile:pr
-
   ohos-build:
     name: OHOS build
     needs: [selection]
-    if: needs.selection.outputs.ohos == 'true'
+    if: needs.selection.outputs.ohos == 'true' || needs.selection.outputs.ohos_image == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    container:
+    timeout-minutes: 45
+    env:
       # Pin to @sha256:<digest> once the image is published to GHCR.
-      image: ghcr.io/egavrin/deal-studio-ohos-build:26.1.0.31-20261228_180249 # zizmor: ignore[unpinned-images]
+      PINNED_OHOS_IMAGE: ghcr.io/egavrin/deal-studio-ohos-build:26.0.0.39-20261230_003557 # zizmor: ignore[unpinned-images]
+      VERA_OHOS_SDK_API: /opt/ohos-sdk/26.0.0/ets/api
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Prepare OHOS build image
+        id: image
+        shell: bash
+        env:
+          OHOS_IMAGE_CHANGED: ${{ needs.selection.outputs.ohos_image }}
+        run: |
+          set -euo pipefail
+          if [[ "$OHOS_IMAGE_CHANGED" == "true" ]]; then
+            image=vera-ohos-compile:pr
+            docker build --progress=plain \
+              --provenance=false \
+              --file .github/Dockerfile \
+              --tag "$image" \
+              .github
+          else
+            image="$PINNED_OHOS_IMAGE"
+            docker pull "$image"
+          fi
+          metadata="$RUNNER_TEMP/ohos-image-metadata"
+          : > "$metadata"
+          GITHUB_OUTPUT="$metadata" ./.github/scripts/check-ohos-image.sh "$image"
+          cat "$metadata" >> "$GITHUB_OUTPUT"
+          version_tag=$(sed -n 's/^version_tag=//p' "$metadata")
+          pinned_tag="${PINNED_OHOS_IMAGE##*:}"
+          if [[ "$version_tag" != "$pinned_tag" ]]; then
+            printf '::error::OHOS image tag %s does not match pinned %s\n' "$version_tag" "$PINNED_OHOS_IMAGE" >&2
+            exit 1
+          fi
+          printf 'image=%s\n' "$image" >> "$GITHUB_OUTPUT"
       - name: SDK contract checks
+        if: needs.selection.outputs.ohos == 'true'
         shell: bash
         env:
-          VERA_OHOS_SDK_API: /opt/ohos-sdk/26.1.0/ets/api
+          OHOS_IMAGE: ${{ steps.image.outputs.image }}
         run: |
-          node tools/vera-harness/calendar-sdk-check.js
-          python3 tools/sdk-backend-contract-check.py --sdk-dir "$VERA_OHOS_SDK_API"
-      - name: Fetch OpenHarmony command-line tools
-        shell: bash
-        run: |
-          curl --retry 8 --retry-all-errors --retry-delay 3 -fsSL \
-            https://repo.huaweicloud.com/harmonyos/compiler/hvigor/26.0.1.290/command-line-tools.tar \
-            -o /tmp/command-line-tools.tar
-          echo "78929925d6ea90c4f67f647d81451226a0b46123552e944b4b356ce0a078bd19  /tmp/command-line-tools.tar" | sha256sum -c -
-          mkdir -p /tmp/command-line-tools
-          tar -xf /tmp/command-line-tools.tar -C /tmp/command-line-tools
-          rm /tmp/command-line-tools.tar
-          chmod +x /tmp/command-line-tools/hvigor/bin/hvigorw \
-                   /tmp/command-line-tools/ohpm/bin/ohpm
-      - name: Build unsigned HAP
+          set -euo pipefail
+          docker run --rm \
+            -v "$PWD:/workspace" \
+            -w /workspace \
+            -e VERA_OHOS_SDK_API="$VERA_OHOS_SDK_API" \
+            "$OHOS_IMAGE" \
+            bash -c '
+              set -euo pipefail
+              node tools/vera-harness/calendar-sdk-check.js
+              python3 tools/sdk-backend-contract-check.py --sdk-dir "$VERA_OHOS_SDK_API"
+            '
+      - name: Build and sign OHOS HAP
+        if: needs.selection.outputs.ohos == 'true'
         shell: bash
         env:
-          VERA_COMMAND_LINE_TOOLS: /tmp/command-line-tools
-        run: ./build-hap.sh --unsigned
+          OHOS_IMAGE: ${{ steps.image.outputs.image }}
+        run: |
+          set -euo pipefail
+          docker run --rm \
+            -v "$PWD:/workspace" \
+            -w /workspace \
+            -e HAP_OUT_DIR=build/ohos-hap \
+            "$OHOS_IMAGE" \
+            bash -c '
+              set -euo pipefail
+              curl --retry 8 --retry-all-errors --retry-delay 3 -fsSL \
+                https://repo.huaweicloud.com/harmonyos/compiler/hvigor/26.0.1.290/command-line-tools.tar \
+                -o /tmp/command-line-tools.tar
+              echo "78929925d6ea90c4f67f647d81451226a0b46123552e944b4b356ce0a078bd19  /tmp/command-line-tools.tar" | sha256sum -c -
+              mkdir -p /tmp/command-line-tools
+              tar -xf /tmp/command-line-tools.tar -C /tmp/command-line-tools
+              rm /tmp/command-line-tools.tar
+              chmod +x /tmp/command-line-tools/hvigor/bin/hvigorw \
+                       /tmp/command-line-tools/ohpm/bin/ohpm
+              export VERA_COMMAND_LINE_TOOLS=/tmp/command-line-tools
+              ./build-hap.sh --unsigned
+              hapsigner="$PWD/build/ohos-hapsigner"
+              mkdir -p "$hapsigner"
+              ln -sfn /opt/ohos-sdk/26.0.0/toolchains/lib "$hapsigner/dist"
+              HAPSIGNER="$hapsigner" ./sign-system.sh
+            '
+          sudo chown -R "$(id -u):$(id -g)" build/ohos-hap
+      - name: Upload signed HAP
+        if: needs.selection.outputs.ohos == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ohos-hap
+          path: build/ohos-hap/vera-probe-dyn-system-signed.hap
+          include-hidden-files: true
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
 
   premerge:
     name: premerge
@@ -531,7 +575,6 @@ jobs:
       - native-host
       - native-jolt
       - native-llama
-      - ohos-image
       - ohos-build
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -555,8 +598,7 @@ jobs:
           if (outputs.native === 'true') {
             required.push('native-host', 'native-jolt', 'native-llama')
           }
-          if (outputs.ohos_image === 'true') required.push('ohos-image')
-          if (outputs.ohos === 'true') required.push('ohos-build')
+          if (outputs.ohos === 'true' || outputs.ohos_image === 'true') required.push('ohos-build')
           const failures = []
           if (needs.selection?.result !== 'success') {
             failures.push(`selection: expected success, got ${needs.selection?.result}`)

@@ -173,7 +173,6 @@ async function finishSurface(state: PreparedScreen, host: AgentHost): Promise<Ro
 }
 
 export class PreparedScreen {
-  schema: string = 'vera-prepared-screen-v2'
   // The next screen operation. An agent checkpoint has its own, finer-grained phase.
   phase: string = 'done'
   request: RouteRequest = new RouteRequest()
@@ -230,7 +229,6 @@ export async function prepareScreen(request: RouteRequest, host: AgentHost): Pro
 
 /** Resume a private copy; callbacks, checks and assembly are reconstructed by their owning workflow. */
 export async function resumeScreen(prepared: PreparedScreen, host: AgentHost): Promise<RouteOutcome> {
-  if (prepared.schema !== 'vera-prepared-screen-v2') { throw new Error('Unsupported prepared screen schema') }
   let state = copyPrepared(prepared)
   host.language = state.language
   host.surfaceGuide = state.surfaceGuide

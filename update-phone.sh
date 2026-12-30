@@ -17,7 +17,7 @@ export HAP_OUT_DIR="${HAP_OUT_DIR:-/tmp/vera-probe-dyn-hap}"
 HDC="$HDC_DIR/hdc"
 command -v python3 >/dev/null
 command -v java >/dev/null
-for file in hap-sign-tool.jar OpenHarmony.p12 OpenHarmonyProfileRelease.pem OpenHarmonyApplication.pem; do
+for file in hap-sign-tool.jar OpenHarmony.p12 OpenHarmonyProfileRelease.pem; do
   [[ -f "$HAPSIGNER/dist/$file" ]] || { printf 'ERROR: missing %s/dist/%s\n' "$HAPSIGNER" "$file" >&2; exit 1; }
 done
 
