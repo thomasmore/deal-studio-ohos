@@ -66,7 +66,7 @@ async function refineSaved(source, compositionJson, ask, reply) {
   const host = new AgentHost()
   const prompts = []
   host.language = 'VERA-L'
-  host.handleCodeRequest = createCodeRequestHandler('fixture', new HttpInferenceServer(async prefix => {
+  host.handleCodeRequest = createCodeRequestHandler(new HttpInferenceServer(async prefix => {
     prompts.push(prefix.messages.at(-1).content)
     return {text: reply, finishReason: 'stop'}
   }))
@@ -77,6 +77,7 @@ async function refineSaved(source, compositionJson, ask, reply) {
   const page = new Function(...Object.keys(deps), outputText + '\nreturn new GeneratePage()')(...Object.values(deps))
   let accepted = false
   Object.assign(page, {compiledSource: source, compositionJson, requestHistory: 'Original request', runId: 0,
+    runGateway: {usesLocal: () => false}, failRefinement(_run, error) { throw error },
     prepareRequest() {}, beginOperation: () => new OperationController(), resetRunMetrics() {}, markMetricsPartial() {},
     metricWork: (_run, work) => work(), screensKept: async () => '', startRun() {},
     acceptRequest() { accepted = true }, refineWithModel() { assert.fail('unexpected whole-program rewrite: ' + failure) },

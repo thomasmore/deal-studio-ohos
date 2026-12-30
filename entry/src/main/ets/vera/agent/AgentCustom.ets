@@ -18,6 +18,7 @@ import { ASK_TARGET } from '../VeraAsk'
 import { FragmentSpec, StateFieldSpec } from '../VeraTemplates'
 import { compileVeraSource, CompileError } from '../VeraCompiler'
 import { smokeRun } from '../VeraSmoke'
+import { clockControlObservations } from '../VeraReachability'
 import { playSurface } from '../VeraSurfacePlay'
 import { isScene } from '../VeraCompose'
 import { asksFor3D } from '../Asks3D'
@@ -120,7 +121,7 @@ export class CustomRequest {
 export const DOES_ABOVE: number = 0.5
 
 /** The Jev request: does the section, as written, do each need. */
-export function verifyRequest(request: CustomRequest, reply: string): string {
+export function verifyRequest(request: CustomRequest, reply: string, observations: string[] = []): string {
   let questions: Record<string, Object> = {}
   for (let i = 0; i < request.needs.length; i++) {
     let criteria: Record<string, Object> = {}
@@ -135,10 +136,16 @@ export function verifyRequest(request: CustomRequest, reply: string): string {
   let body: Record<string, Object> = {}
   body['model'] = 'jev-latest'
   // What the code does not show: the runtime keeps the app's state between visits by itself.
+  let clock = observations.length === 0 ? '' :
+    'In the assembled app, the built-in Start sets running, and its ticker advances elapsedMs. Neither sets custom fields. ' +
+    'Observed at default settings. Each path advances one running tick when available. ' +
+    'Frame results use 16 ms. Taps on a line are independent alternatives from that state.\n' + observations.join('\n') +
+    '\nCheck that the requested transitions are reachable through enabled controls and change the intended state. ' +
+    'Allow for actions that require additional input or a later time.\n'
   body['state'] = 'Request: ' + request.prompt + '\nThe app\'s state (every field) is saved and restored by the phone between ' +
     'visits without any code for it.\n' + (request.appPlan === null ? '' :
       'This is one shared-state app. Unless the request explicitly names an external app, actions on its records mean local AppState changes, not changes in another phone app. ' +
-      'A handler declaration alone is not a user action: check that a reachable control calls it.\n') + 'The section, as code:\n' + stripFormPragmas(reply)
+      'A handler declaration alone is not a user action: check that a reachable control calls it.\n') + clock + 'The section, as code:\n' + stripFormPragmas(reply)
   body['questions'] = questions
   return JSON.stringify(body)
 }
@@ -284,7 +291,8 @@ function quoted(source: string, errors: string): string {
  * '' when the program compiles and runs, else what went wrong with the lines it points at. A section with a scene is also
  * played: fingers on it, then each button pressed, every frame drawn.
  */
-function check(source: string, scene: boolean = false, unreadToo: boolean = true, app: NeedsPlan | null = null): string {
+function check(source: string, scene: boolean = false, unreadToo: boolean = true, app: NeedsPlan | null = null,
+    clockEvidence: string[] | null = null): string {
   try {
     let compiled = compileVeraSource(source)
     let ran = app === null ? smokeRun(compiled) : smokeRun(compiled, true, app.screens.map((s): string => s.id), app.startScreen)
@@ -303,6 +311,9 @@ function check(source: string, scene: boolean = false, unreadToo: boolean = true
       return UNREAD_PROBLEM + (unread.length > 1 ? 's ' : ' ') + unread.join(', ') + (unread.length > 1 ? ' are' : ' is') +
         ' set by a handler but nothing reads ' + (unread.length > 1 ? 'them' : 'it') + ', so changing ' + (unread.length > 1 ? 'them does' : 'it does') +
         ' nothing the person can see. Show it or use it in view(), or remove it and whatever sets it.'
+    }
+    if (clockEvidence !== null) {
+      for (let observation of clockControlObservations(compiled.vbc2)) { clockEvidence.push(observation) }
     }
     return ''
   } catch (e) {
@@ -463,9 +474,11 @@ export async function writeSection(request: CustomRequest, language: string, han
     let calls = section === null ? '' : callProblem(reply, found)
     // Asked for twice at most: a section that still makes its own clock or list is better than none, so it is then taken as it is.
     let again = section === null || attempt >= 2 ? '' : repeats(section, request)
+    let observations: string[] = []
     let problem = section === null ? 'The answer was not in the form asked for: <classes>, <fields>, <functions> and <view>.' :
       (calls.length > 0 ? calls : (again.length > 0 ? again : (flatOnly(request.prompt, reply) ||
-        check(request.compose(section), scene, !unreadAsked, request.appPlan))))
+        check(request.compose(section), scene, !unreadAsked, request.appPlan,
+          request.ownsClock && request.verify !== null ? observations : null))))
     if (problem.startsWith(UNREAD_PROBLEM)) { unreadAsked = true }
     if (problem.length === 0) {
       // It compiles and runs; whether it does what it is for is Jev's reading. One it reads as not doing a need is asked
@@ -480,7 +493,7 @@ export async function writeSection(request: CustomRequest, language: string, han
         part.needs = doing
         part.appPlan = request.appPlan
         throwIfCancelled(cancellation)
-        unread = undone(part, await request.verify!(verifyRequest(part, reply)))
+        unread = undone(part, await request.verify!(verifyRequest(part, reply, observations)))
         throwIfCancelled(cancellation)
       }
       let missed: string[] = unread.concat(request.needs.filter((n: string): boolean => declined.has(n)))
@@ -510,6 +523,8 @@ export async function writeSection(request: CustomRequest, language: string, han
       // The way out offered is the need declined on its own, the rest kept: offered only the bare <cannot>, which throws the
       // whole section away, the writer kept the section and explained on the screen that it could not (measured: Exam prep).
       problem = 'Read against the request, it does not do: ' + missed.join('; ') + '. It must really do that, used as written. ' +
+        (observations.length === 0 ? '' : 'The built-in Start sets running and leaves custom fields unchanged. Check these independent controls.\n' +
+          observations.join('\n') + '\n') +
         'If this phone cannot, keep the rest of the section and add, for each need it cannot do, <cannot need="the need, copied exactly">' +
         CANNOT_FORM + '</cannot> beside it -- not an explanation inside the screen.'
       editBudget = EDIT_NEED_TOKENS

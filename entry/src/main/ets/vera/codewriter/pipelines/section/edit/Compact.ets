@@ -17,6 +17,7 @@ export class CompactSectionEditPipeline implements SectionEditPipeline {
     user += sectionEditUser(request.previous, request.problem)
     let prefix = InferencePrompt.withSystemUser(system, user)
     let options = new InferenceOptions(compact ? Math.min(request.maxOutputTokens, 2000) : request.maxOutputTokens, request.thinking)
+    options.repair = true
     options.label = request.thinking ? 'A compact section edit, thinking' : 'A compact section edit'
     let suffix = await inference.complete(prefix, options, cancellation)
     throwIfCancelled(cancellation)

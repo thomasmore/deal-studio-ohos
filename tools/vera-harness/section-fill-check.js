@@ -111,7 +111,7 @@ function request(kinds, extra = {}) {
   // Two preceding parts shift the real timer hole; compose sees merged values and globals, but no padding.
   {
     let seen, asked = 0
-    const c = calls({handleCodeRequest: createCodeRequestHandler('fixture', new HttpInferenceServer(async prefix => {
+    const c = calls({handleCodeRequest: createCodeRequestHandler(new HttpInferenceServer(async prefix => {
       asked++
       assert.match(prefix.messages.at(-1).content, /function whenFinished3\(pick: number\): number/)
       return {text: JSON.stringify({holes: {whenFinished3: 'return pick + 1;'}}), finishReason: 'stop'}

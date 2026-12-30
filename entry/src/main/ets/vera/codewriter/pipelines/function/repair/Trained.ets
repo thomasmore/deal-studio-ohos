@@ -14,6 +14,7 @@ export class TrainedFunctionBodiesRepairPipeline extends LocalPipeline implement
     throwIfCancelled(cancellation)
     let prefix = functionBodiesPrompt(request.functionHoles)
     let options = new InferenceOptions(request.maxOutputTokens, request.thinking)
+    options.repair = true
     options.label = 'Function bodies for the blocks'
     localSignatures.prepare(prefix, options, '', this.requestsV2)
     options.modelAdapter = this.adapters.indexOf('repair') >= 0 ? 'repair' : ''

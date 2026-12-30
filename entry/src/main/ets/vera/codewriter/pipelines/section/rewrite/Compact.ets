@@ -17,6 +17,7 @@ export class CompactSectionRewritePipeline implements SectionRewritePipeline {
     user += sectionRewriteUser(request.previous, request.problem)
     let prefix = InferencePrompt.withSystemUser(system, user)
     let options = new InferenceOptions(compact ? Math.min(request.maxOutputTokens, 2000) : request.maxOutputTokens, request.thinking)
+    options.repair = true
     options.label = request.thinking ? 'A compact section rewrite, thinking' : 'A compact section rewrite'
     let suffix = await inference.complete(prefix, options, cancellation)
     throwIfCancelled(cancellation)

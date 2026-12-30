@@ -97,6 +97,7 @@ function literalOf(spec: FragmentSpec, criteria: string): FragmentSpec {
   // A widget names its tabs from these (paneLabel): without them a rebuilt widget's tabs rename themselves.
   copy.tab = spec.tab
   copy.owns = spec.owns
+  copy.viewFirst = spec.viewFirst
   return copy
 }
 
@@ -180,6 +181,7 @@ function literalToObject(spec: FragmentSpec): Record<string, Object> {
   // Only when set, so a record without them reads as it always did.
   if (spec.tab.length > 0) { out['tab'] = spec.tab }
   if (spec.owns.length > 0) { out['owns'] = spec.owns }
+  if (spec.viewFirst) { out['viewFirst'] = true }
   return out
 }
 
@@ -205,6 +207,7 @@ function objectToLiteral(kind: string, o: Record<string, Object>): FragmentSpec 
   spec.indexed = false
   spec.tab = stringOf(o, 'tab')
   spec.owns = stringOf(o, 'owns')
+  spec.viewFirst = o['viewFirst'] === true
   return spec
 }
 

@@ -13,6 +13,7 @@ export class PromptFunctionBodiesRepairPipeline implements FunctionBodiesRepairP
     throwIfCancelled(cancellation)
     let prefix = functionBodiesPrompt(request.functionHoles)
     let options = new InferenceOptions(request.maxOutputTokens, request.thinking)
+    options.repair = true
     options.label = 'Function bodies for the blocks'
     let suffix = await inference.complete(prefix, options, cancellation)
     throwIfCancelled(cancellation)

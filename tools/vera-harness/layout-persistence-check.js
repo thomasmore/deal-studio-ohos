@@ -11,7 +11,10 @@ const {UI} = require('./record-ui')
 const {Composition, parseSketch, screenPlan} = loadVera('VeraCompose')
 const {saveLayoutRecipe} = loadVera('LayoutRecipe')
 const {compileVeraSource, preservesStateTypes} = loadVera('VeraCompiler')
-const {VersionMetrics} = loadVera('ProjectStore')
+const {VersionMetrics} = loadVera('VersionMetrics')
+const {ModelGateway, ModelSettings} = loadVera('harness/model/ModelGateway')
+const {ModelPricing} = loadVera('harness/model/Pricing')
+const {RunTelemetry} = loadVera('RunTelemetry')
 const {OperationController} = loadVera('OperationCancellation')
 const {encodeRuntimeValue} = loadVera('VeraInterpreter')
 const {hasWidgetFunction} = loadVera('WidgetStatus')
@@ -29,7 +32,7 @@ function extract(source, pattern) {
   return match[0]
 }
 const methods = ['aboutToAppear', 'loadWidgetState', 'layoutPreviewKeys', 'previewSnapshot', 'doRefine',
-  'modelRequestHistory', 'modeLabel', 'prepareRequest', 'tryStructuralEdit', 'acceptRequest', 'refineWithModel',
+  'modelRequestHistory', 'prepareRequest', 'tryStructuralEdit', 'acceptRequest', 'refineWithModel',
   'refineByEdits', 'carryLayoutInto', 'hasResult', 'isSaved', 'keepWidget', 'commitSave', 'versionCount',
   'originLabel', 'copyMetrics', 'currentBase', 'restoreBase', 'editRequest', 'send']
 const {outputText, diagnostics} = ts.transpileModule([
@@ -112,9 +115,10 @@ function fixture(store = memoryStore(), id = initial.id) {
   const selections = [], modelCalls = []
   let selection = 'edit', candidate, structural, fallback
   const dependencies = {
-    store, VersionMetrics,
+    store, VersionMetrics, ModelGateway, ModelSettings, ModelPricing,
     compositionFromJson, compositionToJson, rebuilds, editLayout, validateLayoutCarry, preservesStateTypes, veraStateStamp, hasWidgetFunction,
-    settings: {init() {}, getModel: () => 'host', getCloudModel: () => 'host',
+    settings: {init() {}, hasExaKey: () => false, getBaseUrl: () => 'https://fixture.invalid',
+      cloudDialect: () => 'deepseek', getReasoningEffort: () => 'high', getApiKey: () => 'fixture', getModel: () => 'host', getCloudModel: () => 'host',
       useLocalModel: () => false, useLocalSelector: () => false, useJevProxy: () => false,
       hasSelectorKey: () => true, getSelectorKey: () => 'fixture', providerLabel: () => 'host'},
     async askSelector(body) {
@@ -139,13 +143,13 @@ function fixture(store = memoryStore(), id = initial.id) {
     compiledSource: '', compiledVbc2: '', savedVbc2: '', compositionJson: '', templateKinds: [],
     carriedState: '', liveState: '', widgetSeed: '', layoutStateActive: false, layoutPreviewId: 0,
     previewController: controller, requestHistory: '', acceptedBase: null, acceptedMetrics: null,
-    metricTotals: new VersionMetrics(), runId: 0, snapshotRequestId: 0, status: '',
+    stages: [], metricHistory: [], telemetry: new RunTelemetry(), runId: 0, snapshotRequestId: 0, status: '',
     disposed: false, generating: false, saving: false, snapshotting: false, widgetStateLoading: false,
     rewriting: false, widgetChecking: false, refinePrompt: '', rewriteNext: false,
     hostContext: () => ({filesDir: '/fixture'}), loadResources: async () => {},
     getUIContext: () => ({setKeyboardAvoidMode() {}, getPromptAction: () => ({showToast() {}})}),
     beginOperation: () => new OperationController(), metricWork: (_run, work) => work(),
-    ratePerMillion: () => 0, finishMetrics() {}, resetRunMetrics() {}, markMetricsPartial() {},
+    failRefinement(_run, error) { throw error }, finishMetrics() {}, resetRunMetrics() {}, markMetricsPartial() {},
     screensKept: async () => '', startRun() {}, scrollDown() {},
     // These two production callers dispatch without awaiting. Keep their promises so assertions cannot race them.
     tryStructuralEdit(...args) { return structural = callPageMethod('tryStructuralEdit', args) },
@@ -223,6 +227,9 @@ test('accepts a structural edit, remounts with migrated rows, and ignores the ol
   assert.ok(f.selections[0].questions['layout.whole'].criteria.edit)
   assert.equal(f.modelCalls.length, 0)
   assert.equal(page.layoutStateActive, true)
+  assert.equal(page.metricRoute, 'Structural edit')
+  assert.equal(page.metricPreserved, true)
+  assert.deepEqual(page.stages.map(s => s.name), ['Rebuild layout','Compile and validate','Check and migrate state'])
   assert.equal(page.acceptedRequest, addEditing)
   assert.equal(page.requestHistory, initial.prompt + '\n\nRefinement:\n' + addEditing)
   assert.equal(page.acceptedComposition, page.compositionJson)
@@ -339,6 +346,8 @@ test('a selector decline followed by a lossy model fallback leaves the accepted 
   assert.equal(f.selections.length, 1)
   assert.deepEqual(f.modelCalls, [{base: initial.source, ask: 'Rename my workout log', history: initial.prompt}])
   assert.match(page.status, /Could not preserve your data.*original app is unchanged/)
+  assert.equal(page.metricRoute, '')
+  assert.equal(page.metricPreserved, false)
   assert.equal(page.generating, false)
   assert.deepEqual(accepted(page), before)
   assert.equal(page.carriedState, initialState)
@@ -358,6 +367,9 @@ test('save and reopen keep rows after a source edit invalidates the recipe', asy
   page.previewController.attach(async () => initialState)
   f.setFallback(compatible)
   await f.edit('Rename my workout log')
+  assert.equal(page.metricRoute, 'Source edit')
+  assert.match(page.metricReason, /selector could not confirm/)
+  assert.equal(page.metricPreserved, true)
   page.previewController.attach(async () => page.carriedState)
   assert.equal(await page.commitSave(), true)
   const reopened = fixture(f.store, page.baseVersionId)

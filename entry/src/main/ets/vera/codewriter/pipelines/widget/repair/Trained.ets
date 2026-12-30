@@ -16,6 +16,7 @@ export class TrainedWidgetRepairPipeline extends LocalPipeline implements Widget
     let user = widgetRepairUser(request.source, request.prompt, request.change, request.previous, request.problem)
     let prefix = InferencePrompt.withSystemUser(system, user)
     let options = new InferenceOptions(request.maxOutputTokens, request.thinking)
+    options.repair = true
     options.label = request.thinking ? 'A section of its own, thinking' : 'A section of its own'
     localSignatures.prepare(prefix, options, request.language, this.requestsV2, this.formOnly)
     options.modelAdapter = this.adapters.indexOf('repair') >= 0 ? 'repair' : ''

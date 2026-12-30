@@ -17,6 +17,7 @@ export class PromptSectionEditPipeline implements SectionEditPipeline {
     user += sectionEditUser(request.previous, request.problem)
     let prefix = InferencePrompt.withSystemUser(system, user)
     let options = new InferenceOptions(request.maxOutputTokens, request.thinking)
+    options.repair = true
     options.label = request.thinking ? 'A section of its own, thinking' : 'A section of its own'
     let suffix = await inference.complete(prefix, options, cancellation)
     throwIfCancelled(cancellation)

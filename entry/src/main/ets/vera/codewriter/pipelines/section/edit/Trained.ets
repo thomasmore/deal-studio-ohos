@@ -18,6 +18,7 @@ export class TrainedSectionEditPipeline extends LocalPipeline implements Section
     user += sectionEditUser(request.previous, request.problem)
     let prefix = InferencePrompt.withSystemUser(system, user)
     let options = new InferenceOptions(request.maxOutputTokens, request.thinking)
+    options.repair = true
     options.label = request.thinking ? 'A section of its own, thinking' : 'A section of its own'
     localSignatures.prepare(prefix, options, request.section.language, this.requestsV2, this.formOnly)
     options.modelAdapter = this.adapters.indexOf('repair') >= 0 ? 'repair' : ''

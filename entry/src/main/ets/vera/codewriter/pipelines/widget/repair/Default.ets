@@ -15,6 +15,7 @@ export class PromptWidgetRepairPipeline implements WidgetRepairPipeline {
     let user = widgetRepairUser(request.source, request.prompt, request.change, request.previous, request.problem)
     let prefix = InferencePrompt.withSystemUser(system, user)
     let options = new InferenceOptions(request.maxOutputTokens, request.thinking)
+    options.repair = true
     options.label = request.thinking ? 'A section of its own, thinking' : 'A section of its own'
     let suffix = await inference.complete(prefix, options, cancellation)
     throwIfCancelled(cancellation)

@@ -24,6 +24,7 @@ export class TrainedProgramRepairPipeline extends LocalPipeline implements Progr
     options.grammar = request.sampling.grammar
     options.topP = request.sampling.topP
     options.seed = request.sampling.seed
+    options.repair = true
     options.label = request.thinking ? 'A section of its own, thinking' : 'A section of its own'
     let language = request.editContext !== null ? request.editContext.language : request.language
     localSignatures.prepare(prefix, options, language, this.requestsV2)

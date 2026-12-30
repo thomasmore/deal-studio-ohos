@@ -1479,7 +1479,11 @@ function hasLaps(comp: Composition): boolean {
 /** Whether an input nothing else reads stays for the section the model writes. */
 function keptForCustom(comp: Composition, input: SketchInput): boolean {
   let label = input.label.toLowerCase()
-  let named = comp.custom.some((need: string): boolean => !need.startsWith('shows ') && need.toLowerCase().indexOf(label) >= 0)
+  // A need can refer to an input by its plan id even when the displayed label shares words
+  // with a per-entry field. Ids are validated identifiers. Never match part of a longer id.
+  let reference = new RegExp('\\b' + input.id + '\\b')
+  let named = comp.custom.some((need: string): boolean => !need.startsWith('shows ') &&
+    (reference.test(need) || need.toLowerCase().indexOf(label) >= 0))
   if (named) { return true }
   // Beside a list part, an input that shares a word with one of the list's own fields ("Mood scale" and "Mood") is that field again.
   // A choice or a number is a number field again; a switch, a time or words are not.
@@ -2213,7 +2217,7 @@ function readCompositionWithStart(body: string, sketch: Sketch, widget: boolean,
     // Never approximate it with a nearby catalogue expression such as first-field total.
     if (sketch.list !== null && (/\bentry_(second|product)_total\b/.test(v.formula) ||
       (v.formula !== 'entryTotal' && /\bentryTotal\b/.test(v.formula)))) {
-      let fault = useWritten(comp, answers, i, binding)
+      let fault = useWritten(comp, answers, i, binding, resolvedChoice)
       if (fault.length > 0) { failed.set(v.id, fault) }
       comp.bindings.set(v.id, binding)
       continue
@@ -2287,6 +2291,9 @@ function readCompositionWithStart(body: string, sketch: Sketch, widget: boolean,
       comp.countdownFrom = id
       comp.countdownUnit = 'minutes'
     }
+    // Keep the selected duration in the summary. The clock above Start must show time remaining.
+    let length = comp.bindings.get(comp.countdownFrom)
+    if (length !== undefined && length.show === 'hero') { length.show = 'stat' }
   }
 
   let effectIds: string[] = []
@@ -4340,6 +4347,16 @@ export function screenPlan(comp: Composition, blockValues: Map<string, string>[]
   plan.globals.set('__SUPPORTING__', inQuotes(sketch.subtitle))
   // A clock says what a timed screen is about; a list icon says nothing about the subject, so a screen with only a list gets none.
   plan.globals.set('__HEADER_ICON__', hasClock(sketch) ? 'clock' : '')
+  // The writer fills the hole later. Only a live interaction can precede a calculated result.
+  // Keep the rule with the plan so previously saved screens keep their order.
+  if (!comp.widget && comp.custom.length > 0 && comp.blocks.length === 0 && comp.events.length === 0) {
+    let result = sketch.values.some((v: SketchValue): boolean => !v.hidden && comp.bindings.has(v.id))
+    if (sketch.hasCountdown && !result && sketch.list === null) {
+      plan.globals.set('__CONTROLS_FIRST__', 'duration')
+    } else if (!hasClock(sketch) && (result || comp.inputs.length > 0 || sketch.list !== null)) {
+      plan.globals.set('__CONTROLS_FIRST__', result ? 'live' : 'direct')
+    }
+  }
 
   for (let input of comp.inputs) { plan.state.push(new StateItem(input.id, 'input', inputType(input), input.label)) }
   for (let k of sketch.constants) { plan.state.push(new StateItem(k.id, 'constant', 'number', k.label)) }
@@ -4347,7 +4364,7 @@ export function screenPlan(comp: Composition, blockValues: Map<string, string>[]
   if (hasClock(sketch)) { plan.state.push(new StateItem('clock', 'clock', 'number', sketch.hasCountdown ? sketch.countdown : sketch.stopwatch)) }
   if (sketch.list !== null) { plan.state.push(new StateItem('entries', 'list', 'LogEntry[]', sketch.list.label)) }
 
-  // The composer's parts, then the catalogue's sections, then the custom section: the order they are on the screen in.
+  // Keep component numbers stable even when a view goes first.
   let parts = compositionParts(comp)
   for (let p of parts) { plan.components.push(new PlanComponent(FILL_PART, p, new Map<string, string>())) }
   let blocks = compositionBlocks(comp)

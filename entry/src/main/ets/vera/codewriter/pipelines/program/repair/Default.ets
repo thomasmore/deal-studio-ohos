@@ -19,6 +19,7 @@ export class PromptProgramRepairPipeline implements ProgramRepairPipeline {
     options.grammar = request.sampling.grammar
     options.topP = request.sampling.topP
     options.seed = request.sampling.seed
+    options.repair = true
     options.label = request.thinking ? 'A section of its own, thinking' : 'A section of its own'
     let suffix = await inference.complete(prefix, options, cancellation)
     throwIfCancelled(cancellation)

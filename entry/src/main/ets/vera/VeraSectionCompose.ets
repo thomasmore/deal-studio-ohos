@@ -237,6 +237,35 @@ function paneLabel(spec: FragmentSpec, taken: string[]): string {
   return out
 }
 
+/** Exclude comments and quoted examples. Keep only the styles and handler names used below. */
+function controlSource(source: string): string {
+  return source.replace(/"(?:\\.|[^"\\])*"|\/\/[^\n]*/g, (s: string): string => {
+    if (s.startsWith('//')) { return '' }
+    return /^"(primary|hero|c_\w+|onStart|onStop|onReset|onTick)"$/.test(s) ? s : '""'
+  })
+}
+
+/** Prefer a directly operated view over setup. Leave record consumers and auxiliary actions in place. */
+function directControls(spec: FragmentSpec, priority: string): boolean {
+  if (spec.kind !== 'custom' || spec.stateFields.length === 0) { return false }
+  let view = controlSource(spec.viewBlock)
+  if (/\bstate\s*\.\s*entries\b/.test(view)) { return false }
+  if (priority === 'duration') {
+    // A surface can use the configured duration but drive itself through frame and pointer events.
+    // If it uses the built-in clock's state or handlers, keep Start first. Inspect before passthrough.
+    if (!/\bui\.Surface\s*\([^;()]*,\s*"c_\w+"\s*,\s*"c_\w+"\s*\)/.test(view)) { return false }
+    let code = view + '\n' + controlSource(spec.functions)
+    return /\bcountdownSeconds\s*\(/.test(code) && !/\b(onStart|onStop|onReset|onTick)\b/.test(code) &&
+      !/\.\s*(running|elapsedMs|finished)\b|[{,]\s*(running|elapsedMs|finished)\s*:(?!\s*(number|boolean)\b)/.test(code)
+  }
+  if (/\bui\.Surface\s*\([^;()]*,\s*"c_\w+"\s*\)/.test(view)) { return true }
+  if (/\bui\.Ticker\s*\(/.test(view) && /\bui\.(Button|IconButton|Cell|ListItem|NumberListItem)\s*\(/.test(view)) { return true }
+  if (priority !== 'direct') { return false }
+  if (/\bui\.Path\s*\([^;()]*,\s*"c_\w+"\s*,/.test(view)) { return true }
+  if (/\bui\.(TextField|NumberField|DateField|TimeField)\s*\(/.test(view) && !/\bui\.Section\s*\(\s*"hero"/.test(view)) { return false }
+  return /\bui\.Button\s*\(\s*"primary"/.test(view)
+}
+
 export function composeFragments(specAt: (FragmentSpec | null)[], globalValues: Map<string, string>,
     instanceValues: Map<string, string>[]): string {
 
@@ -320,6 +349,8 @@ export function composeFragments(specAt: (FragmentSpec | null)[], globalValues: 
   let tabPanes: string[] = []
   // Blocks drawn first (FragmentSpec.viewFirst) go before the rest, in their own order; their numbers stay those of their places.
   let firstBlocks: string[] = []
+  let controls: string[] = []
+  let priority = widget ? '' : (globalValues.get('__CONTROLS_FIRST__') ?? '')
   for (let i = 0; i < specAt.length; i++) {
     let spec = specAt[i]
     if (spec === null) { continue }
@@ -337,9 +368,11 @@ export function composeFragments(specAt: (FragmentSpec | null)[], globalValues: 
       tabNames.push(paneLabel(spec, tabNames))
       tabPanes.push(name)
     }
-    if (spec.viewFirst && pane < 0) { firstBlocks.push(block) } else { viewBlocks.push(block) }
+    if (spec.viewFirst && pane < 0) { firstBlocks.push(block) }
+    else if (priority.length > 0 && directControls(spec, priority)) { controls.push(block) }
+    else { viewBlocks.push(block) }
   }
-  viewBlocks = firstBlocks.concat(viewBlocks)
+  viewBlocks = firstBlocks.concat(controls).concat(viewBlocks)
 
   let bannerShow = globalValues.get('__BANNER_SECTION__') === 'show'
   let theme = globalValues.get('__THEME__')

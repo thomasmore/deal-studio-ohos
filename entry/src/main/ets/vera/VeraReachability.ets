@@ -5,6 +5,7 @@
 import { VirtualMachine, deserializeVbc2, RuntimeValue, VeraNumberValue, VeraStringValue,
   VeraBooleanValue, VeraArrayValue, VeraObjectValue, encodeRuntimeValue, decodeRuntimeValue } from './VeraInterpreter'
 import { UiHostEnvironment, VeraUiNode, decodeVeraUi } from './VeraUi'
+import { pointerValue } from './VeraGfx'
 
 const MAX_STATES: number = 192
 const MAX_ACTIONS: number = 768
@@ -112,6 +113,114 @@ function note(result: ReachabilityResult, text: string): void {
     result.observations.push(text)
     if (result.observations.length > 12) { result.observations.shift() }
   }
+}
+
+function touchableSurface(node: VeraUiNode): boolean {
+  return node.kind === 'surface' && node.value.startsWith('c_') && node.minimum > 0 && node.maximum > 0
+}
+
+class ClockTap {
+  node: VeraUiNode
+  x: number
+  y: number
+  name: string
+  constructor(node: VeraUiNode, fraction: number = 0) {
+    this.node = node
+    this.x = node.minimum * fraction
+    this.y = node.maximum * fraction
+    this.name = node.kind === 'surface' ? node.value + '(' + this.x.toString() + ',' + this.y.toString() + ')' :
+      node.action + '(' + node.eventValue.toString() + ')'
+  }
+}
+
+function clockTaps(nodes: VeraUiNode[]): ClockTap[] {
+  let taps: ClockTap[] = []
+  for (let node of nodes) {
+    if (touchableSurface(node)) {
+      // Opposite quarters cover both horizontal and vertical pairs.
+      taps.push(new ClockTap(node, 0.25), new ClockTap(node, 0.75))
+    } else if (node.action.startsWith('c_') &&
+      ['button', 'cell', 'iconbutton', 'listitem', 'numberlistitem'].indexOf(node.kind) >= 0) {
+      taps.push(new ClockTap(node))
+    }
+    if (taps.length >= 4) { break }
+  }
+  return taps.slice(0, 4)
+}
+
+/**
+ * Follow the built-in Start, its ticker and up to two taps on the rendered controls. Probe two points
+ * on a touch surface and distinguish a frame's effect from a tap's. A disabled or unchanged control
+ * may legitimately need more time or an input first, so these are observations for the semantic check.
+ */
+export function clockControlObservations(vbc2: string): string[] {
+  let host = new ReachHost()
+  let vm = new VirtualMachine(deserializeVbc2(vbc2), host, 100000)
+  let steps = 0
+  let run = (name: string, args: RuntimeValue[]): RuntimeValue => {
+    if (steps >= 500000) { throw new Error('Clock observation budget') }
+    try { return vm.execute(name, args) } finally { steps += vm.stepsExecuted() }
+  }
+  let draw = (state: RuntimeValue): VeraUiNode[] => visible(decodeVeraUi(run('view', [clone(state)])))
+  let tick = (state: RuntimeValue): RuntimeValue => {
+    let node = draw(state).find((n: VeraUiNode): boolean => n.kind === 'ticker' && n.tickerId === 'clock' &&
+      n.action === 'onTick' && n.checked && n.minimum > 0)
+    if (node === undefined) { return state }
+    return run(node.action, [clone(state), new VeraNumberValue(node.minimum)])
+  }
+  let press = (state: RuntimeValue, tap: ClockTap): RuntimeValue => {
+    let node = tap.node
+    if (node.kind !== 'surface') {
+      return run(node.action, [clone(state), new VeraNumberValue(node.eventValue)])
+    }
+    let down = run(node.value, [clone(state), pointerValue('down', 0, tap.x, tap.y)])
+    let present = draw(down).some((n: VeraUiNode): boolean =>
+      touchableSurface(n) && n.enabled && n.value === node.value && n.label === node.label)
+    if (!present) { return down }
+    return run(node.value, [down, pointerValue('up', 0, tap.x, tap.y)])
+  }
+  let observations: string[] = []
+  let inspect = (state: RuntimeValue, path: string, branch: boolean): void => {
+    let nodes = draw(state)
+    let statuses: string[] = []
+    let surface = nodes.find((n: VeraUiNode): boolean => touchableSurface(n) && n.action.startsWith('c_'))
+    if (surface !== undefined) {
+      let next = run(surface.action, [clone(state), new VeraNumberValue(16)])
+      statuses.push(surface.action + '(16)' + (stateKey(next) !== stateKey(state) ? ' changed state' : ' left state unchanged'))
+      state = next
+      nodes = draw(state)
+    }
+    let taps = clockTaps(nodes)
+    if (taps.length === 0 && statuses.length === 0) { return }
+    let before = stateKey(state)
+    if (before.length > MAX_STATE_SIZE) { return }
+    let remaining = branch ? 2 : 0
+    let index = observations.length
+    observations.push('')
+    for (let tap of taps) {
+      if (!tap.node.enabled) { statuses.push(tap.name + ' disabled'); continue }
+      let after = press(state, tap)
+      let changed = stateKey(after) !== before
+      statuses.push(tap.name + (changed ? ' changed state' : ' left state unchanged'))
+      if (changed && remaining > 0) {
+        remaining--
+        inspect(tick(after), path + ' -> ' + tap.name, false)
+      }
+    }
+    observations[index] = path + ': ' + statuses.join(', ')
+  }
+  try {
+    let initial = run('init', [])
+    let nodes = draw(initial)
+    let start = nodes.find((n: VeraUiNode): boolean => n.kind === 'button' && n.action === 'onStart' && n.enabled)
+    if (start === undefined) { return [] }
+    if (nodes.some(touchableSurface)) { inspect(initial, 'idle', false) }
+    inspect(tick(run(start.action, [initial, new VeraNumberValue(start.eventValue)])), 'onStart', true)
+  } catch (_e) {
+    // Effects remain disallowed. Neither an unsupported operation nor a budget limit proves a control is broken.
+    return []
+  }
+  return observations
 }
 
 /** Runs on fresh disposable state; every branch is deep-cloned, including apps that mutate arrays in place. */

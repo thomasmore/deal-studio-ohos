@@ -6,6 +6,7 @@ import { layoutEditRequest, readLayoutChange } from './LayoutEditChoices'
 import { migrateLayoutState } from './LayoutState'
 import { compileVeraSource } from './VeraCompiler'
 import { smokeRun } from './VeraSmoke'
+import { Stage, WHO_PHONE } from './RunStages'
 import { OperationCancellation, throwIfCancelled } from './OperationCancellation'
 
 // The screen view combines all parts. Handlers may also construct the entire State. Regenerate
@@ -38,19 +39,23 @@ export type LayoutSelector = (body: string) => Promise<string>
 
 /** No match or stale metadata goes to normal source editing. A failed data migration must not. */
 export async function editLayout(ask: string, record: Composition, source: string, snapshot: string,
-    select: LayoutSelector, cancellation?: OperationCancellation): Promise<EditResult> {
+    select: LayoutSelector, cancellation?: OperationCancellation, stages?: Stage[]): Promise<EditResult> {
   let out = new EditResult()
-  out.note = 'layout edit unavailable'
+  out.note = 'The saved layout no longer matches the program.'
   throwIfCancelled(cancellation)
   try {
     let before = loadLayoutRecipe(record.layoutRecipe)
     if (before === null || !rebuilds(record, source) || !matches(record, before)) { return out }
+    out.note = 'No compatible layout changes were available.'
     let request = layoutEditRequest(ask, before)
     if (request.length === 0) { return out }
+    out.note = 'The selector could not confirm one change for the entire request.'
     let reply = await select(request)
     throwIfCancelled(cancellation)
     let after = loadLayoutRecipe(record.layoutRecipe)
     if (after === null || !readLayoutChange(ask, after, reply)) { return out }
+    out.note = 'The proposed layout could not be rebuilt safely.'
+    let started = Date.now()
     let next = renderParts(record, after)
     if (next === null) { return out }
     next.layoutRecipe = saveLayoutRecipe(after)
@@ -59,11 +64,17 @@ export async function editLayout(ask: string, record: Composition, source: strin
     if (saved === null || checked === null || !matches(saved, checked)) { return out }
     let candidate = composeFrom(next)
     if (candidate === source || !rebuilds(saved, candidate)) { return out }
+    stages?.push(new Stage('Rebuild layout', WHO_PHONE, Date.now() - started))
+    started = Date.now()
+    out.note = 'The proposed program did not pass validation.'
     let compiled = compileVeraSource(candidate)
     if (smokeRun(compiled).length > 0) { return out }
+    stages?.push(new Stage('Compile and validate', WHO_PHONE, Date.now() - started))
+    started = Date.now()
     out.unsafe = true
     out.note = 'Could not preserve your data for this change. The original app is unchanged.'
     let carried = migrateLayoutState(before, checked, compiled.vbc2, snapshot)
+    stages?.push(new Stage('Check and migrate state', WHO_PHONE, Date.now() - started))
     throwIfCancelled(cancellation)
     if (carried === null || (snapshot.length > 0 && carried.length === 0)) { return out }
     out.migratedState = carried
