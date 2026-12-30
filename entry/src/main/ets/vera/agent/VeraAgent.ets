@@ -19,7 +19,7 @@ import { saveLayoutRecipe } from '../LayoutRecipe'
 import { blockDefaults } from '../VeraTemplateContent'
 import { AgentQuestion, Asked, PersonAnswer, askBlocking } from './AgentQuestions'
 import { isScene, Replaced, inputsOnlyForCustom, composePlanEnabled, provisionalProgram, sketchPlan, assembleProgram, screenPlan, partCount, customInputs, partsContract, ComposeResult, Composition, Sketch, SketchInput, SketchLive } from '../VeraCompose'
-import { ScreenPlan, PlanSlot, PlanComponent, assemblePlan, FILL_BLOCK, FILL_PART, FILL_REPORTED } from '../ScreenPlan'
+import { ScreenPlan, PlanSlot, assemblePlan, FILL_BLOCK, FILL_PART, FILL_EFFECT, FILL_REPORTED } from '../ScreenPlan'
 import { compileVeraSource } from '../VeraCompiler'
 import { Repaired, settleProgram, checkProgram } from './AgentRepair'
 import { claimsDone, putBack } from './AgentClaims'
@@ -527,18 +527,22 @@ async function planRemaining(saved: PreparedAgent, host: AgentHost, started: num
   if (ready && !host.cancelled()) {
     // Check layout claims and outstanding prose together against the exact program. A timeout,
     // an omitted verdict or a negative answer leaves the writer responsible for that need.
-    let owner = plan.components.findIndex((c: PlanComponent): boolean => c.fill === FILL_BLOCK)
-    let local = owner < 0
-    if (local) { owner = plan.components.findIndex((c: PlanComponent): boolean => c.fill === FILL_PART) }
+    // A filled slot, not the presence of a scaffold component, gives verification an owner.
+    let owner = plan.slots.find((s: PlanSlot): boolean => s.fill === FILL_BLOCK && s.by >= 0)
+    if (owner === undefined) {
+      owner = plan.slots.find((s: PlanSlot): boolean => (s.fill === FILL_PART || s.fill === FILL_EFFECT) && s.by >= 0)
+    }
     let open = plan.toWrite().filter((s: PlanSlot): boolean => !s.phone && !isScene(s.need) && s.id.startsWith('custom.') &&
       !s.need.startsWith('the figure "'))
     let needs = comp.claimed.concat(open.map((s: PlanSlot): string => s.need))
-    let verified = owner < 0 ? [] : await claimsDone(needs, request.prompt, assemblePlan(plan, true), host.askJev, cancellation)
+    let verified = owner === undefined ? [] : await claimsDone(needs, request.prompt, assemblePlan(plan, true), host.askJev, cancellation)
     checkAgent(host)
     let missing = comp.claimed.filter((need: string): boolean => verified.indexOf(need) < 0)
     if (missing.length > 0) { putBack(plan, missing) }
-    for (let slot of open) {
-      if (verified.indexOf(slot.need) >= 0) { plan.fillWith(slot, local ? FILL_PART : FILL_BLOCK, owner, 'verified on the screen') }
+    if (owner !== undefined) {
+      for (let slot of open) {
+        if (verified.indexOf(slot.need) >= 0) { plan.fillWith(slot, owner.fill, owner.by, 'verified on the screen') }
+      }
     }
     if (needs.length > 0) {
       comp.answers.push('functional.verified=' + verified.length.toString() + ',remaining=' + plan.toWrite().length.toString())

@@ -96,9 +96,10 @@ const custom = new FragmentSpec('custom', '', '', [], '', '', '',
 assert.deepEqual(roundTrip(mixed, custom).custom, mixed.custom)
 assert.ok(!saveLayoutRecipe(mixed).includes('Custom literal stays separate'))
 
-const specialist = compose({title: 'Tea', constants: [
-  {id: 'brew', value: 7, measure: 'minutes'}, {id: 'rest', value: 2, measure: 'minutes'},
-  {id: 'rounds', value: 3, measure: 'count'}
+const specialist = compose({title: 'Tea', inputs: [
+  {id: 'brew', value: 7, measure: 'minutes', min: 1, max: 240},
+  {id: 'rest', value: 2, measure: 'minutes', min: 0, max: 120},
+  {id: 'rounds', value: 3, measure: 'count', min: 1, max: 50}
 ], countdown: {label: 'Brew', length: 'brew'}, other: ['Show tea notes']}, {
   'countdown.length': 'brew', 'functional.clock': 'interval_timer',
   'functional.setting.brew': 'work', 'functional.setting.rest': 'rest', 'functional.setting.rounds': 'rounds'

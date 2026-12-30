@@ -10,7 +10,7 @@ const {loadVera, sourceRoot} = require('./source-loader')
 const {UI} = require('./record-ui')
 const {Composition, parseSketch, screenPlan} = loadVera('VeraCompose')
 const {saveLayoutRecipe} = loadVera('LayoutRecipe')
-const {compileVeraSource, preservesStateTypes} = loadVera('VeraCompiler')
+const {compileVeraSource, preservesStateTypes, appUsesWidgetError, widgetRefinementError} = loadVera('VeraCompiler')
 const {VersionMetrics} = loadVera('VersionMetrics')
 const {ModelGateway, ModelSettings} = loadVera('harness/model/ModelGateway')
 const {ModelPricing} = loadVera('harness/model/Pricing')
@@ -31,9 +31,10 @@ function extract(source, pattern) {
   assert.ok(match, `Missing host extraction: ${pattern}`)
   return match[0]
 }
-const methods = ['aboutToAppear', 'loadWidgetState', 'layoutPreviewKeys', 'previewSnapshot', 'doRefine',
+const methods = ['aboutToAppear', 'protectsLayoutState', 'loadVersionState', 'loadWidgetState', 'widgetSaveState',
+  'checkWidgetSave', 'layoutPreviewKeys', 'previewSnapshot', 'doRefine',
   'modelRequestHistory', 'prepareRequest', 'tryStructuralEdit', 'acceptRequest', 'refineWithModel',
-  'refineByEdits', 'carryLayoutInto', 'hasResult', 'isSaved', 'keepWidget', 'commitSave', 'versionCount',
+  'refineByEdits', 'appElapsed', 'carryLayoutInto', 'hasResult', 'isSaved', 'keepWidget', 'commitSave', 'versionCount',
   'originLabel', 'copyMetrics', 'currentBase', 'restoreBase', 'editRequest', 'send']
 const {outputText, diagnostics} = ts.transpileModule([
   extract(previewSource, /^export class VeraPreviewController\b[\s\S]*?^\}/m).replace(/^export /, ''),
@@ -99,6 +100,8 @@ function memoryStore() {
   return {
     reads, saves, init() {}, listVersions: () => versions,
     getVersion: (_project, id) => versions.find(v => v.id === id) || null,
+    getLatestVersion: () => versions[0] || null,
+    getProject: () => ({name: 'Training'}),
     async loadState(...args) { reads.push(args); return states.get(key(...args)) || '' },
     async createVersion(...args) {
       saves.push(args)
@@ -116,7 +119,11 @@ function fixture(store = memoryStore(), id = initial.id) {
   let selection = 'edit', candidate, structural, fallback
   const dependencies = {
     store, VersionMetrics, ModelGateway, ModelSettings, ModelPricing,
-    compositionFromJson, compositionToJson, rebuilds, editLayout, validateLayoutCarry, preservesStateTypes, veraStateStamp, hasWidgetFunction,
+    compositionFromJson, compositionToJson, rebuilds, editLayout, validateLayoutCarry, preservesStateTypes, veraStateStamp,
+    hasWidgetFunction, appUsesWidgetError, widgetRefinementError,
+    WIDGET_ASK: 'The home-screen widget should show: ',
+    validateWidgetOffMain: async () => { throw new Error('unexpected widget validation') },
+    TAB_WIDGET: 'widget',
     settings: {init() {}, hasExaKey: () => false, getBaseUrl: () => 'https://fixture.invalid',
       cloudDialect: () => 'deepseek', getReasoningEffort: () => 'high', getApiKey: () => 'fixture', getModel: () => 'host', getCloudModel: () => 'host',
       useLocalModel: () => false, useLocalSelector: () => false, useJevProxy: () => false,
@@ -140,10 +147,11 @@ function fixture(store = memoryStore(), id = initial.id) {
   const controller = new VeraPreviewController()
   const page = Object.assign(new GeneratePage(), {
     params: {projectId: 'project', baseVersionId: id}, projectId: '', baseError: '', makeWidget: false,
+    refreshWidgetCards() {}, widgetBase: '', widgetPassed: '', requestLabel: '',
     compiledSource: '', compiledVbc2: '', savedVbc2: '', compositionJson: '', templateKinds: [],
     carriedState: '', liveState: '', widgetSeed: '', layoutStateActive: false, layoutPreviewId: 0,
     previewController: controller, requestHistory: '', acceptedBase: null, acceptedMetrics: null,
-    stages: [], metricHistory: [], telemetry: new RunTelemetry(), runId: 0, snapshotRequestId: 0, status: '',
+    stages: [], questionWaitMs: 0, removalWaitMs: 0, metricHistory: [], telemetry: new RunTelemetry(), runId: 0, snapshotRequestId: 0, status: '',
     disposed: false, generating: false, saving: false, snapshotting: false, widgetStateLoading: false,
     rewriting: false, widgetChecking: false, refinePrompt: '', rewriteNext: false,
     hostContext: () => ({filesDir: '/fixture'}), loadResources: async () => {},
@@ -213,10 +221,54 @@ test('rejects invalid saved state instead of mounting with defaults', async () =
   const f = fixture()
   f.store.loadState = async () => 'not a state snapshot'
   await f.open()
-  assert.match(f.page.baseError, /Could not restore the saved data/)
+  assert.match(f.page.baseError, /saved data does not fit/)
   assert.deepEqual(f.page.layoutPreviewKeys(), [])
   assert.equal(f.page.carriedState, '')
   assert.equal(f.page.liveState, '')
+})
+
+test('creating a widget cannot turn incompatible protected state into an empty seed', async () => {
+  const f = fixture(), {page, store} = f
+  // No recipe remains after an ordinary source edit; the explicit flag still protects its data.
+  const protectedBase = {...initial, composition: '', preserveLayoutState: true}
+  const getVersion = store.getVersion
+  store.getVersion = (project, id) => id === initial.id ? protectedBase : getVersion(project, id)
+  const read = store.loadState
+  page.params.makeWidget = '1'
+  store.loadState = async (...args) => {
+    await read(...args)
+    if (args[4]) throw new Error('PROJECT_STATE_INCOMPATIBLE')
+    return ''
+  }
+  await f.open()
+  assert.match(page.baseError, /PROJECT_STATE_INCOMPATIBLE/)
+  assert.deepEqual(store.reads.at(-1), ['project', initial.id, veraStateStamp(initial.vbc2), 0, true])
+
+  // Also check a snapshot that becomes incompatible after widget generation, just before Save.
+  store.loadState = read
+  const ready = fixture(store)
+  ready.page.params.makeWidget = '1'
+  await ready.open()
+  assert.equal(ready.page.baseError, '')
+  assert.equal(ready.page.carriedState, initialState)
+  const source = initial.source + '\nfunction widget(state: AppState): ui.View { return ui.Text("body", "Workouts"); }'
+  const vbc2 = compileVeraSource(source).vbc2
+  const widgetPassed = vbc2 + '\0' + initialState
+  Object.assign(ready.page, {compiledSource: source, compiledVbc2: vbc2, widgetPassed: vbc2 + '\0'})
+  store.loadState = async (...args) => {
+    if (args[4]) throw new Error('PROJECT_STATE_INCOMPATIBLE')
+    return ''
+  }
+  assert.equal(await ready.page.checkWidgetSave(), false)
+  assert.match(ready.page.status, /PROJECT_STATE_INCOMPATIBLE/)
+  assert.equal(await ready.page.commitSave(), false)
+  assert.equal(store.saves.length, 0)
+  assert.equal(store.getLatestVersion().id, initial.id)
+  store.loadState = read
+  ready.page.widgetPassed = widgetPassed
+  assert.equal(await ready.page.commitSave(), true, ready.page.status)
+  assert.equal(store.saves[0][10], initialState)
+  assert.equal(store.saves[0][12], true)
 })
 
 test('accepts a structural edit, remounts with migrated rows, and ignores the old preview callback', async () => {

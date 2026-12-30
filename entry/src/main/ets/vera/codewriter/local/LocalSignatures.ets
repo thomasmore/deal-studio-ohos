@@ -132,7 +132,7 @@ const STD_ARGUMENTS: string[][] = [
   ['strings.length', 's'], ['strings.substring', 's', 'start', 'end'], ['strings.contains', 's', 'part'],
   ['strings.startsWith', 's', 'part'], ['strings.endsWith', 's', 'part'], ['strings.replace', 's', 'from', 'to'],
   ['strings.split', 's', 'separator'], ['strings.trim', 's'], ['strings.toUpperCase', 's'], ['strings.toLowerCase', 's'],
-  ['strings.toNumber', 's', 'fallback'],
+  ['strings.toNumber', 's', 'fallback'], ['strings.fromNumber', 'value'],
 ]
 
 function stdArguments(name: string): string[] {

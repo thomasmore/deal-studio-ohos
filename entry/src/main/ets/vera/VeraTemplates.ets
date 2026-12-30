@@ -2176,7 +2176,7 @@ function focusSecondsIDX(state: AppState): number {
     let restShown: number = math.round(state.restSecIDX / 60);
     if (state.inSecondsIDX) { unit = "seconds"; workShown = state.workSecIDX; restShown = state.restSecIDX; }
     sections.push(ui.Section("supporting", "", "", [
-      ui.NumberField("default", "__WORK_LABEL_IDX__ (" + unit + ")", workShown, 1, 240, "setWorkIDX"),
+      ui.NumberField("default", "__WORK_LABEL_IDX__ (" + unit + ")", workShown, __WORK_MIN_IDX__, 240, "setWorkIDX"),
       ui.NumberField("default", "__REST_LABEL_IDX__ (" + unit + ")", restShown, 0, 120, "setRestIDX"),
       ui.NumberField("default", "Rounds", state.roundsIDX, 1, 50, "setRoundsIDX")
     ]));
@@ -2193,6 +2193,7 @@ function focusSecondsIDX(state: AppState): number {
     [new PortSpec('writes', 'round', 'number', 'state.roundIDX', '', true),
      new PortSpec('writes', 'focus_seconds_done', 'number', 'focusSecondsIDX(state)', '', true)]
   )
+  spec.hostFields = [new ContentFieldSpec('__WORK_MIN_IDX__', 'work_min', '1', 'Minimum in the displayed unit', 1, true)]
   spec.tab = 'Timer'
   return spec
 }

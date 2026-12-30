@@ -49,7 +49,7 @@ function deferred() {
 
 class Data {}
 const Generate = load('GeneratePage', ['doRefine', 'refineWithModel', 'commitSave', 'setFullscreen', 'openWhole', 'showAgent', 'send',
-  'hasResult', 'stopGeneration', 'aboutToDisappear'], {
+  'hasResult', 'stopGeneration', 'aboutToDisappear', 'appElapsed'], {
   WIDGET_ASK: 'Widget: ', MAX_RETRIES: 3, TAB_PREVIEW: 'preview',
   templateSelectEnabled: () => false, surfaceRouteEnabled: () => false, refineEditEnabled: () => false, drawsSurface: () => false,
   generationOutcome: () => ({route:'Written',reason:''}), settings: {useLocalSelector: () => false}, SourceDelta: Data, READY_NOTE_MS: 3000, trace() {}, setTimeout: () => 1, clearTimeout() {}
@@ -67,7 +67,7 @@ function generate() {
     activeOperation: {cancel() {}, isCancelled: () => false}, pageLife: {cancel() {}}, keyboardWindow: null,
     prepareRequest() {}, beginOperation() { return this.activeOperation }, resetRunMetrics() {}, startRun() {},
     startAttemptOne() { calls.model++; calls.compile++ }, finishMetrics() {}, settleQuestion() {}, scrollDown() {},
-    genStartTime: Date.now(), acceptRequest() {}, closeRun() {}
+    genStartTime: Date.now(), questionWaitMs: 0, removalWaitMs: 0, acceptRequest() {}, closeRun() {}
   })
   return {page, gate, calls}
 }

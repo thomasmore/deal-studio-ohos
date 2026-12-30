@@ -270,6 +270,7 @@ export struct GeneratePage {
   private metricReason: string = ''
   private metricPreserved: boolean = false
   private removalWaitStarted: number = 0
+  private removalWaitMs: number = 0
   private metricFeatures: string[] = []
   /** The small model calls of this run (text for blocks, function bodies, second opinion, UI choice), for the Metrics tab. */
   @State sideCalls: ModelInvocation[] = []
@@ -498,6 +499,7 @@ export struct GeneratePage {
     this.metricFeatures = []
     this.questionWaitMs = 0
     this.removalWaitStarted = 0
+    this.removalWaitMs = 0
     this.metricSelection = -1
     this.metricUsageOpen = false
     this.metricHistoryAtStart = this.metricHistory.length
@@ -564,9 +566,9 @@ export struct GeneratePage {
     if (this.questionWaitMs > 0) {
       this.stages.push(new Stage('Your answers', WHO_YOU, this.questionWaitMs))
     }
-    if (this.removalWaitStarted > 0) {
-      this.stages.push(new Stage('Confirm screen removal', WHO_YOU, Date.now() - this.removalWaitStarted))
-      this.removalWaitStarted = 0
+    this.finishRemovalWait()
+    if (this.removalWaitMs > 0) {
+      this.stages.push(new Stage('Confirm screen removal', WHO_YOU, this.removalWaitMs))
     }
     this.tools = toolCalls()
     this.selectorMetrics = selectorCalls(this.activeOperation)
@@ -579,7 +581,7 @@ export struct GeneratePage {
       this.telemetry.recordSelectors(selectors.inputTokens, selectors.cacheHitTokens, selectors.outputTokens,
         selectors.estimatedUsd, selectors.partial)
     }
-    let elapsed = Math.max(0, Date.now() - this.genStartTime - yourMs(this.stages))
+    let elapsed = this.appElapsed(Date.now() - this.genStartTime)
     this.telemetry.finishRun(elapsed)
     this.writeRunLog()
     this.metricRunId = -1
@@ -773,6 +775,19 @@ export struct GeneratePage {
     return context
   }
 
+  private protectsLayoutState(version: Version): boolean {
+    return version.preserveLayoutState || version.composition.length > 0
+  }
+
+  /** A non-absent snapshot that cannot be restored must not become an empty seed. */
+  private async loadVersionState(project: string, version: Version, strict: boolean): Promise<string> {
+    const saved = await store.loadState(project, version.id, veraStateStamp(version.vbc2), 0, strict)
+    if (strict && saved.length > 0 && validateLayoutCarry(version.vbc2, saved) === null) {
+      throw new Error('The saved data does not fit this version.')
+    }
+    return saved
+  }
+
   /** Both widget creation and a recipe-backed edit start from the stamped state of the selected version. */
   private async loadWidgetState(version: Version): Promise<void> {
     const widget = this.makeWidget
@@ -784,12 +799,8 @@ export struct GeneratePage {
       controller === this.previewController && (widget || this.layoutStateActive)
     this.widgetStateLoading = true
     try {
-      const saved = await store.loadState(project, version.id, veraStateStamp(version.vbc2), 0, !widget)
+      const saved = await this.loadVersionState(project, version, !widget || this.protectsLayoutState(version))
       if (!current()) { return }
-      if (!widget && saved.length > 0 && validateLayoutCarry(version.vbc2, saved) === null) {
-        this.baseError = 'Could not restore the saved data for this version.'
-        return
-      }
       this.carriedState = saved
       if (widget) { this.widgetSeed = saved } else { this.liveState = saved }
     } catch (e) {
@@ -854,7 +865,7 @@ export struct GeneratePage {
           this.widgetBase = this.widgetFresh ? withoutWidget(v.source) : v.source
           this.bindFormId = params.formId || ''
           this.refreshWidgetCards()
-        } else if (this.recordBench.length === 0 && (v.preserveLayoutState || v.composition.length > 0)) {
+        } else if (this.recordBench.length === 0 && this.protectsLayoutState(v)) {
           // A retired renderer invalidates only the recipe, never the saved state or the source.
           this.layoutStateActive = true
           if (v.vbc2.length === 0) { this.baseError = 'The selected version has no compiled program.' }
@@ -1284,7 +1295,7 @@ export struct GeneratePage {
     // The time the person took to answer a question of the plan is theirs: said apart, not counted as the app's.
     let waited: number = this.questionWaitMs
     // Where the time went (the plan, the choosing, the sketch) is on the Metrics tab, not in this line.
-    this.status = 'Ready in ' + ((this.totalMs - waited) / 1000).toFixed(1) + ' s' +
+    this.status = 'Ready in ' + (this.appElapsed(this.totalMs) / 1000).toFixed(1) + ' s' +
       (waited > 0 ? ' (and ' + (waited / 1000).toFixed(1) + ' s waiting for your answer)' : '') +
       (composed.dropped.length > 0 ? ' · ' + composed.dropped.length.toString() + (composed.dropped.length === 1 ? ' part' : ' parts') +
         ' not included (Metrics)' : '')
@@ -1419,11 +1430,20 @@ export struct GeneratePage {
         this.allowedScreenRemovals = removed.slice()
       }
     } catch (_e) { /* Dismissing the dialog never permits a removal. */ }
-    if (run === this.runId && this.removalWaitStarted > 0) {
-      this.stages.push(new Stage('Confirm screen removal', WHO_YOU, Date.now() - this.removalWaitStarted))
+    if (run === this.runId) { this.finishRemovalWait() }
+    return this.allowedScreenRemovals
+  }
+
+  private appElapsed(total: number): number {
+    return Math.max(0, total - this.questionWaitMs - this.removalWaitMs)
+  }
+
+  /** A rewrite may clear the stage list, but it does not start a new request. */
+  private finishRemovalWait(): void {
+    if (this.removalWaitStarted > 0) {
+      this.removalWaitMs += Math.max(0, Date.now() - this.removalWaitStarted)
       this.removalWaitStarted = 0
     }
-    return this.allowedScreenRemovals
   }
 
   private async runAttempt(userPrompt: string, errorFeedback: string, operation: OperationController): Promise<void> {
@@ -2152,7 +2172,7 @@ export struct GeneratePage {
     this.compiled = true
     this.compileErrors = ''
     this.refinePrompt = ''
-    this.status = 'Changed in ' + (this.totalMs / 1000).toFixed(1) + ' s ' + how
+    this.status = 'Changed in ' + (this.appElapsed(this.totalMs) / 1000).toFixed(1) + ' s ' + how
     if (!this.metricReason && !record?.layoutRecipe) {
       this.metricReason = 'The previous program had no reusable layout recipe.'
     }
@@ -2220,7 +2240,7 @@ export struct GeneratePage {
     this.compiled = true
     this.compileErrors = ''
     this.refinePrompt = ''
-    this.status = 'Changed in ' + (this.totalMs / 1000).toFixed(1) + ' s' +
+    this.status = 'Changed in ' + (this.appElapsed(this.totalMs) / 1000).toFixed(1) + ' s' +
       (made.edits > 0 ? ' by ' + made.edits.toString() + ' edit(s)' : ', written again') +
       (made.rounds > 0 ? ', ' + made.rounds.toString() + ' repair round(s)' : '') + ', played before serving'
     // Accept after compiled and status are final: the run log records the
@@ -2390,7 +2410,7 @@ export struct GeneratePage {
       this.status = 'The app changed while this widget was being made. Make the widget again.'
       return null
     }
-    let saved = await store.loadState(project, base.id, veraStateStamp(base.vbc2))
+    let saved = await this.loadVersionState(project, base, this.protectsLayoutState(base))
     if (this.disposed || this.generating || run !== this.runId || project !== this.projectId ||
         version !== this.baseVersionId || program !== this.compiledVbc2 || source !== this.compiledSource) { return null }
     latest = store.getLatestVersion(project)
@@ -2600,9 +2620,10 @@ export struct GeneratePage {
         this.liveState = preserved
       }
       const number = this.nextVersionNumber
+      const protectState = layout || (this.makeWidget && base !== null && this.protectsLayoutState(base))
       const saved = await store.createVersion(project, source, program, note,
         this.requestHistory, this.acceptedOrigin, this.acceptedComposition, this.acceptedRequest, version,
-        this.acceptedMetrics, preserved, veraStateStamp(program), layout || (this.makeWidget && base?.preserveLayoutState === true))
+        this.acceptedMetrics, preserved, veraStateStamp(program), protectState)
       refreshProjectListForms()
       if (!current()) { return false }
       this.baseVersionId = saved.id

@@ -239,38 +239,57 @@ function bindDue(comp: Composition, answers: Record<string, Object>): void {
   claimNonProse(comp)
 }
 
-function intervalValues(s: Sketch, answers: Record<string, Object>): Map<string, string> | null {
-  let settings = new Map<string, number>()
-  let set = (id: string, measure: string, value: number): boolean => {
-    let role = vote(answers, 'functional.setting.' + id)
-    if (settings.has(role) || !Number.isFinite(value)) { return false }
-    if (role === 'work' || role === 'rest') {
-      if (!duration(measure)) { return false }
-      settings.set(role, measure === 'minutes' ? value * 60 : value)
-    } else if (role === 'rounds' && (measure === 'number' || measure === 'count')) { settings.set(role, value) }
-    else { return false }
-    return true
-  }
+function intervalRole(input: SketchInput, answers: Record<string, Object>): string {
+  let role = vote(answers, 'functional.setting.' + input.id)
+  if ((role === 'work' || role === 'rest') && duration(input.measure)) { return role }
+  if (role === 'rounds' && (input.measure === 'count' || input.measure === 'number')) { return role }
+  return ''
+}
+
+function intervalValues(comp: Composition, answers: Record<string, Object>): Map<string, string> | null {
+  let s = comp.sketch
+  // The fragment can set defaults, not change its three whole-number controls or hide one of them.
+  if (s.inputs.length !== 3 || s.constants.length > 0) { return null }
+  let settings = new Map<string, SketchInput>()
   for (let x of s.inputs) {
-    if (x.kind !== 'count' && x.kind !== 'amount' && x.kind !== 'choice') { return null }
-    let value = x.kind === 'choice' ? x.options[x.value]?.value : x.value
-    if (value === undefined || !set(x.id, x.measure, value)) { return null }
+    let role = intervalRole(x, answers)
+    if (role.length === 0 || settings.has(role) || (x.kind !== 'count' && x.kind !== 'amount') ||
+      x.options.length > 0 || !Number.isInteger(x.value) || x.value < x.min || x.value > x.max ||
+      comp.widgets.get(x.id) === 'slider' || vote(answers, 'widget.' + x.id) === 'slider') { return null }
+    settings.set(role, x)
   }
-  for (let k of s.constants) { if (!set(k.id, k.measure, k.value)) { return null } }
-  let work = settings.get('work') ?? NaN
-  let rest = settings.get('rest') ?? NaN
-  let rounds = settings.get('rounds') ?? NaN
+  let work = settings.get('work')!
+  let rest = settings.get('rest')!
+  let rounds = settings.get('rounds')!
+  let workSeconds = work.measure === 'minutes' ? work.value * 60 : work.value
   // The fragment switches both controls to whole minutes at 120 seconds of work.
-  let unit = work < 120 ? 1 : 60
-  if (!Number.isInteger(work / unit) || work < 5 || work > 240 * unit ||
-    !Number.isInteger(rest / unit) || rest < 0 || rest > 120 * unit ||
-    !Number.isInteger(rounds) || rounds < 1 || rounds > 50) { return null }
+  let seconds = workSeconds < 120
+  let measure = seconds ? 'seconds' : 'minutes'
+  if (work.measure !== measure || rest.measure !== measure || work.min !== (seconds ? 5 : 1) || work.max !== 240 ||
+    rest.min !== 0 || rest.max !== 120 || rounds.min !== 1 || rounds.max !== 50) { return null }
   let values = blockDefaults('interval_timer')
-  values.set('__WORK_SECONDS_IDX__', work.toString())
-  values.set('__REST_SECONDS_IDX__', rest.toString())
-  values.set('__ROUNDS_IDX__', rounds.toString())
+  values.set('__WORK_SECONDS_IDX__', workSeconds.toString())
+  values.set('__WORK_MIN_IDX__', work.min.toString())
+  values.set('__REST_SECONDS_IDX__', (seconds ? rest.value : rest.value * 60).toString())
+  values.set('__ROUNDS_IDX__', rounds.value.toString())
   values.set('__SIGNAL_IDX__', vote(answers, 'functional.signal') === 'yes' ? 'true' : 'false')
   return values
+}
+
+// The ordinary typed-number widget does not enforce min/max. Keep a bounded control on the
+// composed fallback, or leave fractional ranges to the whole-screen writer instead of widening them.
+function keepIntervalControls(comp: Composition, answers: Record<string, Object>): void {
+  for (let x of comp.sketch.inputs) {
+    if (intervalRole(x, answers).length === 0 || (x.kind !== 'count' && x.kind !== 'amount') ||
+      comp.inputs.indexOf(x) < 0) { continue }
+    if (!Number.isInteger(x.min) || !Number.isInteger(x.max) || !Number.isInteger(x.value) ||
+      x.min > x.value || x.max < x.value) {
+      comp.unbound.push('needs a custom interval control for ' + x.label)
+      continue
+    }
+    let slider = x.min < x.max && (comp.widgets.get(x.id) === 'slider' || vote(answers, 'widget.' + x.id) === 'slider')
+    comp.widgets.set(x.id, slider ? 'slider' : 'stepper')
+  }
 }
 
 function bindClock(comp: Composition, answers: Record<string, Object>): void {
@@ -293,8 +312,8 @@ function bindClock(comp: Composition, answers: Record<string, Object>): void {
   } else if (kind === 'interval_timer') {
     if (!covered(comp, answers, true) || s.values.some((v: SketchValue): boolean =>
       vote(answers, 'functional.value.' + v.id) !== 'yes')) { return }
-    values = intervalValues(s, answers)
-    if (values === null) { return }
+    values = intervalValues(comp, answers)
+    if (values === null) { keepIntervalControls(comp, answers); return }
     need += ' work ' + values.get('__WORK_SECONDS_IDX__') + ' seconds, rest ' + values.get('__REST_SECONDS_IDX__') +
       ' seconds between rounds only, ' + values.get('__ROUNDS_IDX__') + ' rounds'
     for (let x of s.inputs) { comp.claimed.push('the person sets ' + x.label); comp.widgets.delete(x.id) }

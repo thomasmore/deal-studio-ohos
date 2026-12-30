@@ -269,7 +269,7 @@ run('Parser recovery: every syntax error in one compile, without cascades',()=>{
     const controller=preview.statements.find(node=>ts.isClassDeclaration(node)&&node.name.text==='VeraPreviewController');
     assert(controller,'Preview controller class');
     const prefix=icons.slice(0,icons.indexOf('@Component')).replace(/^import .*$/gm,'').replace(/^export /gm,'')+'\n'+src.slice(0,src.indexOf('@Component')).replace(/^import .*$/gm,'');
-    const code=prefix+'\n'+controller.getText(preview).replace(/^export /,'')+'\nclass Controller { saveIcon = DEFAULT_APP_ICON; previewController = new VeraPreviewController(); '+['beginOperation','resetRunMetrics','startFresh','startNew','openWhole','setFullscreen','aboutToDisappear','hostContext','callModel','runAttempt','doRefine','traceEnd','closeRun','doGenerate','tryRoute','traceAgent','showAgent','settleQuestion','askPerson','startAttemptOne','tryStructuralEdit','confirmScreenRemovals','screensKept','refineWithModel','refineByEdits','stopGeneration','originLabel','metricWork','beginMetricAttempt','recordWriterInvocation','recordSideInvocation','markMetricsPartial','writeRunLog','finishMetrics','failRefinement','editSurface','makeWidgetAlone','runCompileMs','runLlmMs','acceptRequest','copyMetrics','modelRequestHistory','prepareRequest','currentBase','hasResult','doSave','confirmName','cancelName','afterSave','close','commitSave','keepWidget','versionCount','isSaved'].map(n=>method(src,n)).join('\n')+' } module.exports=Controller;';
+    const code=prefix+'\n'+controller.getText(preview).replace(/^export /,'')+'\nclass Controller { saveIcon = DEFAULT_APP_ICON; previewController = new VeraPreviewController(); '+['beginOperation','resetRunMetrics','startFresh','startNew','openWhole','setFullscreen','aboutToDisappear','hostContext','callModel','runAttempt','doRefine','traceEnd','closeRun','doGenerate','tryRoute','traceAgent','showAgent','settleQuestion','askPerson','startAttemptOne','tryStructuralEdit','confirmScreenRemovals','appElapsed','finishRemovalWait','screensKept','refineWithModel','refineByEdits','stopGeneration','originLabel','metricWork','beginMetricAttempt','recordWriterInvocation','recordSideInvocation','markMetricsPartial','writeRunLog','finishMetrics','failRefinement','editSurface','makeWidgetAlone','runCompileMs','runLlmMs','acceptRequest','copyMetrics','modelRequestHistory','prepareRequest','currentBase','hasResult','doSave','confirmName','cancelName','afterSave','close','commitSave','keepWidget','versionCount','isSaved'].map(n=>method(src,n)).join('\n')+' } module.exports=Controller;';
     const compiled=ts.transpileModule(code,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020},reportDiagnostics:true});
     assert.equal((compiled.diagnostics||[]).filter(d=>d.category===ts.DiagnosticCategory.Error).length,0,'Extracted generation controller syntax');
     const versions=[],projects=[],toasts=[],scrollEdges=[];
@@ -309,7 +309,7 @@ run('Parser recovery: every syntax error in one compile, without cascades',()=>{
     Object.assign(c,{recordBench:'',layoutStateActive:false,layoutPreviewId:0,resourcesLoaded:true,runOnOpen:false,projectId:'',baseVersionId:'',baseVersionNumber:0,nextVersionNumber:1,savedVbc2:'',naming:false,saveName:'',iconsOpen:false,leaveAfterSave:false,closing:false,pendingBase:null,acceptedBase:null,versions,projects,toasts,scrollEdges,scroller:{scrollEdge:edge=>scrollEdges.push(edge)},pathStack:{pop(){}},activeOperation:new OperationController(),pageLife:new OperationController(),skillText:'',promptTemplate:skill,surfaceGuide:'',liveState:'',stages:[],sideCalls:[],disposed:false,keyboardWindow:null,lastRequest:'',questionText:'',questionOptions:[],questionFallback:0,answerQuestion:null,attempt:1,systemPrompt:skill,uiSelected:[],previousSource:'',failedSource:'',
       attempts:[],compiledVbc2:'',cancelRequested:false,completionBase:'',completionBaseVbc2:'',completionComposition:'',compositionJson:'',templateKinds:[],modelWrote:false,runId:0,prompt:'',refinePrompt:'',carriedState:'',repairByEdit:true,genStartTime:Date.now(),generatedSource:'',generating:true,
       snapshotRequestId:0,snapshotting:false,previewVbc2:'',
-      metricHistory:[],metricRoute:'',metricSelection:-1,metricHistoryAtStart:0,questionWaitStarted:null,questionWaitMs:0,removalWaitStarted:0,metricFeatures:[],
+      metricHistory:[],metricRoute:'',metricSelection:-1,metricHistoryAtStart:0,questionWaitStarted:null,questionWaitMs:0,removalWaitStarted:0,removalWaitMs:0,metricFeatures:[],
       telemetry:new telemetryMod.RunTelemetry(new pricingMod.ModelPricing('', '')),metricRunId:-1,metricPendingRuns:new Set(),metricStaleRuns:new Set(),runGateway:newGateway(),
       requestHistory:'',pendingHistory:'',pendingRequest:'',acceptedRequest:'',acceptedComposition:'',acceptedOrigin:'',acceptedMetrics:null,compiledSource:'',totalMs:0,baseError:''});
     c.addToProgram=()=>{};c.currentRun=()=>null;c.startRun=()=>{};
@@ -809,6 +809,29 @@ run('Parser recovery: every syntax error in one compile, without cascades',()=>{
     });
     return {elapsedMs:500,excludedMs:3500,nextElapsedMs:80};
   });
+  await runAsync('Metrics: screen-removal wait survives a rewrite and resets for the next request',async()=>{
+    const st=load(path.join(base,'RunStages.ets'));
+    reset();const c=page();let now=1000, answer;
+    const context=c.getUIContext();
+    c.getUIContext=()=>({...context,getPromptAction:()=>({showDialog:()=>new Promise(resolve=>{answer=resolve;})})});
+    await patched([[Date,'now',()=>now]],async()=>{
+      c.prepareRequest('Rename the app');c.runId++;c.beginOperation();c.genStartTime=now;
+      now=1200;const ask=c.confirmScreenRemovals(['notes']);
+      now=4200;answer({index:0});assert.deepEqual(await ask,[]);
+      c.resetRunMetrics(); // The targeted edit falls back to a whole rewrite of the same request.
+      now=4700;c.finishMetrics(c.runId);
+      assert.equal(runLogs.at(-1).elapsedMs,700);
+      assert.equal(st.yourMs(c.stages),3000);
+      c.prepareRequest('Remove notes');c.runId++;c.beginOperation();c.resetRunMetrics();c.genStartTime=now;
+      now=4780;const open=c.confirmScreenRemovals(['notes']);
+      now=5000;c.stopGeneration();
+      assert.equal(runLogs.at(-1).elapsedMs,80,'only the current request wait is excluded');
+      assert.equal(st.yourMs(c.stages),220);
+      answer({index:1});assert.deepEqual(await open,[],'a late confirmation cannot approve a stopped request');
+      assert.equal(st.yourMs(c.stages),220);
+    });
+    return {elapsedMs:700,excludedMs:3000,stoppedElapsedMs:80};
+  });
   await runAsync('Metrics: an answered planner prompt is counted only once when agent stages arrive',async()=>{
     const st=load(path.join(base,'RunStages.ets'));
     reset();const c=page();let now=1000;
@@ -850,7 +873,7 @@ run('Parser recovery: every syntax error in one compile, without cascades',()=>{
     Object.assign(planCall.usage,{inputTokens:123,cachedTokens:10,outputTokens:20});
     Object.assign(planCall.timings,{sentAt:100,endAt:450});
     c.recordSideInvocation(c.runId,planCall);
-    c.stages=[new st.Stage('Question',st.WHO_YOU,1500)];c.compiled=true;c.acceptRequest('Assembled');
+    c.questionWaitMs=1500;c.compiled=true;c.acceptRequest('Assembled');
     const first=runLogs.at(-1);
     assert.equal(first.writerCalls,0);assert.equal(first.modelCalls,1);assert.equal(first.breakdown.groups[0].label,'Planner');
     assert(first.elapsedMs>=500&&first.elapsedMs<1500);assert.equal(first.breakdown.route,'Assembled');
@@ -908,14 +931,17 @@ run('Parser recovery: every syntax error in one compile, without cascades',()=>{
     const out={};
     for(const [choice,kept] of [[0,false],[1,true]]){
       reset();const c=page();c.compiledSource=two;c.compiledVbc2=compiler.compileVeraSource(two).vbc2;c.prepareRequest('Rename the title');
-      let dialogs=0;
-      c.getUIContext=()=>({getHostContext:()=>({filesDir:'/fixture'}),animateTo:(o,u)=>u(),getPromptAction:()=>({showToast(){},async showDialog(){dialogs++;return {index:choice};}})});
-      await patched([[settings,'useLocalModel',()=>true],
-        [side,'editProgram',async()=>({source:one,vbc2:compiler.compileVeraSource(one).vbc2,edits:0,failed:'',cannot:''})]],
+      let dialogs=0,now=1000;
+      c.getUIContext=()=>({getHostContext:()=>({filesDir:'/fixture'}),animateTo:(o,u)=>u(),getPromptAction:()=>({
+        showToast(){},async showDialog(){dialogs++;now+=9000;return {index:choice};}})});
+      await patched([[Date,'now',()=>now],[settings,'useLocalModel',()=>true],
+        [side,'editProgram',async()=>{now+=400;return {source:one,vbc2:compiler.compileVeraSource(one).vbc2,edits:0,failed:'',cannot:''};}]],
         ()=>c.refineByEdits('Rename the title'));
       assert.equal(dialogs,1,'the person is asked once');
       if(kept){
-        assert.equal(c.compiledSource,one,'an allowed removal is kept');assert.match(c.status,/^Changed/);
+        assert.equal(c.compiledSource,one,'an allowed removal is kept');
+        assert.match(c.status,/^Changed in 0\.4 s/);
+        assert.equal(runLogs.at(-1).elapsedMs,400);
       }else{
         assert.equal(c.compiledSource,two,'a refused removal leaves the program as it was');
         assert.match(c.status,/^Not changed: .*(Missing planned screen|AppTheme)/);

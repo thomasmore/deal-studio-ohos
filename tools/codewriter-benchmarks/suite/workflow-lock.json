@@ -67,7 +67,7 @@
     },
     {
       "path": "entry/src/main/ets/vera/agent/VeraAgent.ets",
-      "sha256": "335a22be7fc276b0e0982ce1435df85cea5f0305f90ee859b8903ccbe0e59d5b"
+      "sha256": "01dcd1a238d4884b0a9cf3747500cfff6d1f3d31b182315b4955912e96af306a"
     },
     {
       "path": "entry/src/main/ets/vera/agent/VeraBuildRoute.ets",
@@ -139,7 +139,7 @@
     },
     {
       "path": "entry/src/main/ets/vera/codewriter/local/LocalSignatures.ets",
-      "sha256": "ba952e1556f1070528ec1069a59b90df1126c41424c93daebf72f8704d280bf3"
+      "sha256": "7299cafd2642c21c61c64e325e5cc58c447125966541b943b9753934d44a32d8"
     },
     {
       "path": "entry/src/main/ets/vera/codewriter/pipelines/CatalogueLanguage.ets",
@@ -347,7 +347,7 @@
     },
     {
       "path": "entry/src/main/ets/vera/FunctionalLayouts.ets",
-      "sha256": "aef2d4ae018e6b52a4acc15ce3eeb8e0ad4a6f909c1f724f4afc1972f8c23519"
+      "sha256": "9b2c652d26ccbad1f0fe67d735faeaab6ffb6696a8c05e26940699d61341a95b"
     },
     {
       "path": "entry/src/main/ets/vera/GfxPaint.ets",
@@ -651,11 +651,11 @@
     },
     {
       "path": "entry/src/main/ets/vera/VeraCompiler.ets",
-      "sha256": "92913bc4cd502c11bb23eeb26a09f3523a5a0e3d3b23d9c3ceb53509195e5e45"
+      "sha256": "2df220fd412e84a03c2b1e366bc492da586d09989920b6fd3b9762b09b6fc6b8"
     },
     {
       "path": "entry/src/main/ets/vera/VeraCompose.ets",
-      "sha256": "158ecc2cc8690aeea09e8ba4e088ab470c0c79d5393a49bce8de092046a98af7"
+      "sha256": "a9429c5c18238e051dd3e3a48bf84a2d10694fe1747f950611e732cb9aa291bf"
     },
     {
       "path": "entry/src/main/ets/vera/VeraComposition.ets",
@@ -851,7 +851,7 @@
     },
     {
       "path": "entry/src/main/ets/vera/VeraTemplates.ets",
-      "sha256": "f6f8a16eae3eb0a474737be8b993e54301c0676f68649469b78e8727c37ec4f5"
+      "sha256": "eed385cd906880bb5fb635cdc4830a6541ca7d44f1de74531b275fa1fe2d3abe"
     },
     {
       "path": "entry/src/main/ets/vera/VeraTemplateSelectFlag.ets",
@@ -871,7 +871,7 @@
     },
     {
       "path": "entry/src/main/ets/vera/VeraUi.ets",
-      "sha256": "31efd46aaf78a372e7ce69b5121b8e9ea3b97e632b6549fa5ef747b89adfc194"
+      "sha256": "ca4fe15aea9a120b828225376b6e27e826cf34e9a28d2686fb8a4bbe2f217122"
     },
     {
       "path": "entry/src/main/ets/vera/VeraUiCatalog.ets",
@@ -1055,7 +1055,7 @@
     },
     {
       "path": "entry/src/main/ets/pages/GeneratePage.ets",
-      "sha256": "322d6ad96ecce229b86fc770361c6cf81c85ab55930241c16c00aafa33dd1320"
+      "sha256": "f449762dcacf19078d02f69ed9bd9066f77c584299bdc21e7494c7f05d51b5c1"
     },
     {
       "path": "entry/src/main/resources/rawfile/vera-skill.txt",

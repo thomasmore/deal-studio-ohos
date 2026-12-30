@@ -24,8 +24,8 @@
     },
     {
       "role": "selector",
-      "key": "14874:-5bc4572b:-668625d9",
-      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"does.0\":{\"type\":\"choice\",\"choice\":\"no\",\"confidence\":0.44,\"probabilities\":{\"yes\":0.28,\"no\":0.72}}},\"usage\":{\"input_tokens\":4586,\"output_tokens\":33}}"
+      "key": "14891:4911d2af:7cd29357",
+      "value": "{\"answers\":{\"does.0\":{\"type\":\"choice\",\"choice\":\"no\",\"probabilities\":{\"yes\":0,\"no\":1}}}}"
     },
     {
       "role": "lookup",

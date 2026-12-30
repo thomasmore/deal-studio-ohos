@@ -2,7 +2,7 @@
   "schema": "codewriter-benchmarks-suite",
   "id": "codewriter-benchmarks",
   "captureComplete": true,
-  "workflowLockSha256": "968a31972e404ca958bb2ca3d1b12f1aa0bd912138e36c7a88d610a8cbc55633",
+  "workflowLockSha256": "8492918dcacf106834bd147429c2a32c7f2f05ae7857b572a3fc9da010cbfb90",
   "source": {
     "path": "requests.json",
     "sha256": "eae32b2889751804649a925c0dbb8344d263fbaccf31ab7762baea53967d9186"
@@ -16,12 +16,12 @@
     {
       "id": "hf-02-descriptive",
       "directory": "cases/hf-02-descriptive",
-      "checkpointSha256": "37f9d2c9426952ed3afc2abe43ee5505122179c8cc728dabfc2d78a5a91cc79c"
+      "checkpointSha256": "aa784ebf2cb65e3497606a94074e057a02154ff703cab2c2f438d969ef409dd3"
     },
     {
       "id": "hf-05-descriptive",
       "directory": "cases/hf-05-descriptive",
-      "checkpointSha256": "b4f197cb1d8c12e209484d8c96eb8ca27fdac83c3d80ea5b892b18bdbe9651ef"
+      "checkpointSha256": "7e1812e970787889a03a37f24add280b50e60feb44ca960b4d857d7f181e1ee7"
     },
     {
       "id": "pf-01-terse",
@@ -36,7 +36,7 @@
     {
       "id": "pf-06-descriptive",
       "directory": "cases/pf-06-descriptive",
-      "checkpointSha256": "42d5d3a53e6c7ea705c9f89ec90bfcf822fcf4a21d73df49397cfee57dbc7938"
+      "checkpointSha256": "7e8e837c050ad10592b19294026783b2694aa902c288d12623406c6ff7ff7603"
     },
     {
       "id": "pt-01-terse",
@@ -76,7 +76,7 @@
     {
       "id": "tp-02-descriptive",
       "directory": "cases/tp-02-descriptive",
-      "checkpointSha256": "017beb477e50fc2a1c49c409d772fc499492b3cc52b8c834ad247636fe8bf384"
+      "checkpointSha256": "80267b603e7a2afeaeb9e62f3543ebf83a0e2f4ee3a9ec84773be4cde584bd08"
     },
     {
       "id": "tp-06-descriptive",
@@ -91,7 +91,7 @@
     {
       "id": "el-02-descriptive",
       "directory": "cases/el-02-descriptive",
-      "checkpointSha256": "4204dc4a52d1c9ccb12fb87770ac9c47051a1d67d0eff8f9d46ccd27ed258bfb"
+      "checkpointSha256": "5f5d8438e948b577917e1ec6b19845e78eae0c4483eb59c34c5dfe4983ec2acd"
     },
     {
       "id": "el-05-descriptive",
@@ -131,7 +131,7 @@
     {
       "id": "si-01-terse",
       "directory": "cases/si-01-terse",
-      "checkpointSha256": "06d566bd1f11b09805870d60c07cb0b514b19a982ad171b0b612cdb46e9c0bd1"
+      "checkpointSha256": "548bac551b57981f96a70b4441c03db5b8a962908aa8d951d990e3d3a31003ec"
     },
     {
       "id": "si-02-descriptive",

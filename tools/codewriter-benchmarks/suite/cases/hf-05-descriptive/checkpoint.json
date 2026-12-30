@@ -23,11 +23,6 @@
       "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"theme\":{\"type\":\"choice\",\"choice\":\"clean\",\"confidence\":0.61,\"probabilities\":{\"clean\":0.69,\"soft\":0.21,\"expressive\":0,\"technical\":0.1,\"playful\":0}},\"asked.value.streakDays\":{\"type\":\"choice\",\"choice\":\"asked\",\"confidence\":1,\"probabilities\":{\"asked\":1,\"added\":0}},\"functional.need.0\":{\"type\":\"choice\",\"choice\":\"none\",\"confidence\":0.5,\"probabilities\":{\"checklist\":0.42,\"calendar_event\":0.01,\"progress_goal\":0,\"key_facts\":0,\"trend_chart\":0,\"note\":0,\"rating\":0,\"spotlight\":0,\"search_list\":0,\"data_table\":0.01,\"timeline\":0.02,\"bar_chart\":0,\"itinerary\":0,\"reminders\":0.01,\"idea_deck\":0,\"none\":0.53}},\"functional.data.0\":{\"type\":\"choice\",\"choice\":\"own\",\"confidence\":1,\"probabilities\":{\"own\":1,\"written\":0}},\"real_data\":{\"type\":\"choice\",\"choice\":\"false\",\"confidence\":0.94,\"probabilities\":{\"true\":0.03,\"false\":0.97}},\"functional.calendar_event.__EVENT_HOUR_IDX__\":{\"type\":\"choice\",\"choice\":\"none\",\"confidence\":1,\"probabilities\":{\"9\":0,\"12\":0,\"15\":0,\"18\":0,\"none\":1}},\"functional.itinerary.__NAVIGATE_IDX__\":{\"type\":\"choice\",\"choice\":\"false\",\"confidence\":1,\"probabilities\":{\"true\":0,\"false\":1}},\"functional.itinerary.__CALENDAR_IDX__\":{\"type\":\"choice\",\"choice\":\"false\",\"confidence\":0.98,\"probabilities\":{\"true\":0.01,\"false\":0.99}},\"functional.reminders.__CALENDAR_IDX__\":{\"type\":\"choice\",\"choice\":\"false\",\"confidence\":0.82,\"probabilities\":{\"true\":0.09,\"false\":0.91}}},\"usage\":{\"input_tokens\":2342,\"output_tokens\":470}}"
     },
     {
-      "role": "selector",
-      "key": "1545:43e8ea6e:1b559f00",
-      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"does.0\":{\"type\":\"choice\",\"choice\":\"no\",\"confidence\":1,\"probabilities\":{\"yes\":0,\"no\":1}}},\"usage\":{\"input_tokens\":642,\"output_tokens\":33}}"
-    },
-    {
       "role": "lookup",
       "key": "453:531fdd22:-2ad84930",
       "value": ""

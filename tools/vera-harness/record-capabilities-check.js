@@ -46,6 +46,84 @@ function run(c) {
   const has = text => assert.ok(u.texts().includes(text), `${text} absent in ${JSON.stringify(u.texts())}`)
   return {u, nodes, tap, type, add, has}
 }
+
+function checkPlainDecimal() {
+  const {UiHostEnvironment} = loadVera('VeraUi')
+  const {VeraNumberValue} = loadVera('VeraInterpreter')
+  const host = new UiHostEnvironment()
+  const call = (name, args) => host.invoke('std/strings', name, args, false)
+  const fallback = new VeraNumberValue(NaN)
+  for (const n of [0, -0, Number.MIN_VALUE, -1.23e-20, 0.1 + 0.2, 1.23e21, Number.MAX_VALUE]) {
+    const text = call('fromNumber', [new VeraNumberValue(n)])
+    assert.match(text.value, /^-?\d+(?:\.\d+)?$/)
+    assert.equal(call('toNumber', [text, fallback]).value, n)
+  }
+  for (const n of [NaN, Infinity, -Infinity]) {
+    assert.equal(call('fromNumber', [new VeraNumberValue(n)]).value, '')
+  }
+}
+
+function checkAdjustmentPrecision() {
+  const schema = {item:'text', amount:'number', notes:'text'}
+  const votes = {'record.adjust':'f1', 'record.details':'open'}
+  for (const [amount, adjustment, button, expected] of [
+    ['1.0000000001', '.0000000001', 1, '1.0000000002'],
+    ['.000000001', '.000000001', 1, '0.000000002'],
+    ['-.000000001', '.000000001', 0, '-0.000000002'],
+  ]) {
+    const {u, nodes, tap, type, add, has} = run(bind(schema, votes))
+    add('Item', amount, 'Note')
+    tap('editRecord')
+    type('Adjust amount by', adjustment)
+    tap('adjustRecord', button)
+    assert.equal(nodes('set_draft_amount')[0].value, expected)
+    assert.equal(nodes('addEntry')[0]?.text, 'Save changes', 'The adjusted decimal can be saved')
+    tap('addEntry')
+    u.reload()
+    tap('openRecord')
+    has('amount: ' + expected)
+    const [row] = u.state.fields.get('entries').elements
+    assert.equal(row.fields.get('amount').value, Number(expected))
+  }
+  console.log('PASS saved record adjustments preserve numeric precision in plain decimal text')
+}
+
+function checkRetainedDrafts() {
+  const schema = {name:'text', amount:'number', at:'time', day:'date', active:'toggle'}
+  const {VeraBooleanValue} = loadVera('VeraInterpreter')
+  for (const layout of ['none', 'editable']) {
+    const {u, nodes, tap, type} = run(bind(schema, {'record.layout':layout}))
+    const draft = id => nodes('set_draft_' + id)[0]
+    const setControls = (at, day, active) => {
+      u.send(draft('at'), at)
+      u.send(draft('day'), day)
+      u.state = u.vm.execute(draft('active').action, [u.state, new VeraBooleanValue(active)])
+      u.render()
+    }
+    const controls = () => [draft('at').numberValue, draft('day').numberValue, draft('active').checked]
+    const form = () => [draft('name').value, draft('amount').value, ...controls()]
+    const rows = () => u.state.fields.get('entries').elements.map(row =>
+      Object.keys(schema).map(id => row.fields.get(id).value))
+    type('name', 'First'); type('amount', '12.5'); setControls(480, 20123, true)
+    assert.equal(nodes('addEntry')[0]?.text, 'Add')
+    tap('addEntry')
+    assert.deepEqual(form(), ['', '', 480, 20123, true], layout + ' Add draft')
+    type('name', 'Second'); type('amount', '9'); tap('addEntry')
+    assert.deepEqual(rows(), [['First', 12.5, 480, 20123, true], ['Second', 9, 480, 20123, true]])
+    if (layout === 'none') continue
+    type('name', 'Pending'); type('amount', '3'); setControls(720, 20125, false)
+    tap('editRecord')
+    assert.deepEqual(form(), ['Second', '9', 480, 20123, true])
+    type('name', 'Updated'); type('amount', '4'); setControls(600, 20124, true)
+    assert.equal(nodes('addEntry')[0]?.text, 'Save changes')
+    tap('addEntry')
+    u.reload()
+    assert.deepEqual(rows(), [['First', 12.5, 480, 20123, true], ['Updated', 4, 600, 20124, true]])
+    assert.deepEqual(form(), ['Pending', '3', 720, 20125, false], 'Save restores the prior Add draft')
+  }
+  console.log('PASS new Add retains time/date/toggle drafts and Save restores the prior Add draft')
+}
+
 function check() {
   const schema = {item:'text', owner:'text', amount:'number', active:'toggle', notes:'text', code:'text'}
   const votes = {'record.layout':'none', 'record.group':'sum_f1_f2', 'record.need.0':'group', 'record.need.1':'writer',
@@ -145,6 +223,9 @@ async function routed(fields, votes, inputs = [], values = []) {
   return run(comp)
 }
 async function fixtures() {
+  checkPlainDecimal()
+  checkAdjustmentPrecision()
+  checkRetainedDrafts()
   check()
   const grouped = await routed({category:'text', units:'number'}, {'record.group':'sum_f0_f1','record.need.0':'group'})
   grouped.add('Work','4'); grouped.add('Travel','2'); grouped.add('Work','1')

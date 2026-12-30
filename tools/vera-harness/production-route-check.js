@@ -7,6 +7,7 @@ const {spawnSync} = require('node:child_process')
 const {createHash} = require('node:crypto')
 const {loadVera} = require('./codeask-test-loader')
 const {asPlan} = require('./needs-lib')
+const {UI} = require('./record-ui')
 const {AgentHost} = loadVera('agent/AgentHost')
 const {AgentRequest} = loadVera('agent/VeraAgent')
 const {modelUnreachableError} = loadVera('ModelUnreachable')
@@ -98,6 +99,59 @@ async function exercise(scenario, paired) {
   return {trace, kind: result.kind, reason: result.reason, source: result.agent?.source}
 }
 
+async function verifyWidgetClaims(paired, hasClock) {
+  const request = new route.RouteRequest()
+  request.agent = new AgentRequest()
+  request.agent.widget = true
+  const content = 'Pack a passport and charger'
+  const need = hasClock ? 'Show elapsed time' : content
+  request.agent.prompt = need
+  const host = new AgentHost()
+  host.language = 'VERA-L'
+  if (paired) {
+    host.prepareBlocks = async () => assert.fail('widget should not need catalogue sections')
+    host.resumeBlocks = host.prepareBlocks
+  }
+  host.askPlan = async () => JSON.stringify({title: 'Widget', needs: hasClock ?
+    [{type: 'stopwatch', label: 'Elapsed time'}, {type: 'other', what: need}] :
+    [{type: 'content', what: content, from: content}]})
+  const checked = []
+  let writes = 0
+  let choices = 0
+  host.askJev = async body => {
+    const {questions, state} = JSON.parse(body)
+    if (!questions['does.0']) { choices++; return '{"answers":{}}' }
+    checked.push({need: questions['does.0'].instructions, state})
+    // Even an unconditional yes must not close a slot against an empty scaffold.
+    return '{"answers":{"does.0":{"choice":"yes","probabilities":{"yes":1,"no":0}}}}'
+  }
+  host.askCode = async (_system, user) => {
+    writes++
+    assert.ok(user.includes(content))
+    return `<classes></classes><fields></fields><functions></functions><view>
+sections.push(ui.Section("content", "", "", [ui.Text("body", "${content}")]));
+</view>`
+  }
+  const result = await route.buildScreen(request, host)
+  assert.equal(choices, 1, 'a real widget plan reached composition')
+  assert.equal(result.kind, route.OUTCOME_AGENT, result.reason)
+  assert.equal(writes, hasClock ? 0 : 1, 'only a backed claim may avoid the writer')
+  assert.equal(checked.length, 1)
+  assert.ok(checked[0].need.includes(need))
+  assert.ok(checked[0].state.includes(hasClock ? 'function onTick(' : 'ui.Text("body", "' + content + '")'))
+  const slot = result.agent.screen.slots.find(s => s.id === 'custom.0')
+  assert.equal(slot.need, need)
+  assert.equal(slot.fill, hasClock ? 'part' : 'hole')
+  if (hasClock) assert.equal(slot.by, result.agent.screen.slots.find(s => s.id === 'clock').by)
+  const widget = new UI(result.agent.source)
+  if (hasClock) {
+    assert.ok(widget.nodes.some(n => n.action === 'onTick'))
+    assert.ok(widget.nodes.some(n => n.action === 'onStart' && n.enabled))
+  } else {
+    assert.ok(widget.texts().some(text => text.includes(content)), JSON.stringify(widget.summary()))
+  }
+}
+
 ;(async () => {
   // Optional upstream ETS root runs the same cases against the pre-refactor implementation.
   const upstream = process.argv[2]
@@ -108,6 +162,12 @@ async function exercise(scenario, paired) {
     const actual = await exercise(scenario, true)
     assert.deepEqual(actual, expected, scenario)
     fingerprints[scenario] = createHash('sha256').update(JSON.stringify(actual)).digest('hex')
+  }
+  if (process.env.VERA_PARITY_PROVIDER !== 'legacy') {
+    for (const paired of [false, true]) {
+      await verifyWidgetClaims(paired, false)
+      await verifyWidgetClaims(paired, true)
+    }
   }
   if (upstream) {
     const base = spawnSync(process.execPath, [__filename], {encoding: 'utf8',

@@ -58,8 +58,9 @@ const runs = source => smokeRun(compileVeraSource(source)) === ''
 async function refineSaved(source, compositionJson, ask, reply) {
   const pageSource = fs.readFileSync(path.join(sourceRoot, 'pages/GeneratePage.ets'), 'utf8')
   const method = pageSource.match(/^  private async refineByEdits\([\s\S]*?^  \}/m)?.[0]
-  assert.ok(method, 'GeneratePage source refinement entry point')
-  const {outputText, diagnostics} = ts.transpileModule('class GeneratePage {\n' + method + '\n}', {
+  const elapsed = pageSource.match(/^  private appElapsed\([\s\S]*?^  \}/m)?.[0]
+  assert.ok(method && elapsed, 'GeneratePage source refinement entry point')
+  const {outputText, diagnostics} = ts.transpileModule('class GeneratePage {\n' + method + '\n' + elapsed + '\n}', {
     compilerOptions: {target: ts.ScriptTarget.ES2020}, reportDiagnostics: true,
   })
   assert.deepEqual(diagnostics, [])
@@ -77,7 +78,7 @@ async function refineSaved(source, compositionJson, ask, reply) {
   const page = new Function(...Object.keys(deps), outputText + '\nreturn new GeneratePage()')(...Object.values(deps))
   let accepted = false
   Object.assign(page, {compiledSource: source, compositionJson, requestHistory: 'Original request', runId: 0,
-    runGateway: {usesLocal: () => false}, failRefinement(_run, error) { throw error },
+    runGateway: {usesLocal: () => false}, questionWaitMs: 0, removalWaitMs: 0, failRefinement(_run, error) { throw error },
     prepareRequest() {}, beginOperation: () => new OperationController(), resetRunMetrics() {}, markMetricsPartial() {},
     metricWork: (_run, work) => work(), screensKept: async () => '', startRun() {},
     acceptRequest() { accepted = true }, refineWithModel() { assert.fail('unexpected whole-program rewrite: ' + failure) },

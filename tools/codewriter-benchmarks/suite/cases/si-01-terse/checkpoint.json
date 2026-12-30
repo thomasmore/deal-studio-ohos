@@ -23,11 +23,6 @@
       "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"theme\":{\"type\":\"choice\",\"choice\":\"clean\",\"confidence\":0.84,\"probabilities\":{\"clean\":0.87,\"soft\":0.11,\"expressive\":0,\"technical\":0.01,\"playful\":0.01}},\"functional.need.0\":{\"type\":\"choice\",\"choice\":\"checklist\",\"confidence\":1,\"probabilities\":{\"checklist\":1,\"calendar_event\":0,\"progress_goal\":0,\"key_facts\":0,\"trend_chart\":0,\"note\":0,\"rating\":0,\"spotlight\":0,\"search_list\":0,\"data_table\":0,\"timeline\":0,\"bar_chart\":0,\"itinerary\":0,\"reminders\":0,\"idea_deck\":0,\"none\":0}},\"functional.data.0\":{\"type\":\"choice\",\"choice\":\"own\",\"confidence\":0.7,\"probabilities\":{\"own\":0.85,\"written\":0.15}},\"real_data\":{\"type\":\"choice\",\"choice\":\"false\",\"confidence\":0.98,\"probabilities\":{\"true\":0.01,\"false\":0.99}},\"functional.calendar_event.__EVENT_HOUR_IDX__\":{\"type\":\"choice\",\"choice\":\"none\",\"confidence\":1,\"probabilities\":{\"9\":0,\"12\":0,\"15\":0,\"18\":0,\"none\":1}},\"functional.itinerary.__NAVIGATE_IDX__\":{\"type\":\"choice\",\"choice\":\"false\",\"confidence\":0.98,\"probabilities\":{\"true\":0.01,\"false\":0.99}},\"functional.itinerary.__CALENDAR_IDX__\":{\"type\":\"choice\",\"choice\":\"false\",\"confidence\":0.98,\"probabilities\":{\"true\":0.01,\"false\":0.99}},\"functional.reminders.__CALENDAR_IDX__\":{\"type\":\"choice\",\"choice\":\"false\",\"confidence\":1,\"probabilities\":{\"true\":0,\"false\":1}}},\"usage\":{\"input_tokens\":2186,\"output_tokens\":437}}"
     },
     {
-      "role": "selector",
-      "key": "1420:54eb38de:7a600eac",
-      "value": "{\"model\":\"jev-1.14.0\",\"answers\":{\"does.0\":{\"type\":\"choice\",\"choice\":\"no\",\"confidence\":1,\"probabilities\":{\"yes\":0,\"no\":1}}},\"usage\":{\"input_tokens\":623,\"output_tokens\":33}}"
-    },
-    {
       "role": "lookup",
       "key": "448:40a81b05:36dfdfa3",
       "value": ""

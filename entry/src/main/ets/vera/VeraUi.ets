@@ -370,6 +370,22 @@ function isSpace(ch: string): boolean {
   return c === 0x2028 || c === 0x2029 || c === 0x202F || c === 0x205F || c === 0x3000
 }
 
+/** Keep the shortest round-tripping digits, but expand exponents for strings.toNumber. */
+function plainDecimal(n: number): string {
+  if (!Number.isFinite(n)) { return '' }
+  if (n === 0 && 1 / n === -Infinity) { return '-0' }
+  let text: string = n.toString()
+  let exponentAt: number = text.indexOf('e')
+  if (exponentAt < 0) { return text }
+  let sign: string = n < 0 ? '-' : ''
+  // Scientific notation has one digit before the decimal point.
+  let digits: string = text.substring(sign.length, exponentAt).replace('.', '')
+  let point: number = 1 + Number(text.substring(exponentAt + 1))
+  if (point <= 0) { return sign + '0.' + '0'.repeat(-point) + digits }
+  if (point >= digits.length) { return sign + digits + '0'.repeat(point - digits.length) }
+  return sign + digits.substring(0, point) + '.' + digits.substring(point)
+}
+
 function invokeStdStrings(name: string, args: RuntimeValue[]): RuntimeValue {
   switch (name) {
     case 'length':
@@ -432,6 +448,8 @@ function invokeStdStrings(name: string, args: RuntimeValue[]): RuntimeValue {
       if (!/^[+-]?(\d+\.?\d*|\.\d+)$/.test(text)) { return new VeraNumberValue(asNum(args[1])) }
       return new VeraNumberValue(parseFloat(text))
     }
+    case 'fromNumber':
+      return new VeraStringValue(plainDecimal(asNum(args[0])))
     case 'toUpperCase':
       return new VeraStringValue(asString(args[0]).toUpperCase())
     case 'toLowerCase':

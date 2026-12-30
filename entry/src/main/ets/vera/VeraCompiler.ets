@@ -1347,6 +1347,8 @@ function buildStdStringsModule(): ModuleInterface {
     new ExternalFunction('toLowerCase', [STRING], STRING, false),
     // Text the person typed, read as a number: fallback when it is not one.
     new ExternalFunction('toNumber', [STRING, NUMBER], NUMBER, false),
+    // Round-trippable plain decimal text; empty for non-finite values.
+    new ExternalFunction('fromNumber', [NUMBER], STRING, false),
   ]
   return new ModuleInterface('std/strings', fns, [])
 }

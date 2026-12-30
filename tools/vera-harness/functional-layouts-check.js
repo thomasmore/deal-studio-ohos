@@ -28,9 +28,9 @@ function ui(c) {
 }
 const interval = {
   inputs: [
-    {id:'a', label:'First', measure:'seconds', value:30},
-    {id:'b', label:'Second', measure:'seconds', value:10},
-    {id:'c', label:'Count', measure:'count', value:2}
+    {id:'a', label:'First', measure:'seconds', min:5, max:240, value:30},
+    {id:'b', label:'Second', measure:'seconds', min:0, max:120, value:10},
+    {id:'c', label:'Count', measure:'count', min:1, max:50, value:2}
   ],
   countdown:{label:'Clock',length:'a'}, other:['Switch phases']
 }
@@ -65,6 +65,29 @@ for (const [i,value] of [[0,4],[1,121],[2,51],[2,1.2]]) {
   bad.inputs[i].value = value
   assert.deepEqual(compose(bad, clockVotes).blocks, [])
 }
+// Work is a choice, rest is bounded, and the round count is fixed. A stock
+// timer must not take over these controls even when the selector favors it.
+const constrained = compose({
+  inputs: [
+    {id:'a', label:'Work', kind:'choice', measure:'seconds', value:0, options:[
+      {label:'15 seconds',value:15}, {label:'30 seconds',value:30}]},
+    {id:'b', label:'Rest', kind:'amount', measure:'seconds', min:5, max:20, value:10}
+  ],
+  constants: [{id:'c', label:'Rounds', measure:'count', value:3}],
+  countdown:{label:'Work',length:'a'}, other:['Alternate work and rest for exactly three rounds']
+}, clockVotes)
+assert.deepEqual(constrained.blocks, [])
+assert.deepEqual(constrained.sketch.constants.map(c => [c.id, c.value]), [['c',3]])
+assert.deepEqual(v.screenPlan(constrained).toWrite().map(slot => slot.need), constrained.sketch.other)
+const controls = ui(constrained)
+const choice = controls.nodes.find(n => n.kind === 'select')
+assert.deepEqual(choice.options, ['15 seconds', '30 seconds'])
+assert.ok(controls.texts().includes('0:15'))
+controls.send(choice, 1)
+assert.ok(controls.texts().includes('0:30'))
+assert.deepEqual(controls.nodes.filter(n => n.kind === 'numberfield').map(n => [n.minimum,n.maximum,n.numberValue]), [[5,20,10]])
+assert.ok(!controls.nodes.some(n => n.action === 'set_c'))
+
 const fixed = compose({constants:[{id:'a', measure:'minutes', value:7}], countdown:{label:'Clock',length:'a'}},
   {'countdown.length':'a', 'functional.clock':'timer'})
 assert.deepEqual(fixed.blocks, ['timer'])

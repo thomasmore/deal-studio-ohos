@@ -3589,7 +3589,7 @@ function adjustment(fields: Field[], functions: string[], form: string[], f: Lis
   let draft = 'state.' + draftOf(f)
   let valid = validRecordNumber(draft) + ' && ' + validRecordNumber('state.recChange') + ' && strings.toNumber(state.recChange, 0) > 0'
   let values = new Map<string, string>()
-  values.set(draftOf(f), 'ui.numberToString(next)')
+  values.set(draftOf(f), 'strings.fromNumber(next)')
   values.set('recChange', '""')
   functions.push(fn(['function adjustRecord(state: AppState, direction: number): AppState {',
     '  if (state.editingRow < 0 || !(' + valid + ')) { return state; }',
@@ -3734,8 +3734,10 @@ function listPart(comp: Composition, list: SketchList, fields: Field[]): Fragmen
   added.set('entries', 'out')
   // Adding is the next thing done: a removal can no longer be undone.
   added.set('removedEntries', 'none')
-  // Typed fields empty for the next entry; a time and an on/off keep what was set.
-  for (let f of list.fields) { if (draftType(f) === 'string') { added.set(draftOf(f), '""') } }
+  // Reset typed fields for the next entry; time, date and toggle keep what was set.
+  for (let f of list.fields) {
+    if (draftType(f) === 'string') { added.set(draftOf(f), editable ? draftInit(f) : '""') }
+  }
   if (editable) {
     editHandlers(list, fields, functions, extras)
     if (layout!.details) { added.set('recOpen', '-1') }
@@ -3743,7 +3745,6 @@ function listPart(comp: Composition, list: SketchList, fields: Field[]): Fragmen
     if (layout!.search.length > 0) { added.set('recQuery', '""') }
     added.set('editingRow', '-1')
     added.set('recordOffset', '0')
-    for (let f of list.fields) { added.set(draftOf(f), draftInit(f)) }
   }
   let calls = effectCallsAt(comp, 'entry_added')
   if (comp.events.some((e: SketchEvent): boolean => comp.moments.get(e.id) === 'entry_added' && e.id !== answering)) {
@@ -4203,13 +4204,16 @@ export function compositionParts(comp: Composition): FragmentSpec[] {
   if (comp.widget) { parts.push(widgetPart()) }
   // One view block for the whole composition, as a catalogue block has one: the figures every part draws from stay
   // inside it, out of the way of any other block on the same screen.
+  // Array declarations and the empty widget wrapper alone would add a blank Overview tab.
+  let drawsWidget = parts.some((p: FragmentSpec): boolean =>
+    p.kind !== 'figures' && p.kind !== 'widget' && p.viewBlock.length > 0)
   let view: string[] = ['{']
   for (let p of parts) {
     for (let line of p.viewBlock.split('\n')) { if (line.length > 0) { view.push('  ' + line) } }
     p.viewBlock = ''
   }
   view.push('}')
-  let screen = part('screen', [], [], view)
+  let screen = part('screen', [], [], !comp.widget || drawsWidget ? view : [])
   screen.tab = 'Overview'
   parts.push(screen)
   let settings = settingsPart(folding)
