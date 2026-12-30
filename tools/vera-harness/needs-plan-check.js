@@ -31,12 +31,22 @@ for (const label of labels) {
 console.log('needs-plan: ' + labels.length + ' recorded sketches survive the round trip')
 
 // The prompt names neither a part nor a section of the catalogue.
-for (const word of ['READY', 'ready-made', 'section', 'catalogue', 'entryCount', 'entryTotal', 'part ']) {
+for (const word of ['READY', 'ready-made', 'section', 'catalogue', 'entryCount', 'entryTotal']) {
   assert.ok(!np.NEEDS_PROMPT.includes(word), 'the needs prompt does not say "' + word + '"')
 }
-// What the prompt asks for where the first phone run went wrong: a number the request gives is the starting value, a reminder is
-// not a countdown, what is written for the request keeps its own counts, labels are short.
-for (const rule of [/shown": false for every figure that only feeds another figure/, /steps worked out on the way to it are shown: false/, /that input starts at it/, /never a countdown/, /no figure counts its items/, /three words at most/, /does not say which place, person, thing or period it is about/, /measure seconds or minutes is only for a number counted in seconds or minutes/]) {
+// The planner puts the controls first and gives the live interaction a single owner without losing the schema.
+for (const rule of [
+  /main controls first, before settings or history/,
+  /each side’s display its own large tap target/,
+  /Do not include a partial built-in for it/,
+  /one other or scene need for that whole interaction/,
+  /Omit questions when a reasonable default works/,
+  /Every figure needs a correct numeric worked example/,
+  /shown:false for intermediate figures only/,
+  /Alarms are not countdowns/,
+  /Use numbers for ranges and starting values, sensible defaults unless specified/,
+  /hours and days use measure number with unit/,
+]) {
   assert.match(np.NEEDS_PROMPT, rule)
 }
 assert.ok(np.NEEDS_PROMPT.includes('entries.count') && np.NEEDS_PROMPT.includes('clock.remaining'))

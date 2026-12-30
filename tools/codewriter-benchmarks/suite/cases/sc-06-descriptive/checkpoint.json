@@ -19,7 +19,7 @@
     },
     {
       "role": "plan",
-      "key": "15091:4cc33f9a:54b8910e",
+      "key": "6219:5f1c3ccf:642f53a3",
       "value": "{\"title\": \"Dinner Host Rotation\", \"eyebrow\": \"HOST TRACKER\", \"subtitle\": \"Log each dinner's host and see who should host next.\", \"inputs\": [], \"constants\": [], \"needs\": [{\"type\": \"entries\", \"id\": \"dinners\", \"label\": \"Group dinners\", \"fields\": [{\"id\": \"hostName\", \"label\": \"Host\", \"kind\": \"text\", \"value\": \"\"}, {\"id\": \"dinnerDate\", \"label\": \"Date\", \"kind\": \"date\", \"value\": 0}]}, {\"type\": \"figure\", \"id\": \"nextHost\", \"label\": \"Next host\", \"means\": \"The person who has hosted the fewest dinners; ties go to whoever hosted least recently, and people who have never hosted come first.\", \"format\": \"plain\", \"formula\": \"0\", \"example\": {\"given\": {}, \"result\": 0}}], \"questions\": [], \"screens\": [{\"id\": \"home\", \"needs\": [\"dinners\", \"nextHost\"]}], \"startScreen\": \"home\", \"transitions\": []}"
     },
     {

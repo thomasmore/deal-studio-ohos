@@ -14,7 +14,7 @@
   "responses": [
     {
       "role": "plan",
-      "key": "14980:-f55eefa:1bce2d3a",
+      "key": "6108:2ce2d085:-79579fc9",
       "value": "{\"title\": \"Grocery List\", \"eyebrow\": \"SHOPPING\", \"subtitle\": \"Tick items off as you shop\", \"inputs\": [], \"constants\": [], \"needs\": [{\"type\": \"content\", \"what\": \"A starter grocery list of common items (milk, bread, eggs, butter, cheese, apples, bananas, pasta, rice, tomatoes, onions, coffee, tea, toilet paper, dish soap). Each item can be ticked off with a tap at the shop and unticked again; ticked items move to the bottom and are struck through. The person can also add their own items and remove any item. The list is kept between visits, and a line shows how many items are still left to buy.\", \"from\": \"Make a grocery list I can tick off at the shop.\"}], \"questions\": []}"
     },
     {

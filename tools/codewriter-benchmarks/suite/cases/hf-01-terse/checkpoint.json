@@ -14,7 +14,7 @@
   "responses": [
     {
       "role": "plan",
-      "key": "14980:-1153f660:6bd773ba",
+      "key": "6108:64122297:-326bc689",
       "value": "{\"title\": \"Water Tracker\", \"eyebrow\": \"WATER LOG\", \"subtitle\": \"Tap to log each glass and see how close you are to today's goal.\", \"inputs\": [{\"id\": \"dailyGoal\", \"label\": \"Daily goal\", \"kind\": \"count\", \"measure\": \"count\", \"min\": 1, \"max\": 30, \"value\": 8, \"unit\": \"glasses\", \"setting\": true}], \"constants\": [], \"needs\": [{\"type\": \"entries\", \"label\": \"Glasses of water\", \"fields\": []}, {\"type\": \"figure\", \"id\": \"glassesToday\", \"label\": \"Glasses today\", \"means\": \"How many glasses of water have been logged today.\", \"format\": \"count\", \"unit\": \"glasses\", \"formula\": \"entries.count\", \"example\": {\"given\": {\"entries.count\": 5}, \"result\": 5}}, {\"type\": \"figure\", \"id\": \"goalProgress\", \"label\": \"Goal progress\", \"means\": \"How far today's glasses are toward the daily goal, as a fraction from 0 to 1.\", \"format\": \"fraction\", \"unit\": \"\", \"formula\": \"min(entries.count / dailyGoal, 1)\", \"example\": {\"given\": {\"entries.count\": 5, \"dailyGoal\": 8}, \"result\": 0.625}}, {\"type\": \"figure\", \"id\": \"glassesLeft\", \"label\": \"Glasses left\", \"means\": \"How many more glasses are needed to reach the daily goal.\", \"format\": \"count\", \"unit\": \"glasses\", \"formula\": \"max(dailyGoal - entries.count, 0)\", \"example\": {\"given\": {\"dailyGoal\": 8, \"entries.count\": 5}, \"result\": 3}}], \"questions\": []}"
     },
     {

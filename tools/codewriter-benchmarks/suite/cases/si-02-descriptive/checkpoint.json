@@ -14,7 +14,7 @@
   "responses": [
     {
       "role": "plan",
-      "key": "15078:-3a8d4efa:4038a16",
+      "key": "6206:4183d939:c51079b",
       "value": "{\"title\": \"Pantry Tracker\", \"eyebrow\": \"PANTRY\", \"subtitle\": \"Track what's in the pantry, add purchases, subtract use, fix mistakes.\", \"inputs\": [], \"constants\": [], \"needs\": [{\"type\": \"entries\", \"id\": \"pantryEntries\", \"label\": \"Pantry changes\", \"fields\": [{\"id\": \"product\", \"label\": \"Product\", \"kind\": \"text\", \"value\": \"\"}, {\"id\": \"change\", \"label\": \"Change\", \"kind\": \"number\", \"measure\": \"count\", \"unit\": \"units\", \"value\": 1, \"decimals\": 0}], \"what\": \"Each entry is one change to a product's stock: a purchase is a positive number, use is a negative number, and a correction is the difference that puts the count right. The list shows every entry with its product, change and time added, and any entry can be removed to undo it. The app keeps the running quantity for each product and the total units across all products.\"}, {\"type\": \"figure\", \"id\": \"totalUnits\", \"label\": \"Total units\", \"means\": \"All units in the pantry, purchases minus use and corrections\", \"format\": \"count\", \"unit\": \"units\", \"formula\": \"pantryEntries.total\", \"example\": {\"given\": {\"pantryEntries.total\": 42}, \"result\": 42}}], \"questions\": []}"
     },
     {

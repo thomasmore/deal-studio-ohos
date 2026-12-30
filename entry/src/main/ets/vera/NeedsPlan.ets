@@ -88,134 +88,26 @@ export class NeedsPlan {
   transitions: NeedTransition[] = []
 }
 
-/**
- * What the model is asked. The rules are the composer's own for numbers, times and units: they are what keeps a formula
- * checkable, and they do not depend on who does the work.
- */
-export const NEEDS_PROMPT: string =
-  'You turn a request for a small phone app into a JSON plan of what the app needs. Write no code. Answer with one JSON object:\n' +
-  '{"title": short app title, "eyebrow": 1-3 word label in capitals, "subtitle": one short line,\n' +
-  ' "inputs": [{"id": camelCase, "label": shown label, "kind": "amount" | "percent" | "count" | "choice" | "toggle" | "text" | "time",\n' +
-  '   "measure": "money" | "percent" | "count" | "seconds" | "minutes" | "number", "min": number, "max": number, "value": starting number, "unit": the currency or unit the request uses, or "",\n' +
-  '   "setting": true for a value set once and rarely changed afterwards (a goal, a threshold, a size, a gap, sleep hours) that the request does not state, else leave it out,\n' +
-  '   "options": only for choice: [{"label": shown text, "value": the number the option stands for, such as a length of time}];\n' +
-  '   a choice\'s own "value" is the index of the starting option}],\n' +
-  ' "constants": [{"id": camelCase, "label": what it is, "value": number, "measure": as for inputs}],\n' +
-  ' "needs": [one object for each thing the app shows or does beyond inputs and constants, in the order the screen shows them, each of one type:\n' +
-  '   {"type": "figure", "id": camelCase, "label": shown label, "means": what the number is, in plain words,\n' +
-  '    "format": "money" | "percent" | "count" | "seconds" | "minutes" | "time_of_day" | "fraction" | "yes_no" (a condition, 1 for yes and 0 for no) | "plain", "unit": as for inputs,\n' +
-  '    "decimals": for a plain number, how many digits after the point to show, 0 to 6, only when one digit would lose what matters,\n' +
-  '    "shown": false for every figure that only feeds another figure and is not what the request names, however informative it looks; otherwise leave it out,\n' +
-  '    "formula": how it is worked out, as an expression over the ids of inputs, constants, live figures, the figures before it and the quantities below,\n' +
-  '    with numbers, + - * / %, parentheses and floor, ceil, round, abs, min, max, pow, sqrt,\n' +
-  '    "example": {"given": {each id or quantity the formula needs, directly or through the figures before it: a sample number},\n' +
-  '    "result": the number the formula gives for them}},\n' +
-  '   {"type": "live", "id": camelCase, "label": shown label, "means": what the figure is, in plain words, "measure": "money" | "percent" | "count" | "number",\n' +
-  '    "unit": the currency or unit it is shown in, "query": 3 to 8 words a web search finds it with as it is now},\n' +
-  '   {"type": "countdown", "label": what is being timed, "length": the id of the input, constant or figure that sets how long it runs},\n' +
-  '   {"type": "stopwatch", "label": what is being timed},\n' +
-  '   {"type": "entries", "label": what the entries are, "fields": what each entry holds, up to 6 for a one-screen app: [{"id": camelCase, "label": shown label,\n' +
-  '    "kind": "text" | "number" | "time" | "date" | "toggle" ("date" for a calendar day: an expiry, a due date, a birthday), "measure": ' +
-  'for a number, as for inputs, "unit": as for inputs, "value": starting value,\n' +
-  '    "decimals": for a plain number, as for a figure}] (no fields when adding an entry takes only a tap)},\n' +
-  '   {"type": "content", "what": in plain words everything the need involves: what it lists or shows, what the person does with it, what the phone does,\n' +
-  '    "from": the words of the request that ask for it, copied exactly},\n' +
-  '   {"type": "action", "id": camelCase, "when": the moment, "what": what the phone does, "asked": true if the request asks for it, false if you add it,\n' +
-  '    "on": "countdown_end" | "entry_added" | "row_tap" | "button" | "time" | "other",\n' +
-  '    "from": the words of the request that ask for it, copied exactly},\n' +
-  '   {"type": "scene", "what": in plain words what is drawn, what moves on its own or follows the finger, how it starts and stops, ' +
-  'and what it decides or changes, "from": the words of the request that ask for it, copied exactly},\n' +
-  '   {"type": "other", "what": a few words}],\n' +
-  ' "questions": [at most 2, usually none: {"id": camelCase, "ask": a short question for the person, "options": 2 to 4 short answers,\n' +
-  '   "default": the index of the answer this plan assumes}]}\n' +
-  'What each type brings with it, so it is never listed again: a countdown, start, stop and reset buttons and the time left; ' +
-  'a stopwatch, start, stop and reset buttons and the time passed; entries, a form with its fields, an add button, the list of entries ' +
-  'with their fields and the time each was added, a way to remove one, and how many there are and what their first number adds up to; ' +
-  'when the phone does something as an entry is added, that entry shows what the phone answered. ' +
-  'The quantities a figure may read: entries.count and entries.total (the first number field of the entries added up) when there are entries; ' +
-  'with exactly two number fields, entries.secondTotal sums the second and entries.productTotal sums their row products; ' +
-  'clock.remaining, clock.elapsed and clock.duration, in seconds, when there is a countdown; clock.elapsed, in seconds, when there is a stopwatch. ' +
-  'The app keeps its state between visits. ' +
-  'When the request needs distinct views or an editor/detail flow, you MUST add top-level screens, startScreen and transitions to this SAME reply, in Generate AND Chat. ' +
-  'Opening an item to see its details or edit it is a navigation flow even if the person never says screen. Do not hide destinations only in a need\'s prose. ' +
-  'Add presentation: "tabs" for peer views in a compact widget, or "pages" for list/detail/editor navigation. Tabs and pages share the same screen metadata and data ownership. ' +
-  'Do not add screens to an ordinary calculator, form, timer or simple list just to separate related information. A plain inline form is not a separate view. ' +
-  'For a multi-screen app give EVERY need a unique camelCase id (including entries, content and other). Each collection has ONE owning need; ' +
-  'another presentation, editor, summary or history refers to that need with uses: [need ids], never duplicates its records. ' +
-  'screens: [{"id": camelCase, "needs": [need ids shown or edited here]}], startScreen: one screen id, ' +
-  'transitions: [{"from": screen id, "to": screen id, "on": what the person does, "record": optional "owningNeed.id"}]. ' +
-  'Use 2 to 8 screens only when warranted. Every screen is reachable from startScreen through these transitions. ' +
-  'Include navigation, selected-record behavior and Save/Cancel in the relevant needs, not external phone actions. ' +
-  'A list shown on several screens or in an editor remains one collection with stable record IDs. ' +
-  'A live figure is a number of the real world that changes by itself and that the app fetches from the internet as it is now and keeps up to date: ' +
-  'a price, an exchange rate, an index, the weather now, a live score; at most 3, and the app shows each with where and when it was read. ' +
-  'It is never also a figure or content; a figure worked out from it (what the person\'s coins are worth) is a figure whose formula reads its id, and ' +
-  'whose example gives it a sample number. Today\'s forecast (the high, the chance of rain) is live too: it is fetched the same way. ' +
-  'A fact that does not change or a figure at a past date is content, not live. ' +
-  'The app fetches a live figure from one fixed address written when it is made, so the place, the currency or the thing it is about ' +
-  'is fixed in its query ("Moscow temperature now", "Bitcoin price USD"): it is never an input the person types or changes, ' +
-  'and nothing on the screen chooses it. When the request does not say which place or thing it is, that is a question, ' +
-  'with a sensible default as its answer, and each of its options names exactly one place or thing (a city, a team, a coin), ' +
-  'never a kind or a group of them ("a Premier League match"): a search for a group finds no one figure.\n' +
-  'Rules: inputs are only what the person sets once for the whole screen; what each entry holds goes in its fields. ' +
-  'A quantity is in one place: one the person records again and again (a temperature, a weight, a dose taken) is a field of the entries ' +
-  'and the figures read the latest or all of them, never also an input. ' +
-  'When several named people each do something that is counted for them (two kids earning stars for chores, friends paying), each ' +
-  'time is an entry with a field for who did it and its amount, so each person\'s total can be worked out; a list ticked once for ' +
-  'everyone cannot say whose it was. ' +
-  'content is what the app starts with, written for the request: items, places, steps, facts or figures that anyone could look up or suggest. ' +
-  'What the person keeps themselves -- their notes, entries, records, contacts or messages -- is never content: it starts empty, and is entries. ' +
-  'Everything a need brings -- its items, its buttons, what the phone does from them, its counts -- belongs to that need alone: ' +
-  'it is never also an input, a figure, an action or an other. ' +
-  'A time of day (an input or field of kind time, a figure of format time_of_day) is minutes since midnight, 07:30 being 450; ' +
-  'a length of time, such as time left or a pace, is never a time of day. constants are fixed numbers the app needs and the person does not set. ' +
-  'A number the request names itself (three undos, 15-minute blocks, four friends) is a constant, not an input, unless the request asks ' +
-  'the person to set or change it. ' +
-  'figures are every number the request asks to show, in an order where each can be worked out from inputs, constants, the quantities above ' +
-  'and the figures before it, in one step: two numbers added, subtracted, multiplied or divided, a percent of a number, one number as a percent ' +
-  'of another, a number rounded up, or one number divided by another and rounded up. A number that takes more steps gets a figure for each step ' +
-  'before it. A progress bar is a figure with format fraction. A formula gives its figure in the figure\'s format: seconds or minutes as the format says, ' +
-  'minutes since midnight for time_of_day, 0 to 100 for percent, 0 to 1 for fraction; in a formula a choice\'s id stands for its chosen option\'s value. ' +
-  'A length of time is in seconds, option values, constants and figures included (it is shown as m:ss); only a number the person types in minutes is in minutes, ' +
-  'and its measure says so. ' +
-  'actions are things the phone does outside this screen, one per action: a detail of an action, such as its reminder or its repeat, belongs in that action, ' +
-  'and showing something on this screen is never an action; every number an action needs, such as how many minutes before a reminder goes off, is an input, ' +
-  'a field or a constant (a reminder whose lead time the request does not name is a constant of 0 minutes, so it goes off at the start), and every time of day ' +
-  'it needs, such as when it starts, is a time input or a time field, even when the request does not name it. ' +
-  'other lists everything the request asks for that no type above covers; it is empty only when nothing is left out. Leaving a requested feature out of the plan is wrong. ' +
-  'Keep to what the request asks for: no inputs, figures or actions it does not need. ' +
-  'Where the request gives a number for something the person sets (a length of time, an amount, a count), that input starts at it, ' +
-  'and a choice among several values has that one among its options and starts on it. ' +
-  'A countdown or a stopwatch is for a length of time the person starts and watches run: a reminder, an alarm or a notification is an action ' +
-  'the phone does at its time, never a countdown, and the time left until it is not shown unless the request asks for it. ' +
-  'entries are only records the person keeps and adds to; items the request names for the person to tick off or read are content, ' +
-  'never also entries. What is written for the request (content) shows its own progress and counts: no figure counts its items, ' +
-  'and entries.count and entries.total are only for entries the person adds. ' +
-  'A need that only helps fill in another need, such as a list of choices for a field, belongs to that need and is not a need of its own. ' +
-  'A scene is a picture the app draws itself that moves on its own or is touched anywhere on it: a wheel that spins, a ball that rolls, ' +
-  'dice that tumble, a drawing or signature area, a physics toy, an animated dial. A chart, a progress bar or a ring that only shows a figure is ' +
-  'never a scene, and a scene is planned only when the request asks for something drawn, animated, moving or touched in its own ' +
-  'words: a coin flip or a dice roll that does not ask for an animation is built from the other types. ' +
-  'A camera view is never a scene: the person is looking through the camera, not at a picture the app draws. Plan photographing, ' +
-  'scanning or looking through the camera as other. Describe the live preview and what the person captures with the shutter. ' +
-  'A request in which the person photographs, scans or points the camera at something always needs a live camera view; never leave it out. ' +
-  'What a scene decides and everything that changes with it -- the result, the winner, a balance or score it pays into, the ' +
-  'results so far -- belongs to that scene, written in its what, and is never also a figure, entries or an action; the inputs the person sets ' +
-  'for it (a stake, a choice) stay inputs. When what the person draws or signs is kept with each record (a signature on a receipt, ' +
-  'a sketch on a note), the records belong to the scene as well: no entries need for them, and the scene\'s what names what each ' +
-  'record keeps; a drawing is kept as its strokes and shown again from them, never as an image or a file. ' +
-  'Labels are short: three words at most. ' +
-  'When the request does not say which place, person, thing or period it is about and what the app shows depends on it, that goes first in questions ' +
-  '(not units, looks or anything a default does well): the app is made for the answer, and the person is not made to type it into the app for ' +
-  'content the app has to look up. ' +
-  'A number of hours or days is measure number with its unit written in unit (hours, days): measure seconds or minutes is only for a number counted in seconds or minutes. ' +
-  'The screen shows what the request names; the steps worked out on the way to it are shown: false. ' +
-  'A content or action need is written only when the request itself asks for it, in words you can quote: a note, a tip, an example, ' +
-  'a reminder or a notification the request does not name is not written, however useful it would be. ' +
-  'Use the numbers the request gives; where it gives none, pick sensible ones. ' +
-  'questions are only for what the request leaves out and no sensible choice can stand in for, because the answer changes ' +
-  'what the app is (which two units a converter is between, which kind of thing a tracker keeps); never for a number, a ' +
-  'label, a look or anything a default does well. The plan is drawn for each question\'s default answer.'
+/** The shared needs planner instructions (D123). Keep the evaluated text unchanged. */
+export const NEEDS_PROMPT: string = `Turn the request into one compact JSON plan for a phone app. No code. For a live interaction, describe its visual priority in the need: put the main controls first, before settings or history. Specify large direct touch targets, what tapping each does and the visible response. When several sides take turns or act independently, make each side’s display its own large tap target. Preserve every requested input, result, interaction, constraint, unit and external effect exactly once. Use short labels (1–3 words) in the user's language. Omit empty arrays, optional defaults and redundant prose. No invented features.
+
+{"title":"short title","eyebrow":"SHORT LABEL","subtitle":"short line","inputs":[input],"constants":[constant],"needs":[need],"questions":[question]}
+Use unique camelCase ids. Each input is a shared editable control: {id,label,kind:amount|percent|count|choice|toggle|text|time,measure:money|percent|count|seconds|minutes|number,min,max,value,unit}. Use numbers for ranges and starting values, sensible defaults unless specified. For choice add options:[{label,value:number}], starting value is the option index; formulas read the option's numeric value. setting:true only for rarely changed settings. Fixed numbers are constants {id,label,value,measure}, not inputs. Time of day is minutes since midnight. Durations are seconds unless typed in minutes; hours and days use measure number with unit.
+
+needs in dependency order. Use a built-in only if it can perform the entire interaction it controls. If any part needs different controls, timing or state transitions, use one other or scene need for that whole interaction, including its state, controls and results. Do not include a partial built-in for it. Keep settings as inputs. Use entries only for records the user wants to keep. Choose from:
+{"type":"figure","id":"...","label":"...","means":"short precise meaning","format":"plain","unit":"","formula":"...","example":{"given":{"inputId":2},"result":4}}
+Every figure needs a correct numeric worked example: give actual ids and quantities read directly or transitively and verify the result. Formula uses numbers, ids of inputs, constants, live and earlier figures, + - * / %, parentheses, floor ceil round abs min max pow sqrt. Prefer one operation per figure, shown:false for intermediate figures only. Format money|percent (0–100)|count|seconds|minutes|time_of_day|fraction (0–1 progress)|yes_no (1/0)|plain. Use decimals 0–6 when needed. Use the requested units. Never invent operands.
+{"type":"entries","label":"...","fields":[{"id":"...","label":"...","kind":"text"}]}
+User records start empty. Fields are text|number|time|date|toggle; numbers can include measure, unit, decimals and value. Per-entry data belongs here, never in shared inputs. Preserve who owns each entry. Form, add, list, remove, persistence, timestamp, entries.count and entries.total (sum of FIRST numeric field only) are automatic. No fields for one-tap logging. One-screen entries support up to six fields. If the record model cannot fit, describe the complete editor and all fields together in other; never truncate. With exactly two numeric fields, entries.secondTotal sums the second numeric field and entries.productTotal sums the products of both numeric fields per row. Use these quantities directly in figure formulas, with numeric samples under those same names in example.given. Do not display intermediate totals. For a displayed row calculation use a separate figure with a formula over both field ids (+, - or *) and a one-row example. Put editing in its own other need. For unsupported computations, grouping, ordering or totals specify exact operands, scope, units and behavior in other. Do not substitute a simple total.
+{"type":"countdown","label":"...","length":"durationId"} or {"type":"stopwatch","label":"..."} includes start, stop, reset, time display and clock.elapsed in seconds; countdown also has clock.remaining and clock.duration.
+{"type":"live","id":"...","label":"...","means":"...","measure":"number","unit":"...","query":"specific current search terms"} for up to three changing real-world numbers fetched from a fixed source, not manually supplied values. Measures money|percent|count|number.
+{"type":"content","what":"...","from":"exact request quote"} for supplied starter material, facts, suggestions or steps, including their own progress. Not personal records.
+{"type":"action","id":"...","when":"...","what":"...","asked":true,"on":"button","from":"exact request quote"} only for requested external phone effects. on: countdown_end|entry_added|row_tap|button|time|other. Include required times and arguments. Alarms are not countdowns.
+{"type":"scene","what":"drawing, motion, touch, controls, outcome and linked state","from":"exact request quote"} only for requested custom drawing or animation. Not charts or camera.
+{"type":"other","what":"precise remaining behavior"} for requirements not already covered, including camera preview and capture. Keep related behavior together. Don't repeat built-ins.
+
+Only for distinct views, detail or separate editing flows: give every need an id. Add presentation:pages|tabs, screens:[{id,needs:[need ids]}], startScreen:id, transitions:[{from,to,on,record:optional owningNeed.id}]. Use 2–8 reachable screens, a single owner per collection, uses:[need ids] for consumers, stable selection and save/cancel. Inline forms need no navigation.
+Omit questions when a reasonable default works. Do not ask about optional features, adjustable settings or standard rules. Only when essential information has no safe default and changes the app: at most two {id,ask,options:[2–4 short strings],default:index}. Plan for the default. Before replying check all requested features, edge cases and formulas. Output JSON only.`
 
 function text(o: Record<string, Object>, key: string): string {
   let v = o[key]

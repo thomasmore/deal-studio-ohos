@@ -56,7 +56,7 @@ assert.equal(parsed.list.fields[1].decimals, 4); assert.equal(parsed.values[0].d
 assert.equal(sketchOf({}).list.fields[1].decimals, -1)
 // The plan is asked for them, in the schema, without an example drawn from a request.
 const {NEEDS_PROMPT} = loadVera('NeedsPlan')
-assert.match(NEEDS_PROMPT, /"decimals": for a plain number, how many digits after the point to show, 0 to 6/)
+assert.match(NEEDS_PROMPT, /Use decimals 0–6 when needed/)
 assert.doesNotMatch(NEEDS_PROMPT, /latitude|coordinate/i)
 // The unit after a number reads with that number: one class, two classes; a symbol or an abbreviation is left alone,
 // and the space before a unit never breaks a line.

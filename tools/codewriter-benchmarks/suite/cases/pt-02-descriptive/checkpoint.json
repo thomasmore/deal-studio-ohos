@@ -19,7 +19,7 @@
     },
     {
       "role": "plan",
-      "key": "15071:70cde7c7:1ad4a9b5",
+      "key": "6199:-b68c636:2ae10318",
       "value": "{\"title\": \"Quick Wins\", \"eyebrow\": \"TASK RANKER\", \"subtitle\": \"Rank tasks by benefit per minute to spot quick wins\", \"inputs\": [], \"constants\": [], \"needs\": [{\"type\": \"entries\", \"id\": \"tasks\", \"label\": \"Tasks\", \"fields\": [{\"id\": \"taskName\", \"label\": \"Task\", \"kind\": \"text\", \"value\": \"\"}, {\"id\": \"benefitScore\", \"label\": \"Benefit score\", \"kind\": \"number\", \"measure\": \"number\", \"unit\": \"\", \"value\": 5, \"decimals\": 0}, {\"id\": \"estimatedMinutes\", \"label\": \"Estimated minutes\", \"kind\": \"number\", \"measure\": \"minutes\", \"unit\": \"minutes\", \"value\": 10, \"decimals\": 0}]}, {\"type\": \"figure\", \"id\": \"benefitPerMinute\", \"label\": \"Benefit per minute\", \"means\": \"The benefit score of the most recently added task divided by its estimated minutes\", \"format\": \"plain\", \"unit\": \"\", \"decimals\": 2, \"shown\": false, \"formula\": \"entries.total / entries.secondTotal\", \"example\": {\"given\": {\"entries.total\": 15, \"entries.secondTotal\": 30}, \"result\": 0.5}}, {\"type\": \"content\", \"id\": \"rankedList\", \"what\": \"Lists the tasks the person has added, sorted from highest benefit per minute to lowest, showing each task's name, benefit score, estimated minutes and benefit per minute, so the quick wins appear at the top; the list updates as tasks are added or removed.\", \"from\": \"Put the highest benefit per minute first so I can choose worthwhile quick wins.\"}], \"questions\": []}"
     },
     {

@@ -14,7 +14,7 @@
   "responses": [
     {
       "role": "plan",
-      "key": "15090:6997a746:5e92b782",
+      "key": "6218:2840ffb9:-78fb1771",
       "value": "{\"title\": \"T-Shirt Stock\", \"eyebrow\": \"STALL STOCK\", \"subtitle\": \"Log shirts in and out by size and see what's left\", \"inputs\": [], \"constants\": [], \"needs\": [{\"type\": \"entries\", \"id\": \"stockEntries\", \"label\": \"Stock movements\", \"fields\": [{\"id\": \"size\", \"label\": \"Size\", \"kind\": \"text\", \"value\": \"\"}, {\"id\": \"quantity\", \"label\": \"Quantity\", \"kind\": \"number\", \"measure\": \"count\", \"unit\": \"shirts\", \"value\": 0, \"decimals\": 0}]}, {\"type\": \"figure\", \"id\": \"totalStock\", \"label\": \"Total stock\", \"means\": \"All shirts in minus all shirts sold, across every size\", \"format\": \"count\", \"unit\": \"shirts\", \"formula\": \"entries.total\", \"example\": {\"given\": {\"entries.total\": 42}, \"result\": 42}}, {\"type\": \"content\", \"what\": \"A size comparison chart drawn from the logged movements: one bar per size, its length being that size's balance (incoming minus sold), with the size name under each bar and the balance beside it. Bars grow and shrink as entries are added or removed, and the chart lists sizes in the order they first appear. It shows no numbers of its own beyond the balances already worked out.\", \"from\": \"a size comparison chart\"}], \"questions\": []}"
     },
     {

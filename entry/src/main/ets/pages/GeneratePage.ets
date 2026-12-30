@@ -28,7 +28,7 @@ import { OperationController, throwIfCancelled } from '../vera/OperationCancella
 import { VeraPreview, VeraPreviewController } from '../components/VeraPreview'
 import { settings } from '../vera/SettingsStore'
 import { localJev } from '../vera/harness/model/decision/LocalJev'
-import { RECORD_BENCH_PROMPT_FILE, recordBenchArm } from '../vera/RecordBench'
+import { recordBenchArm } from '../vera/RecordBench'
 import { settingsMenuItem } from '../components/SettingsEntry'
 import { withoutWidgetRequests } from '../vera/ProjectText'
 import { consent } from '../vera/VeraConsentStore'
@@ -240,7 +240,6 @@ export struct GeneratePage {
   @State status: string = ''
   @State @Watch('threadMoved') generating: boolean = false
   @State recordBench: string = ''
-  private recordNeedsPrompt: string = ''
   // The model the picker last selected. The subtitle and chip highlights read
   // this instead of settings.getModel() directly so that tapping a chip (which
   // changes the stored model at runtime) re-renders them -- settings is not
@@ -941,10 +940,6 @@ export struct GeneratePage {
       }
       let skill = await loadRawfileText(mgr, 'vera-skill.txt')
       if (this.disposed) { return }
-      // Normal cloud app generation uses the same compact needs instructions as the comparison arms.
-      // Saving and refinement restrictions still depend only on a trusted benchmark launch.
-      this.recordNeedsPrompt = (await loadRawfileText(mgr, RECORD_BENCH_PROMPT_FILE)).trimEnd()
-      if (this.disposed) { return }
       // The UI catalogue is generated rather than written out in the rawfile,
       // so the prompt cannot describe a component the compiler rejects or the
       // renderer cannot draw; it is the same for every request, so it is
@@ -1189,7 +1184,6 @@ export struct GeneratePage {
       return 'Record benchmark requires cloud generation, a TypeSafe key, and the Jev proxy off.'
     }
     if (!composeEnabled()) { return 'Record benchmark requires composition to be enabled.' }
-    if (this.recordNeedsPrompt.trim().length === 0) { return 'Record benchmark prompt is unavailable.' }
     return ''
   }
 
@@ -1197,14 +1191,14 @@ export struct GeneratePage {
     if (this.disposed || operation.isCancelled()) { return }
     let run = this.runId
     this.markMetricsPartial()
-    let compact = this.recordBench.length > 0 || (!settings.useLocalModel() &&
+    const typeSafeSelectorOnly: boolean = this.recordBench.length > 0 || (!settings.useLocalModel() &&
       settings.hasSelectorKey() && !settings.useLocalSelector() && !settings.useJevProxy() && !this.makeWidget)
     let host = appAgentHost((s: string): void => { if (run === this.runId) { this.status = s } }, (vbc2: string): void => {
       if (run !== this.runId || this.cancelRequested) { return }
       this.previewVbc2 = vbc2
       this.previewNote = 'Sketching the screen...'
     }, (): boolean => run !== this.runId || this.cancelRequested, this.promptTemplate, this.surfaceGuide, operation,
-      this.runGateway!, compact ? this.recordNeedsPrompt : '')
+      this.runGateway!, typeSafeSelectorOnly)
     host.worldGuide = this.worldGuide
     host.ask = (question: AgentQuestion): Promise<PersonAnswer> => this.askPerson(question, run, operation)
     // Count agent requests for the paired trace. SelectorMetrics already counts model calls.

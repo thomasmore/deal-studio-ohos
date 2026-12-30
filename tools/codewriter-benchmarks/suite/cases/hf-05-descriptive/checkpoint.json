@@ -14,7 +14,7 @@
   "responses": [
     {
       "role": "plan",
-      "key": "15061:-59d70bae:7e8fb33e",
+      "key": "6189:-12808625:25a0dbd3",
       "value": "{\"title\": \"Daily Tablet Tracker\", \"eyebrow\": \"DAILY DOSE\", \"subtitle\": \"Tick each day you took your tablet and see your streak.\", \"inputs\": [], \"constants\": [], \"needs\": [{\"type\": \"content\", \"what\": \"A calendar of days for the current month and the months before it, each day shown as a square that is empty, ticked, or marked as missed. The person taps a day to tick it, taps a ticked day again to clear the tick, and can tick a day that was missed to correct it. Today is highlighted and can be ticked. The calendar keeps every tick and correction between visits. It also shows how many days in the month are ticked and how many are missed.\", \"from\": \"Let me tick the days I took it, correct missed ticks\"}, {\"type\": \"figure\", \"id\": \"streakDays\", \"label\": \"Consecutive days\", \"means\": \"The number of days in a row, ending today, that are ticked as taken; if today is not yet ticked, the run ending yesterday is shown.\", \"format\": \"count\", \"unit\": \"days\", \"formula\": \"if(todayTicked, runEndingToday, runEndingYesterday)\", \"example\": {\"given\": {\"todayTicked\": 1, \"runEndingToday\": 12}, \"result\": 12}}], \"questions\": []}"
     },
     {

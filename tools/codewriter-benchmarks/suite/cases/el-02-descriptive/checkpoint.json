@@ -19,7 +19,7 @@
     },
     {
       "role": "plan",
-      "key": "15077:56668629:-2f4b300b",
+      "key": "6205:-1e38c000:-62894928",
       "value": "{\"title\": \"Vocabulary Deck\", \"eyebrow\": \"FLASH CARDS\", \"subtitle\": \"One word at a time: reveal, mark, score, restart.\", \"inputs\": [], \"constants\": [], \"needs\": [{\"type\": \"content\", \"id\": \"deck\", \"what\": \"A small fixed deck of vocabulary cards, each with a word and its meaning. The app shows one card at a time, word first; the person taps to reveal the meaning, then marks the card as knew it or didn't know it. The app moves to the next card and keeps a running score of how many were known. After the last card it shows the final score and a restart button that shuffles the deck and resets the score to zero.\", \"from\": \"Use a small vocabulary deck, one word at a time. Reveal its meaning, let me mark knew it or didn't know it, and show my score before restarting.\"}], \"questions\": []}"
     },
     {

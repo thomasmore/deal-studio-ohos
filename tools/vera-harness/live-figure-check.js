@@ -265,10 +265,8 @@ function planParse() {
   // A fourth is left out quietly (Metrics), not handed to the written section, which can fetch nothing either.
   assert.deepEqual(sketch.liveCut, ['D'])
   assert.ok(!sketch.other.some(o => /D/.test(o)))
-  assert.match(np.NEEDS_PROMPT, /"type": "live"/)
-  // Its place or thing is fixed in its query, never an input; today's forecast is live too.
-  assert.match(np.NEEDS_PROMPT, /never an input the person types or changes/)
-  assert.match(np.NEEDS_PROMPT, /Today\\?'s forecast \(the high, the chance of rain\) is live too/)
+  assert.match(np.NEEDS_PROMPT, /"type":\s*"live"/)
+  assert.match(np.NEEDS_PROMPT, /changing real-world numbers fetched from a fixed source, not manually supplied values/)
   assert.match(c.describeSketch(sketch), /shows "Bitcoin price" as it is now, fetched from the internet/)
 }
 

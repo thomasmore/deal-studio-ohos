@@ -19,7 +19,7 @@
     },
     {
       "role": "plan",
-      "key": "15078:45c9737e:131c284c",
+      "key": "6206:60f0121d:-542bd17f",
       "value": "{\"title\": \"Fuel Log\", \"eyebrow\": \"FUEL LOG\", \"subtitle\": \"Track odometer and litres at each full-tank refill\", \"inputs\": [], \"constants\": [], \"needs\": [{\"type\": \"entries\", \"id\": \"refills\", \"label\": \"Refills\", \"fields\": [{\"id\": \"odometer\", \"label\": \"Odometer\", \"kind\": \"number\", \"measure\": \"number\", \"unit\": \"km\", \"value\": 0, \"decimals\": 0}, {\"id\": \"litres\", \"label\": \"Litres\", \"kind\": \"number\", \"measure\": \"number\", \"unit\": \"L\", \"value\": 0, \"decimals\": 2}]}, {\"type\": \"figure\", \"id\": \"distanceSincePrevious\", \"label\": \"Distance since previous fill\", \"means\": \"Kilometres driven since the previous full-tank refill\", \"format\": \"plain\", \"unit\": \"km\", \"decimals\": 0, \"formula\": \"entries.count >= 2 ? entries.total - entries.secondTotal : 0\", \"example\": {\"given\": {\"entries.count\": 2, \"entries.total\": 520, \"entries.secondTotal\": 120}, \"result\": 400}}, {\"type\": \"figure\", \"id\": \"litresPer100km\", \"label\": \"Litres per 100 km\", \"means\": \"Fuel used per 100 kilometres since the previous fill\", \"format\": \"plain\", \"unit\": \"L/100 km\", \"decimals\": 1, \"formula\": \"entries.count >= 2 ? entries.secondTotal / (entries.total - entries.secondTotal) * 100 : 0\", \"example\": {\"given\": {\"entries.count\": 2, \"entries.total\": 520, \"entries.secondTotal\": 120}, \"result\": 30}}], \"questions\": []}"
     },
     {

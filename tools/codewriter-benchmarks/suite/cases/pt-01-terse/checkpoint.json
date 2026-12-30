@@ -14,7 +14,7 @@
   "responses": [
     {
       "role": "plan",
-      "key": "14986:-7784c700:-3a7c1a0e",
+      "key": "6114:-111c7f85:3df48abf",
       "value": "{\"title\": \"Task Board\", \"eyebrow\": \"TASK BOARD\", \"subtitle\": \"Move each work task from planned to doing to finished.\", \"inputs\": [], \"constants\": [], \"needs\": [{\"type\": \"entries\", \"id\": \"tasks\", \"label\": \"Work tasks\", \"fields\": [{\"id\": \"taskName\", \"label\": \"Task\", \"kind\": \"text\", \"value\": \"\"}, {\"id\": \"stage\", \"label\": \"Stage\", \"kind\": \"number\", \"measure\": \"count\", \"unit\": \"\", \"value\": 0, \"decimals\": 0}]}, {\"type\": \"content\", \"id\": \"stageGuide\", \"what\": \"Shows the three stages a task moves through, Planned, Doing and Finished, and lets the person move a task forward one stage at a time by tapping it, with the stage shown on each task.\", \"from\": \"Move my work tasks from planned to doing to finished.\"}], \"questions\": []}"
     },
     {

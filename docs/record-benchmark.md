@@ -25,7 +25,7 @@ The arm stays in memory until the ability is destroyed or a trusted launch at th
 The [fixed plan comparison](../tools/vera-bench/records-paired/fixed-plans.md) covers the revised protocol.
 The earlier phone results used the previous prompt and a separate layout request.
 
-The planner prompt lives in `entry/src/main/resources/rawfile/record-bench-needs-only.txt`.
+The benchmark uses the same needs prompt as normal generation in `entry/src/main/ets/vera/NeedsPlan.ets`.
 The [paired runner](../tools/vera-bench/records-paired/run.py) uses the 40 development prompts in
 `cases.json` beside it, in their original order. Only `--arms D` is supported. Run it with `--help` for options. Use a new private
 output directory outside the repository. Do not resume a journal from a different runner or build.

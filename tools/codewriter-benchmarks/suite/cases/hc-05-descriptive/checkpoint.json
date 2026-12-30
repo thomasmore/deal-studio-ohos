@@ -14,7 +14,7 @@
   "responses": [
     {
       "role": "plan",
-      "key": "15082:-53a31d0a:-11fccc04",
+      "key": "6210:-4d5cc1db:35648631",
       "value": "{\"title\": \"Meter Readings\", \"eyebrow\": \"ELECTRICITY LOG\", \"subtitle\": \"Log dated meter readings and see usage and cost between them.\", \"inputs\": [{\"id\": \"pricePerKwh\", \"label\": \"Price per kWh\", \"kind\": \"amount\", \"measure\": \"money\", \"min\": 0, \"max\": 10, \"value\": 0.3, \"unit\": \"$\"}], \"constants\": [], \"needs\": [{\"type\": \"entries\", \"label\": \"Meter readings\", \"fields\": [{\"id\": \"readingDate\", \"label\": \"Date\", \"kind\": \"date\", \"value\": 0}, {\"id\": \"meterReading\", \"label\": \"Meter reading\", \"kind\": \"number\", \"measure\": \"number\", \"unit\": \"kWh\", \"value\": 0, \"decimals\": 1}]}, {\"type\": \"figure\", \"id\": \"usageSincePrevious\", \"label\": \"Usage since previous\", \"means\": \"The electricity used between the latest reading and the one before it, in kWh.\", \"format\": \"plain\", \"unit\": \"kWh\", \"decimals\": 1, \"formula\": \"entries.count > 1 ? entries.total - (entries.total - entries.secondTotal) : 0\", \"example\": {\"given\": {\"entries.count\": 2, \"entries.total\": 1250, \"entries.secondTotal\": 1200}, \"result\": 50}}, {\"type\": \"figure\", \"id\": \"costSincePrevious\", \"label\": \"Cost since previous\", \"means\": \"The cost of the electricity used between the latest reading and the one before it.\", \"format\": \"money\", \"unit\": \"$\", \"formula\": \"usageSincePrevious * pricePerKwh\", \"example\": {\"given\": {\"usageSincePrevious\": 50, \"pricePerKwh\": 0.3}, \"result\": 15}}], \"questions\": []}"
     },
     {

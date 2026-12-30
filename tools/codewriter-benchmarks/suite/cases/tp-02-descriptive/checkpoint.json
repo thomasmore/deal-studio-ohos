@@ -14,7 +14,7 @@
   "responses": [
     {
       "role": "plan",
-      "key": "15071:6a61863b:-10281b99",
+      "key": "6199:-742156e:4751a0ca",
       "value": "{\"title\": \"Day Out Plan\", \"eyebrow\": \"DAY OUT\", \"subtitle\": \"Places in time order, ticked off as you go\", \"inputs\": [], \"constants\": [], \"needs\": [{\"type\": \"entries\", \"id\": \"stops\", \"label\": \"Places to visit\", \"fields\": [{\"id\": \"place\", \"label\": \"Place\", \"kind\": \"text\", \"value\": \"\"}, {\"id\": \"visitTime\", \"label\": \"Visit time\", \"kind\": \"time\", \"value\": 540}, {\"id\": \"visited\", \"label\": \"Visited\", \"kind\": \"toggle\", \"value\": 0}]}, {\"type\": \"content\", \"id\": \"timeOrder\", \"what\": \"The stops are listed in time order by their visit time, earliest first, and each row shows its place, its visit time and its visited tick. Ticking a row marks that stop visited and unticking clears it; the order stays by visit time.\", \"from\": \"Show them in time order, let me mark each visited\"}, {\"type\": \"figure\", \"id\": \"visitedCount\", \"label\": \"Visited\", \"means\": \"How many stops have been marked visited\", \"format\": \"count\", \"formula\": \"entries.total\", \"example\": {\"given\": {\"entries.total\": 3}, \"result\": 3}}, {\"type\": \"figure\", \"id\": \"progress\", \"label\": \"Progress\", \"means\": \"Share of stops marked visited\", \"format\": \"fraction\", \"formula\": \"entries.total / entries.count\", \"example\": {\"given\": {\"entries.total\": 3, \"entries.count\": 5}, \"result\": 0.6}}], \"questions\": []}"
     },
     {

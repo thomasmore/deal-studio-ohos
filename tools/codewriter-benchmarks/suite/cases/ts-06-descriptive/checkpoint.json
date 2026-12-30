@@ -14,7 +14,7 @@
   "responses": [
     {
       "role": "plan",
-      "key": "15102:4345140c:-5371fe18",
+      "key": "6230:-4da591f5:-7588719b",
       "value": "{\"title\": \"Appointment Conflicts\", \"eyebrow\": \"DAY PLANNER\", \"subtitle\": \"Enter one day's appointments and see which pairs overlap.\", \"inputs\": [], \"constants\": [], \"needs\": [{\"type\": \"entries\", \"id\": \"appointments\", \"label\": \"Appointments\", \"fields\": [{\"id\": \"title\", \"label\": \"Title\", \"kind\": \"text\", \"value\": \"\"}, {\"id\": \"startTime\", \"label\": \"Start\", \"kind\": \"time\", \"value\": 540}, {\"id\": \"endTime\", \"label\": \"End\", \"kind\": \"time\", \"value\": 600}]}, {\"type\": \"figure\", \"id\": \"conflictCount\", \"label\": \"Conflicting pairs\", \"means\": \"How many pairs of appointments overlap by more than zero minutes; appointments that only touch at an endpoint are not counted.\", \"format\": \"count\", \"formula\": \"0\", \"example\": {\"given\": {}, \"result\": 0}}, {\"type\": \"figure\", \"id\": \"overlapMinutes\", \"label\": \"Overlapping minutes\", \"means\": \"The total number of minutes by which all conflicting pairs overlap, added together.\", \"format\": \"minutes\", \"formula\": \"0\", \"example\": {\"given\": {}, \"result\": 0}}, {\"type\": \"content\", \"id\": \"conflictList\", \"what\": \"Lists each conflicting pair of appointments by title and time range, with the number of minutes they overlap; pairs that merely touch at an endpoint are left out. The list updates as appointments are added or removed.\", \"from\": \"List conflicting pairs and overlapping minutes; appointments that merely touch at an endpoint aren't conflicts.\"}], \"questions\": []}"
     },
     {

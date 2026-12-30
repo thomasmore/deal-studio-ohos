@@ -14,7 +14,7 @@
   "responses": [
     {
       "role": "plan",
-      "key": "15061:-c5ca635:-2e0d599b",
+      "key": "6189:7a496e1e:-166f4b38",
       "value": "{\"title\": \"Workout Log\", \"eyebrow\": \"WORKOUT LOG\", \"subtitle\": \"Log each workout and compare your activity totals.\", \"inputs\": [], \"constants\": [], \"needs\": [{\"type\": \"entries\", \"id\": \"workouts\", \"label\": \"Workouts\", \"fields\": [{\"id\": \"workoutDate\", \"label\": \"Date\", \"kind\": \"date\"}, {\"id\": \"activity\", \"label\": \"Activity\", \"kind\": \"text\", \"value\": \"\"}, {\"id\": \"minutes\", \"label\": \"Minutes\", \"kind\": \"number\", \"measure\": \"minutes\", \"unit\": \"minutes\", \"value\": 30}]}, {\"type\": \"figure\", \"id\": \"totalExerciseMinutes\", \"label\": \"Total exercise time\", \"means\": \"All logged workout minutes added up.\", \"format\": \"minutes\", \"unit\": \"minutes\", \"formula\": \"entries.total\", \"example\": {\"given\": {\"entries.total\": 150}, \"result\": 150}}, {\"type\": \"content\", \"id\": \"activityChart\", \"what\": \"A bar chart of total minutes for each activity, worked out from the logged workouts: each activity is a bar whose length is the sum of its minutes, sorted from most to least, with the activity name and its total shown. It updates as workouts are added or removed.\", \"from\": \"compare activity totals in a chart\"}], \"questions\": []}"
     },
     {

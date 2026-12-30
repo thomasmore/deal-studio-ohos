@@ -14,7 +14,7 @@
   "responses": [
     {
       "role": "plan",
-      "key": "14990:-7dbbbaa4:4f91add6",
+      "key": "6118:-29b33dd:-b7ecce5",
       "value": "{\"title\": \"Reading Tracker\", \"eyebrow\": \"BOOKS\", \"subtitle\": \"Keep your to-read, reading and finished books in one place\", \"inputs\": [], \"constants\": [], \"needs\": [{\"type\": \"entries\", \"id\": \"books\", \"label\": \"Books\", \"fields\": [{\"id\": \"title\", \"label\": \"Title\", \"kind\": \"text\", \"value\": \"\"}, {\"id\": \"author\", \"label\": \"Author\", \"kind\": \"text\", \"value\": \"\"}, {\"id\": \"status\", \"label\": \"Status\", \"kind\": \"text\", \"value\": \"To read\"}, {\"id\": \"pages\", \"label\": \"Pages\", \"kind\": \"number\", \"measure\": \"count\", \"unit\": \"pages\", \"value\": 0}]}], \"questions\": []}"
     },
     {

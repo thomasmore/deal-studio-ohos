@@ -14,7 +14,7 @@
   "responses": [
     {
       "role": "plan",
-      "key": "15051:7059718d:-7d194e5d",
+      "key": "6179:6406fc1c:1eb9600e",
       "value": "{\"title\": \"Envelope Cash\", \"eyebrow\": \"CASH TRACKER\", \"subtitle\": \"Log cash in and out of each named envelope and see what's left.\", \"inputs\": [], \"constants\": [], \"needs\": [{\"type\": \"entries\", \"id\": \"cashEntries\", \"label\": \"Cash movements\", \"fields\": [{\"id\": \"envelope\", \"label\": \"Envelope\", \"kind\": \"text\", \"value\": \"\"}, {\"id\": \"amount\", \"label\": \"Amount\", \"kind\": \"number\", \"measure\": \"money\", \"unit\": \"\", \"value\": 0}, {\"id\": \"direction\", \"label\": \"In or out\", \"kind\": \"toggle\", \"value\": 1}]}, {\"type\": \"figure\", \"id\": \"totalCashLeft\", \"label\": \"Total cash left\", \"means\": \"All cash in the envelopes added up, money put in minus money taken out.\", \"format\": \"money\", \"unit\": \"\", \"formula\": \"entries.total\", \"example\": {\"given\": {\"entries.total\": 240}, \"result\": 240}}, {\"type\": \"content\", \"what\": \"Lists each named envelope with its balance, worked out from the cash movements logged for it (money put in minus money taken out), and shows the total cash left across all envelopes. The person adds a movement by naming the envelope, entering the amount and marking it as put in or taken out; the list updates as movements are added or removed.\", \"from\": \"record cash put into or taken out of named envelopes, and show each envelope's balance and the total cash left\"}], \"questions\": []}"
     },
     {

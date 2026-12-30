@@ -14,7 +14,7 @@
   "responses": [
     {
       "role": "plan",
-      "key": "14992:12c7d116:41007e76",
+      "key": "6120:719b8b05:-1a861205",
       "value": "{\"title\": \"Places to Visit\", \"eyebrow\": \"PLACE NOTES\", \"subtitle\": \"Save places you want to visit and search your notes about them.\", \"inputs\": [], \"constants\": [], \"needs\": [{\"type\": \"entries\", \"id\": \"places\", \"label\": \"Places to visit\", \"fields\": [{\"id\": \"placeName\", \"label\": \"Place\", \"kind\": \"text\", \"value\": \"\"}, {\"id\": \"notes\", \"label\": \"Notes\", \"kind\": \"text\", \"value\": \"\"}]}, {\"type\": \"content\", \"id\": \"searchNotes\", \"what\": \"A search box above the saved places list. As the person types, the list filters to places whose name or notes contain the typed words, ignoring case, and shows how many places match. Clearing the box shows all saved places again.\", \"from\": \"search my notes about them\"}], \"questions\": []}"
     },
     {

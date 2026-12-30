@@ -7,7 +7,7 @@
     },
     {
       "path": "entry/src/main/ets/vera/agent/AgentAppHost.ets",
-      "sha256": "57e7a9a75ccda3db7454c2893eaf7e7df0591fe4a8faabac4a28a6e5176a88b6"
+      "sha256": "b9cbb41970671b0f0152a986021f710f177b75fcb06602030d7ea7fd219939cf"
     },
     {
       "path": "entry/src/main/ets/vera/agent/AgentClaims.ets",
@@ -367,7 +367,7 @@
     },
     {
       "path": "entry/src/main/ets/vera/harness/model/cloud/ChatCompletionsTransport.ets",
-      "sha256": "98d65fb691f28004b561d4c1d6e3641cd93010aeefc130b42ee92f1a23b90429"
+      "sha256": "242e2fd02bdaab5ca233be0398d11e0f8c05b7cc1bfd0ac7c9f663071d0b28b9"
     },
     {
       "path": "entry/src/main/ets/vera/harness/model/cloud/ChatEndpoint.ets",
@@ -407,7 +407,7 @@
     },
     {
       "path": "entry/src/main/ets/vera/harness/model/ModelGateway.ets",
-      "sha256": "50b3ce65668cdfcc56078466d6ba2d93e5d2a607f7d4fafb2921682a2052bf94"
+      "sha256": "3ef9ad92bf67c50e03b0cc450ef35dd7ab880f6ed58ee1bc23226b581d769f35"
     },
     {
       "path": "entry/src/main/ets/vera/harness/model/Pricing.ets",
@@ -495,7 +495,7 @@
     },
     {
       "path": "entry/src/main/ets/vera/NeedsPlan.ets",
-      "sha256": "5cfb956bc41173a77b6d238cb25fb9642d3cf6c6dc5493aa8999c399e0481af8"
+      "sha256": "ada698f9781565cf6431c34ab4eb8d224e6048f54b370efef17a30f509f2f7ce"
     },
     {
       "path": "entry/src/main/ets/vera/OperationCancellation.ets",
@@ -535,7 +535,7 @@
     },
     {
       "path": "entry/src/main/ets/vera/RecordBench.ets",
-      "sha256": "346e411627924a0f1187572f8f72e0ec5dd6ccb6f7e0b333a92e6009a03ce746"
+      "sha256": "fccc4b14cb791f2aa5c352e879650aa48a3a667bf82b2074062c9ff10c084f2c"
     },
     {
       "path": "entry/src/main/ets/vera/RecordLayout.ets",
@@ -655,7 +655,7 @@
     },
     {
       "path": "entry/src/main/ets/vera/VeraCompose.ets",
-      "sha256": "059cf35ca1b08f6c91697fd9e86f3a0f6d724cb673d178bf6f464075e2567e10"
+      "sha256": "158ecc2cc8690aeea09e8ba4e088ab470c0c79d5393a49bce8de092046a98af7"
     },
     {
       "path": "entry/src/main/ets/vera/VeraComposition.ets",
@@ -1055,7 +1055,7 @@
     },
     {
       "path": "entry/src/main/ets/pages/GeneratePage.ets",
-      "sha256": "cdb5fc83ff7c77690bc7e27fa9353fb57aaff4ed534bbc00868a34baba027a8d"
+      "sha256": "322d6ad96ecce229b86fc770361c6cf81c85ab55930241c16c00aafa33dd1320"
     },
     {
       "path": "entry/src/main/resources/rawfile/vera-skill.txt",

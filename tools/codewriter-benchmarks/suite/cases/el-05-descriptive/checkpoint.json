@@ -14,7 +14,7 @@
   "responses": [
     {
       "role": "plan",
-      "key": "15090:566297f2:-41f81334",
+      "key": "6218:4bbecf29:-2fa95b7f",
       "value": "{\"title\": \"Review Scheduler\", \"eyebrow\": \"SPACED REVIEW\", \"subtitle\": \"Save a topic and see its reviews one, three and seven days later.\", \"inputs\": [], \"constants\": [{\"id\": \"firstGapDays\", \"label\": \"First review gap\", \"value\": 1, \"measure\": \"number\"}, {\"id\": \"secondGapDays\", \"label\": \"Second review gap\", \"value\": 3, \"measure\": \"number\"}, {\"id\": \"thirdGapDays\", \"label\": \"Third review gap\", \"value\": 7, \"measure\": \"number\"}], \"needs\": [{\"type\": \"entries\", \"id\": \"topics\", \"label\": \"Topics\", \"fields\": [{\"id\": \"topic\", \"label\": \"Topic\", \"kind\": \"text\", \"value\": \"\"}, {\"id\": \"learningDate\", \"label\": \"Learning date\", \"kind\": \"date\", \"value\": 0}]}, {\"type\": \"content\", \"id\": \"reviewSchedule\", \"what\": \"For each saved topic, the app works out three review dates from its learning date: one day later, three days later and seven days later. It lists all upcoming reviews in date order, each showing the topic, the review date and which review it is (1, 3 or 7 days). Reviews whose date has passed are not shown as upcoming. The person can tap a review to see the topic it belongs to. No notifications are sent.\", \"from\": \"Schedule reviews one, three, and seven days later, and show upcoming reviews in date order without sending notifications.\"}], \"questions\": []}"
     },
     {

@@ -19,7 +19,7 @@
     },
     {
       "role": "plan",
-      "key": "15077:-5e1d033:-6604dba5",
+      "key": "6205:-170e7e9c:-690f24a",
       "value": "{\"title\": \"Two Dice Sums\", \"eyebrow\": \"DICE ODDS\", \"subtitle\": \"Every sum and its exact chance for two fair dice\", \"inputs\": [{\"id\": \"sidesA\", \"label\": \"Sides on die A\", \"kind\": \"count\", \"measure\": \"count\", \"min\": 2, \"max\": 20, \"value\": 6, \"unit\": \"sides\"}, {\"id\": \"sidesB\", \"label\": \"Sides on die B\", \"kind\": \"count\", \"measure\": \"count\", \"min\": 2, \"max\": 20, \"value\": 6, \"unit\": \"sides\"}], \"constants\": [], \"needs\": [{\"type\": \"figure\", \"id\": \"totalOutcomes\", \"label\": \"Total outcomes\", \"means\": \"How many equally likely pairs of faces the two dice can show\", \"format\": \"count\", \"formula\": \"sidesA * sidesB\", \"example\": {\"given\": {\"sidesA\": 6, \"sidesB\": 6}, \"result\": 36}}, {\"type\": \"content\", \"what\": \"A table listing every possible sum from the smallest (2) to the largest (sidesA + sidesB), and for each sum the number of face pairs that give it and its probability as a percentage of all outcomes. The table is recalculated exactly whenever either die's number of sides changes; nothing is simulated.\", \"from\": \"Show every possible sum with its number of outcomes and probability, without simulation.\"}], \"questions\": []}"
     },
     {

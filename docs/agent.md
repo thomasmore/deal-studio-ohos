@@ -8,11 +8,10 @@ For a plan with several screens, the route now branches **before the flat Sketch
 
 ## Current single screen route
 
-Normal generation uses the same layout selection as arm D of the [record benchmark](record-benchmark.md).
-For a new app with a cloud writer and the cloud TypeSafe selector, Generate uses compact planner
-instructions (B). Widgets, local execution and the selector proxy keep the standard planner.
-The [A/B/D comparison](planner-rebase.md) varies the instructions independently of the layout.
-The planner still produces `NeedsPlan`.
+Normal generation uses the unified layout selection described in the [record benchmark](record-benchmark.md).
+Generate and Chat use the same compact needs planner (`vera/NeedsPlan.ets`). It gives the main controls priority
+and keeps the controls, state and results of a live interaction in one need.
+The planner produces `NeedsPlan`.
 `VeraCompose.buildComposeRequest` asks about compatible capabilities together with fields, formulas and effects.
 `RecordLayout.ets` and `RecordSummary.ets` work on the original entries. `FunctionalLayouts.ets` adapts specialized
 renderers for time, independent content and phone actions. `VeraAgent` checks prose claims and open requirements

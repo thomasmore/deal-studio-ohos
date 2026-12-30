@@ -14,7 +14,7 @@
   "responses": [
     {
       "role": "plan",
-      "key": "15090:-259479e9:2cf89b",
+      "key": "6218:44cc3fdc:28f51696",
       "value": "{\"title\":\"Recipe Scaler\",\"eyebrow\":\"RECIPE SCALER\",\"subtitle\":\"Resize a recipe's servings and see every ingredient scaled in its own unit.\",\"inputs\":[{\"id\":\"originalServings\",\"label\":\"Original servings\",\"kind\":\"count\",\"measure\":\"count\",\"min\":1,\"max\":100,\"value\":4,\"unit\":\"servings\"},{\"id\":\"newServings\",\"label\":\"New servings\",\"kind\":\"count\",\"measure\":\"count\",\"min\":1,\"max\":100,\"value\":6,\"unit\":\"servings\"}],\"constants\":[],\"needs\":[{\"type\":\"entries\",\"label\":\"Ingredients\",\"fields\":[{\"id\":\"ingredient\",\"label\":\"Ingredient\",\"kind\":\"text\",\"value\":\"\"},{\"id\":\"quantity\",\"label\":\"Quantity\",\"kind\":\"number\",\"measure\":\"number\",\"unit\":\"\",\"value\":1,\"decimals\":2},{\"id\":\"unit\",\"label\":\"Unit\",\"kind\":\"text\",\"value\":\"\"}]},{\"type\":\"figure\",\"id\":\"scaleFactor\",\"label\":\"Scale factor\",\"means\":\"How many times the original recipe is being multiplied.\",\"format\":\"plain\",\"decimals\":2,\"shown\":false,\"formula\":\"newServings / originalServings\",\"example\":{\"given\":{\"newServings\":6,\"originalServings\":4},\"result\":1.5}},{\"type\":\"figure\",\"id\":\"adjustedTotal\",\"label\":\"Adjusted total quantity\",\"means\":\"The sum of all ingredient quantities after scaling to the new serving count.\",\"format\":\"plain\",\"decimals\":2,\"formula\":\"entries.total * scaleFactor\",\"example\":{\"given\":{\"entries.total\":10,\"scaleFactor\":1.5},\"result\":15}}],\"questions\":[]}"
     },
     {
